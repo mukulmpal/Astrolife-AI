@@ -1529,15 +1529,15 @@ export function DirectionAHowItWorks() {
 /* ============================== V · PRICING ========================= */
 export function DirectionAPricing() {
   const plans = [
-    { tier: 'Free', price: '₹0', note: 'Begin here', primary: false,
-      bullets: ['Full Vedic chart (D-1, D-9)', '10 questions / month', 'Today’s daśā teaser', 'Daily one-line forecast'],
-      cta: 'Cast my free kundli' },
-    { tier: 'Premium', price: '₹499', note: 'Most chosen', primary: true,
-      bullets: ['Everything in Free', 'Unlimited consultations', 'Full daśā · antardaśā · pratyantar', 'KP · Lāl Kitāb · Nāḍī · Vāstu', 'Compatibility & matching', 'Printed Cosmic Blueprint (PDF)'],
-      cta: 'Begin Premium' },
+    { tier: 'Free (Beej)', price: '₹0', note: 'Begin here', primary: false,
+      bullets: ['Full Vedic chart (D-1, D-9)', '5 AI questions / month', 'Health & Vitality (Medical Astrology) — Free', 'Today’s daśā & Panchang teaser'],
+      cta: 'Cast my free kundli', href: '/onboarding' },
+    { tier: 'Pro', price: '₹499', note: 'Most chosen', primary: true,
+      bullets: ['Everything in Free', 'Unlimited AI Chat — All Agents', 'Full daśā · antardaśā · pratyantar', 'KP · Lāl Kitāb · Palmistry · Special Lagnas', 'Kundali Milan & Remedies', 'Watermark-free PDF Reports'],
+      cta: 'Begin Pro', href: '/dashboard/upgrade' },
     { tier: 'Elite', price: '₹1,999', note: 'For the seekers', primary: false,
-      bullets: ['Everything in Premium', 'Dedicated personalized astrologer profile', 'Family-karma chart linking', 'Annual Varṣaphala forecast', 'Priority WhatsApp line', 'Quarterly human review'],
-      cta: 'Go Elite' },
+      bullets: ['Everything in Pro', 'Divisional Charts (D-1 to D-60)', 'Jaimini Sutras & Live Gochar Transits', 'Astro-Vastu · Astro-Tattoo · Astro-Sound', 'Birth Time Rectification (BTR)', 'Family Charts & Marriage Timing'],
+      cta: 'Go Elite', href: '/dashboard/upgrade' },
   ];
   return (
     <section id="pricing" className="relative px-6 py-24 md:px-10" style={{ background: 'var(--al-bg)' }}>
@@ -1571,7 +1571,7 @@ export function DirectionAPricing() {
                 <span className="font-serif text-4xl" style={{ color: p.primary ? 'var(--al-gold-bright)' : 'var(--al-ivory)' }}>{p.price}</span>
                 {p.price !== '₹0' && <span className="text-sm" style={{ color: 'var(--al-ivory-mute)' }}>/mo</span>}
               </div>
-              <a href={p.price === '₹0' ? '/onboarding' : '/auth/signup'}
+              <a href={p.href}
                 className="mt-6 cursor-pointer inline-block w-full text-center rounded-full py-3 text-sm font-semibold tracking-wide transition-transform duration-300 hover:scale-[1.02]"
                 style={{
                   background: p.primary ? 'linear-gradient(180deg, var(--al-gold-bright), var(--al-gold))' : 'transparent',
@@ -1673,8 +1673,8 @@ export function DirectionAFooter() {
     { head: 'Product', links: [
       { label: 'Free Kundli', href: '/onboarding' },
       { label: 'Astrology Chat', href: '/dashboard/chat' },
-      { label: 'Reports', href: '/dashboard/report' },
-      { label: 'Pricing', href: '#pricing' },
+      { label: 'Reports', href: '/reports' },
+      { label: 'Pricing', href: '/pricing' },
     ]},
     { head: 'Disciplines', links: [
       { label: 'KP System', href: '/dashboard/kp' },

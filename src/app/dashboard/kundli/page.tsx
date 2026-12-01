@@ -41,6 +41,7 @@ import { computeNatalOuterPlanets, computeD9OuterPlanets, type OuterPlanetKey } 
 import OuterPlanetsDossierCard from "@/components/charts/OuterPlanetsDossierCard";
 import ProUpgradePromptModal from "@/components/charts/ProUpgradePromptModal";
 import { useUserTier } from "@/context/ChartContext";
+import { triggerDossierDownload } from "@/lib/user-reports";
 
 const PLS  = ["Sun","Moon","Mars","Mercury","Jupiter","Venus","Saturn","Rahu","Ketu"];
 const PEMO = ["Su","Mo","Ma","Me","Ju","Ve","Sa","Ra","Ke"];
@@ -756,6 +757,24 @@ export default function KundliPage() {
     return generateSpecsPillarNarrative(chart, yogas, shadbala);
   }, [chart, yogas, shadbala]);
 
+  const [samplePdfLoading, setSamplePdfLoading] = useState(false);
+
+  const handlePreviewSampleDossier = async () => {
+    if (!chart || samplePdfLoading) return;
+    try {
+      setSamplePdfLoading(true);
+      await triggerDossierDownload(
+        { id: "destiny_curve_flagship", title: "SAMPLE - Destiny Curve 90-Year Master Dossier" },
+        chart,
+        chart.name || "Sample Seeker"
+      );
+    } catch (err) {
+      console.error("Sample dossier download error:", err);
+    } finally {
+      setSamplePdfLoading(false);
+    }
+  };
+
   return (
     <>
       <style>{`
@@ -984,7 +1003,25 @@ export default function KundliPage() {
                       chart.name.toLowerCase() === saved.name.toLowerCase() &&
                       chart.dob === saved.dob;
 
-                    return (
+                    const [samplePdfLoading, setSamplePdfLoading] = useState(false);
+
+  const handlePreviewSampleDossier = async () => {
+    if (!chart || samplePdfLoading) return;
+    try {
+      setSamplePdfLoading(true);
+      await triggerDossierDownload(
+        { id: "destiny_curve_flagship", title: "SAMPLE - Destiny Curve 90-Year Master Dossier" },
+        chart,
+        chart.name || "Sample Seeker"
+      );
+    } catch (err) {
+      console.error("Sample dossier download error:", err);
+    } finally {
+      setSamplePdfLoading(false);
+    }
+  };
+
+  return (
                       <div
                         key={saved.id}
                         className={`library-card ${saved.isPrimary ? "primary" : ""}`}
@@ -1451,6 +1488,79 @@ export default function KundliPage() {
               className="mb-4"
             />
 
+            {/* SAMPLE PDF & INSTANT CONVERSION FUNNEL STRIP */}
+            <div
+              style={{
+                background: "linear-gradient(135deg, #FFFDF7 0%, #FAF3E0 100%)",
+                border: "1px solid rgba(184, 134, 11, 0.35)",
+                borderRadius: 16,
+                padding: "14px 18px",
+                marginBottom: 16,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                flexWrap: "wrap",
+                gap: 12,
+                boxShadow: "0 6px 20px rgba(184, 134, 11, 0.08)",
+              }}
+            >
+              <div>
+                <div style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: "1.6px", textTransform: "uppercase", color: "#8C6508" }}>
+                  ✦ Your Personalized 24-Page Dossier Is Ready
+                </div>
+                <div style={{ fontSize: 14, fontWeight: 600, color: "#1A1A1A", marginTop: 2 }}>
+                  Download a free sample PDF for {chart.name || "your chart"} or unlock a ₹1 / ₹99 deep-dive reading.
+                </div>
+              </div>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                <button
+                  type="button"
+                  onClick={handlePreviewSampleDossier}
+                  disabled={samplePdfLoading}
+                  style={{
+                    padding: "9px 14px",
+                    borderRadius: 10,
+                    border: "1px solid rgba(184, 134, 11, 0.45)",
+                    background: "#FFFFFF",
+                    color: "#8C6508",
+                    fontSize: 12.5,
+                    fontWeight: 700,
+                    cursor: samplePdfLoading ? "wait" : "pointer",
+                  }}
+                >
+                  {samplePdfLoading ? "⟳ Generating Sample PDF..." : "📄 Preview Sample 24-Page Dossier"}
+                </button>
+                <Link
+                  href="/checkout?plan=trial"
+                  style={{
+                    padding: "9px 14px",
+                    borderRadius: 10,
+                    background: "linear-gradient(135deg, #B8860B, #D4AF37)",
+                    color: "#FFFFFF",
+                    fontSize: 12.5,
+                    fontWeight: 700,
+                    textDecoration: "none",
+                  }}
+                >
+                  ⚡ Ask 1 Question (₹1)
+                </Link>
+                <Link
+                  href="/reports"
+                  style={{
+                    padding: "9px 14px",
+                    borderRadius: 10,
+                    background: "#1A1A1A",
+                    color: "#FAF7F2",
+                    fontSize: 12.5,
+                    fontWeight: 700,
+                    textDecoration: "none",
+                  }}
+                >
+                  📜 Unlock ₹99 Dossiers
+                </Link>
+              </div>
+            </div>
+
             {/* ── 4 INTENT-DRIVEN PILLARS + ASK AI TABS ── */}
             <div
               className="tabs"
@@ -1913,7 +2023,25 @@ export default function KundliPage() {
                           const dms = formatDMS(pl.lon);
                           const karaka = charaKarakas[p] || "—";
 
-                          return (
+                          const [samplePdfLoading, setSamplePdfLoading] = useState(false);
+
+  const handlePreviewSampleDossier = async () => {
+    if (!chart || samplePdfLoading) return;
+    try {
+      setSamplePdfLoading(true);
+      await triggerDossierDownload(
+        { id: "destiny_curve_flagship", title: "SAMPLE - Destiny Curve 90-Year Master Dossier" },
+        chart,
+        chart.name || "Sample Seeker"
+      );
+    } catch (err) {
+      console.error("Sample dossier download error:", err);
+    } finally {
+      setSamplePdfLoading(false);
+    }
+  };
+
+  return (
                             <tr key={i}>
                               <td>
                                 <span style={{ color: PCOL[i], marginRight: 8, fontSize: 13, fontWeight: 700 }}>
@@ -2013,7 +2141,25 @@ export default function KundliPage() {
                     {divCharts.map((d) => {
                       const m = VARGA_CHART_META[d.key] || { icon: "✦", domain: d.purpose };
                       const isActive = (currentDiv?.key ?? "D9") === d.key;
-                      return (
+                      const [samplePdfLoading, setSamplePdfLoading] = useState(false);
+
+  const handlePreviewSampleDossier = async () => {
+    if (!chart || samplePdfLoading) return;
+    try {
+      setSamplePdfLoading(true);
+      await triggerDossierDownload(
+        { id: "destiny_curve_flagship", title: "SAMPLE - Destiny Curve 90-Year Master Dossier" },
+        chart,
+        chart.name || "Sample Seeker"
+      );
+    } catch (err) {
+      console.error("Sample dossier download error:", err);
+    } finally {
+      setSamplePdfLoading(false);
+    }
+  };
+
+  return (
                         <button
                           key={d.key}
                           type="button"
@@ -2678,7 +2824,25 @@ export default function KundliPage() {
                         {PLS.map((p, i) => {
                           const pl = chart.planets[p];
                           if (!pl) return null;
-                          return (
+                          const [samplePdfLoading, setSamplePdfLoading] = useState(false);
+
+  const handlePreviewSampleDossier = async () => {
+    if (!chart || samplePdfLoading) return;
+    try {
+      setSamplePdfLoading(true);
+      await triggerDossierDownload(
+        { id: "destiny_curve_flagship", title: "SAMPLE - Destiny Curve 90-Year Master Dossier" },
+        chart,
+        chart.name || "Sample Seeker"
+      );
+    } catch (err) {
+      console.error("Sample dossier download error:", err);
+    } finally {
+      setSamplePdfLoading(false);
+    }
+  };
+
+  return (
                             <tr key={i}>
                               <td>
                                 <span style={{ color: PCOL[i], marginRight: 8, fontSize: 13, fontWeight: 700 }}>

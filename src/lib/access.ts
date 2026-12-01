@@ -71,7 +71,7 @@ export const FEATURE_ACCESS: Record<FeatureKey, SubscriptionTier[]> = {
   rectify: ["elite"],
   transits: ["elite"],
   jaimini: ["elite"],
-  medical: ["elite"],
+  medical: ["free", "premium", "elite"],
   special_lagnas: ["premium", "elite"],
   gemstone: ["premium", "elite"],
   remedy: ["premium", "elite"],

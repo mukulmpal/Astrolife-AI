@@ -4,14 +4,47 @@ import React, { useState } from "react";
 import Link from "next/link";
 import RazorpayCheckoutButton from "@/components/RazorpayCheckoutButton";
 
+const CONSULTATION_SLOTS = [
+  "10:00 AM – 11:00 AM IST",
+  "12:00 PM – 1:00 PM IST",
+  "4:00 PM – 5:00 PM IST",
+  "7:00 PM – 8:00 PM IST",
+  "9:00 PM – 10:00 PM IST",
+];
+
+function getDefaultSlotDate(): string {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  return d.toISOString().split("T")[0];
+}
+
+function getInitialPlanFromUrl(): { category: "consultation" | "membership"; plan: string } {
+  if (typeof window === "undefined") return { category: "consultation", plan: "trial" };
+  const planParam = new URLSearchParams(window.location.search).get("plan");
+  if (planParam === "pro" || planParam === "elite") {
+    return { category: "membership", plan: planParam };
+  }
+  if (planParam === "trial" || planParam === "express" || planParam === "consultation_live") {
+    return { category: "consultation", plan: planParam };
+  }
+  return { category: "consultation", plan: "trial" };
+}
+
 export default function CheckoutPage() {
   // Category state: "consultation" (default) or "membership"
-  const [activeCategory, setActiveCategory] = useState<"consultation" | "membership">("consultation");
+  const [activeCategory, setActiveCategory] = useState<"consultation" | "membership">(
+    () => getInitialPlanFromUrl().category
+  );
   // Default selected plan: ₹1 trial
-  const [selectedPlan, setSelectedPlan] = useState<string>("trial");
+  const [selectedPlan, setSelectedPlan] = useState<string>(() => getInitialPlanFromUrl().plan);
   const [customerName, setCustomerName] = useState<string>("");
   const [customerEmail, setCustomerEmail] = useState<string>("");
   const [customerPhone, setCustomerPhone] = useState<string>("");
+  const [slotDate, setSlotDate] = useState<string>(getDefaultSlotDate);
+  const [slotTime, setSlotTime] = useState<string>(CONSULTATION_SLOTS[2]);
+  const [consultationTopic, setConsultationTopic] = useState<string>("");
+  const [consultationLang, setConsultationLang] = useState<"Hinglish" | "English" | "Hindi">("Hinglish");
+  const [slotError, setSlotError] = useState<string | null>(null);
   const [paymentSuccessData, setPaymentSuccessData] = useState<{
     order_id: string;
     payment_id: string;
@@ -364,6 +397,105 @@ export default function CheckoutPage() {
                 </div>
               </div>
 
+              {selectedPlan === "consultation_live" && (
+                <div className="p-4 sm:p-5 rounded-2xl bg-[#FAF7F2] border border-[#c8a030]/35 space-y-4">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div>
+                      <span className="text-[10px] font-bold uppercase tracking-widest text-[#a07820]">
+                        Live Slot Booking
+                      </span>
+                      <h4 className="font-serif text-lg font-semibold text-[#1A1A1A]">
+                        Choose Your 1-on-1 Consultation Slot
+                      </h4>
+                    </div>
+                    <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[#c8a030]/15 text-[#a07820]">
+                      15-Min Audio / Video
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-[#4A4238] mb-1">
+                        Preferred Date
+                      </label>
+                      <input
+                        type="date"
+                        min={new Date().toISOString().split("T")[0]}
+                        value={slotDate}
+                        onChange={(e) => {
+                          setSlotDate(e.target.value);
+                          setSlotError(null);
+                        }}
+                        className="w-full bg-white border border-[#E7DFD5] rounded-xl px-3 py-2 text-sm text-[#1A1A1A] focus:outline-none focus:border-[#c8a030]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#4A4238] mb-1">
+                        Preferred Language
+                      </label>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {(["Hinglish", "English", "Hindi"] as const).map((lang) => (
+                          <button
+                            key={lang}
+                            type="button"
+                            onClick={() => setConsultationLang(lang)}
+                            className={`py-2 rounded-xl text-xs font-semibold border transition-colors ${
+                              consultationLang === lang
+                                ? "bg-[#c8a030] text-white border-[#c8a030]"
+                                : "bg-white text-[#4A4238] border-[#E7DFD5] hover:border-[#c8a030]/50"
+                            }`}
+                          >
+                            {lang}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-[#4A4238] mb-1.5">
+                      Time Window (IST)
+                    </label>
+                    <div className="flex flex-wrap gap-2">
+                      {CONSULTATION_SLOTS.map((slot) => (
+                        <button
+                          key={slot}
+                          type="button"
+                          onClick={() => {
+                            setSlotTime(slot);
+                            setSlotError(null);
+                          }}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors ${
+                            slotTime === slot
+                              ? "bg-[#c8a030]/15 text-[#8C6508] border-[#c8a030]"
+                              : "bg-white text-[#6B635B] border-[#E7DFD5] hover:border-[#c8a030]/40"
+                          }`}
+                        >
+                          {slot}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-[#4A4238] mb-1">
+                      Primary Topic (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={consultationTopic}
+                      onChange={(e) => setConsultationTopic(e.target.value)}
+                      className="w-full bg-white border border-[#E7DFD5] rounded-xl px-3.5 py-2 text-sm text-[#1A1A1A] placeholder-[#9C948A] focus:outline-none focus:border-[#c8a030]"
+                      placeholder="e.g. Career switch, Marriage timing, Business partnership"
+                    />
+                  </div>
+
+                  {slotError && (
+                    <p className="text-xs font-semibold text-red-600">{slotError}</p>
+                  )}
+                </div>
+              )}
+
               {/* Trust Badges */}
               <div className="pt-4 border-t border-[#E7DFD5] grid grid-cols-3 gap-3 text-center text-[11px] text-[#6B635B]">
                 <div className="flex flex-col items-center gap-1 p-2.5 rounded-xl bg-[#FAF7F2]/80 border border-[#E7DFD5]/60">
@@ -428,6 +560,25 @@ export default function CheckoutPage() {
                   name="AstroLife"
                   description={`${currentTier.title} • ₹${payableRupees}`}
                   buttonText={`Pay ₹${payableRupees} with Razorpay`}
+                  notes={
+                    selectedPlan === "consultation_live"
+                      ? {
+                          plan_id: currentTier.id,
+                          slot_date: slotDate,
+                          slot_time: slotTime,
+                          language: consultationLang,
+                          topic: consultationTopic || "General Kundli Reading",
+                        }
+                      : { plan_id: currentTier.id }
+                  }
+                  onBeforeCheckout={() => {
+                    if (selectedPlan === "consultation_live" && (!slotDate || !slotTime)) {
+                      setSlotError("Please select your preferred consultation date and time slot.");
+                      return false;
+                    }
+                    setSlotError(null);
+                    return true;
+                  }}
                   prefill={{
                     name: customerName,
                     email: customerEmail,
@@ -457,7 +608,7 @@ export default function CheckoutPage() {
                   <div className="text-xs text-[#2e5e3b] leading-relaxed bg-white/70 p-3 rounded-xl border border-[#16a34a]/20">
                     {paymentSuccessData.plan_id === "consultation_live" && (
                       <p>
-                        <strong>📞 1-on-1 Consultation Booked:</strong> Our astrologer desk will reach out via WhatsApp / Call at <strong>{customerPhone || "your mobile number"}</strong> within 30 minutes to confirm your preferred astrologer & live appointment slot.
+                        <strong>📞 1-on-1 Consultation Confirmed:</strong> Slot reserved for <strong>{slotDate}</strong> ({slotTime}, {consultationLang}). Our astrologer desk will send your meeting link via WhatsApp / Call at <strong>{customerPhone || "your mobile number"}</strong>.
                       </p>
                     )}
                     {paymentSuccessData.plan_id === "express" && (

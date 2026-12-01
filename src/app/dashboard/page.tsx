@@ -1474,7 +1474,19 @@ export default function Dashboard() {
                 )}
               </div>
             </div>
-            <button style={{ width: "100%", marginTop: 16, padding: 14, background: "linear-gradient(135deg,#c8a030,#3c2880cc)", border: "none", borderRadius: 12, fontSize: 15, fontWeight: 600, color: "#FAF7F2", cursor: "pointer", transition: "all 0.25s", fontFamily: "Outfit,sans-serif", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}
+            <label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 12, fontSize: 12.5, color: "#4A4238", cursor: "pointer" }}>
+              <input
+                type="checkbox"
+                checked={chartForm.tob === "12:00"}
+                onChange={(e) => {
+                  if (e.target.checked) {
+                    setChartForm((f) => ({ ...f, tob: "12:00" }));
+                  }
+                }}
+              />
+              <span>Exact birth time unknown (use 12:00 PM — Lagna &amp; KP Sub-Lord timing will be marked uncertain)</span>
+            </label>
+            <button style={{ width: "100%", marginTop: 12, padding: 14, background: "linear-gradient(135deg,#c8a030,#3c2880cc)", border: "none", borderRadius: 12, fontSize: 15, fontWeight: 600, color: "#FAF7F2", cursor: "pointer", transition: "all 0.25s", fontFamily: "Outfit,sans-serif", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}
               onClick={handleGenerateChart}
               disabled={!chartForm.name||!chartForm.dob||!chartForm.tob||!chartForm.city||chartLoading}
               onMouseEnter={e => !chartLoading && (e.currentTarget.style.transform = "translateY(-2px)")}
