@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { enablePalmistryShare } from "@/lib/palmistry/storage";
 import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
+import { createClient } from "@/lib/supabase/server";
 import { fail, isRecord, ok, optionalText, readJsonWithLimit, validationErrorResponse, type ValidationResult } from "@/lib/validation/api";
 
 type ShareRequest = {
@@ -23,13 +24,19 @@ export async function POST(req: NextRequest) {
     const limit = checkRateLimit(req, { scope: "palmistry-share", limit: 60, windowMs: 60 * 60_000 });
     if (!limit.allowed) return rateLimitResponse(limit.resetAt);
 
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) {
+      return NextResponse.json({ ok: false, error: "Login required to share palmistry session." }, { status: 401 });
+    }
+
     const parsed = await readJsonWithLimit(req, validateShareBody, { maxBytes: 12_000, routeName: "palmistry-share" });
     if (!parsed.ok) return validationErrorResponse(parsed);
     const body = parsed.data;
 
     const share = await enablePalmistryShare({
       sessionId: body.sessionId,
-      userId: body.userId ?? null,
+      userId: user.id,
     });
 
     return NextResponse.json({

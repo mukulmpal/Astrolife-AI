@@ -3,6 +3,7 @@ import { createAstroPalmFusion } from "@/lib/palmistry/fusion/astro-palm-fusion"
 import { normalizeAstroLifeFusionContext } from "@/lib/palmistry/fusion/fusion-context-normalizer";
 import { buildPremiumPalmReport } from "@/lib/palmistry/report/premium-report-builder";
 import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
+import { getServerFeatureAccess, premiumBlockedResponse } from "@/lib/server-feature-access";
 import { fail, isRecord, ok, readJsonWithLimit, validationErrorResponse, type ValidationResult } from "@/lib/validation/api";
 import type { AstroLifeFusionContext } from "@/lib/palmistry/fusion/fusion-types";
 import type {
@@ -34,11 +35,20 @@ export async function POST(req: NextRequest) {
     const limit = checkRateLimit(req, { scope: "palmistry-premium-report", limit: 30, windowMs: 60 * 60_000 });
     if (!limit.allowed) return rateLimitResponse(limit.resetAt);
 
+    const access = await getServerFeatureAccess("palmistry");
+    if (!access.allowed) {
+      return NextResponse.json(
+        { ok: false, ...premiumBlockedResponse(access) },
+        { status: access.authenticated ? 402 : 401 },
+      );
+    }
+
     const parsed = await readJsonWithLimit(req, validatePremiumReportBody, { maxBytes: 350_000, routeName: "palmistry-premium-report" });
     if (!parsed.ok) return validationErrorResponse(parsed);
     const body = parsed.data;
 
-    const userTier = body.userTier ?? "premium";
+    // Server-derived tier only (never trust client-supplied body.userTier)
+    const userTier: PalmRuleTier = access.tier === "free" && !access.enforced ? (body.userTier ?? "premium") : access.tier;
     const astroContext = body.astroContext ?? normalizeAstroLifeFusionContext(body.raw ?? {
       birthData: body.birthData,
     });

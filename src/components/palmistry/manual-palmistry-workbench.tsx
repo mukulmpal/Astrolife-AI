@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { BookOpen, Loader2, Sparkles } from "lucide-react";
+import { useUserChart } from "@/lib/user-chart";
 import { DEFAULT_MANUAL_FEATURES, PalmFeatureForm } from "./palm-feature-form";
 import { PalmistryFeedback } from "./palmistry-feedback";
 import { PalmistryFusionButton } from "./palmistry-fusion-button";
@@ -13,6 +14,7 @@ import { HumanPalmDrawing } from "./HumanPalmDrawing";
 import type { DominantHand, HandSide, PalmAnalyzeInput, PalmReportStyle, PalmRuleReport, PalmVisionResult } from "@/lib/palmistry/types";
 
 export function ManualPalmistryWorkbench() {
+  const { userTier } = useUserChart();
   const [style, setStyle] = useState<PalmReportStyle>("luxury");
   const [handSide, setHandSide] = useState<HandSide>("right");
   const [dominantHand, setDominantHand] = useState<DominantHand>("right");
@@ -37,7 +39,7 @@ export function ManualPalmistryWorkbench() {
         handSide,
         dominantHand,
         reportStyle: style,
-        tier: "elite",
+        tier: userTier,
         imageQuality: vision?.imageQuality ?? { score: 0.86, canAnalyze: true, canAnalyzeFingerprints: false, issues: [] },
         features,
       };
@@ -111,7 +113,7 @@ export function ManualPalmistryWorkbench() {
           <PalmistryFusionButton
             palmResult={report}
             reportStyle={style}
-            userTier="elite"
+            userTier={userTier}
           />
           <div className="grid gap-5 lg:grid-cols-2">
             <PalmistrySaveButton

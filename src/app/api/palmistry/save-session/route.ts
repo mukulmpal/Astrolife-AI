@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { savePalmistrySession } from "@/lib/palmistry/storage";
 import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
+import { getServerFeatureAccess } from "@/lib/server-feature-access";
+import { createClient } from "@/lib/supabase/server";
 import { fail, isRecord, ok, optionalText, readJsonWithLimit, validationErrorResponse, type ValidationResult } from "@/lib/validation/api";
 import type { PalmAnalyzeInput, PalmRuleReport } from "@/lib/palmistry/types";
 
@@ -32,14 +34,25 @@ export async function POST(req: NextRequest) {
     const limit = checkRateLimit(req, { scope: "palmistry-save-session", limit: 60, windowMs: 60 * 60_000 });
     if (!limit.allowed) return rateLimitResponse(limit.resetAt);
 
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) {
+      return NextResponse.json({ ok: false, error: "Login required to save palmistry session." }, { status: 401 });
+    }
+
     const parsed = await readJsonWithLimit(req, validateSaveSessionBody, { maxBytes: 300_000, routeName: "palmistry-save-session" });
     if (!parsed.ok) return validationErrorResponse(parsed);
     const body = parsed.data;
 
+    const access = await getServerFeatureAccess("palmistry");
+
     const session = await savePalmistrySession({
-      userId: body.userId ?? null,
+      userId: user.id,
       imageUrl: body.imageUrl ?? null,
-      input: body.input,
+      input: {
+        ...body.input,
+        tier: access.tier,
+      },
       result: body.result,
     });
 

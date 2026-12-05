@@ -3,6 +3,7 @@ import { generatePalmistryRuleReport } from "@/lib/palmistry/report-generator";
 import { normalizePalmImageQuality } from "@/lib/palmistry/vision/quality-check";
 import type { PalmAnalyzeInput } from "@/lib/palmistry/types";
 import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
+import { getServerFeatureAccess, premiumBlockedResponse } from "@/lib/server-feature-access";
 import { fail, isRecord, ok, readJsonWithLimit, validationErrorResponse, type ValidationResult } from "@/lib/validation/api";
 
 export const runtime = "nodejs";
@@ -27,6 +28,14 @@ export async function POST(request: NextRequest) {
   try {
     const limit = checkRateLimit(request, { scope: "palmistry-analyze", limit: 60, windowMs: 60 * 60_000 });
     if (!limit.allowed) return rateLimitResponse(limit.resetAt);
+
+    const access = await getServerFeatureAccess("palmistry");
+    if (!access.allowed) {
+      return NextResponse.json(
+        { ok: false, ...premiumBlockedResponse(access) },
+        { status: access.authenticated ? 402 : 401 },
+      );
+    }
 
     const parsedBody = await readJsonWithLimit(request, validatePalmAnalyzeBody, { maxBytes: 180_000, routeName: "palmistry-analyze" });
     if (!parsedBody.ok) return validationErrorResponse(parsedBody);

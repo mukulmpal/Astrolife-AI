@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { savePalmistryFeedback } from "@/lib/palmistry/storage";
 import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
+import { createClient } from "@/lib/supabase/server";
 import { fail, isRecord, ok, optionalText, readJsonWithLimit, validationErrorResponse, type ValidationResult } from "@/lib/validation/api";
 
 type FeedbackRequest = {
@@ -44,13 +45,19 @@ export async function POST(req: NextRequest) {
     const limit = checkRateLimit(req, { scope: "palmistry-feedback", limit: 80, windowMs: 60 * 60_000 });
     if (!limit.allowed) return rateLimitResponse(limit.resetAt);
 
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) {
+      return NextResponse.json({ ok: false, error: "Login required to submit feedback." }, { status: 401 });
+    }
+
     const parsed = await readJsonWithLimit(req, validateFeedbackBody, { maxBytes: 30_000, routeName: "palmistry-feedback" });
     if (!parsed.ok) return validationErrorResponse(parsed);
     const body = parsed.data;
 
     const feedback = await savePalmistryFeedback({
       sessionId: body.sessionId,
-      userId: body.userId ?? null,
+      userId: user.id,
       rating: body.rating,
       accurateSections: body.accurateSections ?? [],
       inaccurateSections: body.inaccurateSections ?? [],

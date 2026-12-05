@@ -1,17 +1,23 @@
 import { NextResponse } from "next/server";
 import { listPalmistrySessions } from "@/lib/palmistry/storage";
+import { createClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
   try {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) {
+      return NextResponse.json({ ok: false, error: "Login required." }, { status: 401 });
+    }
+
     const url = new URL(req.url);
-    const userId = url.searchParams.get("userId");
     const limit = Number(url.searchParams.get("limit") ?? 20);
 
     const sessions = await listPalmistrySessions({
-      userId,
+      userId: user.id,
       limit: Number.isFinite(limit) ? limit : 20,
     });
 

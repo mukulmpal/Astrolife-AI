@@ -75,6 +75,19 @@ export async function savePalmistrySession(payload: SavePalmistrySessionInput) {
 export async function savePalmistryFeedback(payload: SavePalmistryFeedbackInput) {
   const supabase = getSupabaseAdmin();
 
+  if (payload.userId) {
+    const { data: sessionRow, error: sessionErr } = await supabase
+      .from("palmistry_sessions")
+      .select("id,user_id")
+      .eq("id", payload.sessionId)
+      .eq("user_id", payload.userId)
+      .maybeSingle();
+
+    if (sessionErr || !sessionRow) {
+      throw new Error("Palmistry session not found or unauthorized.");
+    }
+  }
+
   const { data, error } = await supabase
     .from("palmistry_feedback")
     .insert({
