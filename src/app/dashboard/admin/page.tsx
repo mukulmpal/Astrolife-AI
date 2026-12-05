@@ -12,7 +12,7 @@ import {
 import {
   POWER_BUNDLE_DOSSIERS,
   downloadPackageDossierPDF,
-  previewPackageDossierHTML,
+  previewPackageDossierPDF,
 } from "@/lib/report-package-client";
 import Link from "next/link";
 import {
@@ -1694,7 +1694,7 @@ export default function AdminPage() {
                   marginBottom: -1,
                 }}
               >
-                <span>⚡ 8 Specialized Power Bundles (24 Pages Each)</span>
+                <span>⚡ 8 Specialized Power Bundles (9-page downloadable PDFs)</span>
               </button>
               <button
                 type="button"
@@ -1789,7 +1789,7 @@ export default function AdminPage() {
                         <div style={{ display: "flex", gap: 8, borderTop: "1px solid #E2D9CC", paddingTop: 10 }}>
                           <button
                             type="button"
-                            onClick={() => previewPackageDossierHTML(modalChart, pkg.id, pkg.title)}
+                            onClick={() => void previewPackageDossierPDF(modalChart, pkg.id, pkg.title)}
                             disabled={Boolean(generatingDossierKey)}
                             style={{
                               flex: 1,
@@ -1808,7 +1808,7 @@ export default function AdminPage() {
                             }}
                           >
                             <Eye size={13} />
-                            <span>Preview HTML</span>
+                            <span>PDF Sample (5 pages)</span>
                           </button>
                           <button
                             type="button"

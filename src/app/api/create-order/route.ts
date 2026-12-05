@@ -46,6 +46,16 @@ export async function POST(req: NextRequest) {
       ? { ...(notes as Record<string, string>) }
       : undefined;
 
+    // This dossier is not available for new sales until its advertised audio
+    // and listening-guide deliverables are backed by a dedicated renderer.
+    // Keep the check server-side so a hidden or stale UI cannot create an order.
+    if (rawNotes?.report_id === "astro_sound") {
+      return NextResponse.json(
+        { error: "The Astro-Sound paid dossier is temporarily unavailable. No order was created." },
+        { status: 409 }
+      );
+    }
+
     // Enforce server-authoritative pricing for known plans
     const planKey = rawNotes?.plan_id || rawNotes?.plan;
     const accountPlan = resolveAccountPlan(planKey);

@@ -30,7 +30,7 @@ export const SEO_LANDING_PAGES: Record<string, SeoLandingPageData> = {
     reportId: "pkg_union_family",
     metaTitle: "Kundali Milan Report PDF (36 Guna Matching & Remedies) | AstroLife AI",
     metaDescription:
-      "Instant 24-page Kundali Milan PDF report computed by Swiss Ephemeris. Deep 36-guna Ashtakoota, Nadi/Bhakoot cancellation rules, D-9 Navamsha partner synastry, and classical Upayas.",
+      "Personalized 9-page Kundali Milan PDF report. Includes the current shared dossier format with a report-theme overview; some specialized modules are not yet included in the downloadable PDF.",
     h1: "36-Guna Kundali Milan & Sacred Marital Compatibility Dossier",
     h2Subtitle:
       "Astronomical precision matching using exact birth coordinates. Goes far beyond generic computer scores with D-9 Navamsha and classical Nadi cancellation rules.",
@@ -47,7 +47,7 @@ export const SEO_LANDING_PAGES: Record<string, SeoLandingPageData> = {
       "Ashtakoota Milan chart",
     ],
     vargas: ["Ashtakoota 36 Guna", "D-9 Navamsha", "Nadi Exception", "Mangal Dosha"],
-    pageCount: "24 Pages",
+    pageCount: "9 Pages",
     deliveryTime: "Instant 60-Second Download",
     coreHighlights: [
       {
@@ -86,7 +86,7 @@ export const SEO_LANDING_PAGES: Record<string, SeoLandingPageData> = {
       },
       {
         q: "Can I download the report immediately?",
-        a: "Yes! As soon as payment completes, your official 24-page vector PDF dossier is generated instantly on screen, saved to your History Vault, and dispatched to your email.",
+        a: "The current downloadable PDF uses a shared 9-page format. Some specialized modules described on this page are not yet included in the PDF. Delivery and email status are shown after generation.",
       },
     ],
     rating: { score: "4.9", count: "1,420" },
@@ -113,7 +113,7 @@ export const SEO_LANDING_PAGES: Record<string, SeoLandingPageData> = {
       "Jupiter transit marriage timing",
     ],
     vargas: ["D-1 Rashi", "D-9 Navamsha", "Guru Gochar", "KP Sub-Lord"],
-    pageCount: "24 Pages",
+    pageCount: "9 Pages",
     deliveryTime: "Instant 60-Second Download",
     coreHighlights: [
       {
@@ -159,7 +159,7 @@ export const SEO_LANDING_PAGES: Record<string, SeoLandingPageData> = {
     reportId: "pkg_wealth_yogas",
     metaTitle: "Career Raja Yoga & Wealth Acceleration Report PDF | AstroLife AI",
     metaDescription:
-      "Full 24-page Career & Raja Yoga dossier. Scans 300+ classical Vedic yogas (Gajakesari, Pancha Mahapurusha, Dhana Yogas), D-10 Dasamsa profession breakdown, and KP sub-lord timing.",
+      "Personalized 9-page Career & Raja Yoga PDF in the current shared dossier format. Some specialized modules described on this page are not yet included in the downloadable PDF.",
     h1: "300+ Classical Raja Yogas & Career Acceleration Dossier",
     h2Subtitle:
       "Unlock the dormant power of your 10th and 11th houses. Decodes promotions, government job yogas, business vs job suitability, and multi-stream wealth triggers.",
@@ -175,7 +175,7 @@ export const SEO_LANDING_PAGES: Record<string, SeoLandingPageData> = {
       "Government job yoga Kundali",
     ],
     vargas: ["D-10 Dasamsa", "300+ Classical Yogas", "KP Sub-Lord", "Indu Lagna"],
-    pageCount: "24 Pages",
+    pageCount: "9 Pages",
     deliveryTime: "Instant 60-Second Download",
     coreHighlights: [
       {
@@ -237,7 +237,7 @@ export const SEO_LANDING_PAGES: Record<string, SeoLandingPageData> = {
       "Kundali based home directions",
     ],
     vargas: ["16-Zone Vastu", "4th House Griha", "Elemental Balance", "Devata Mandala"],
-    pageCount: "24 Pages",
+    pageCount: "9 Pages",
     deliveryTime: "Instant 60-Second Download",
     coreHighlights: [
       {
@@ -299,7 +299,7 @@ export const SEO_LANDING_PAGES: Record<string, SeoLandingPageData> = {
       "Saturn transit over Moon remedies",
     ],
     vargas: ["Shani Gochar", "Ashtakavarga Bindus", "Chandra Rashi", "Karmic Upay"],
-    pageCount: "24 Pages",
+    pageCount: "9 Pages",
     deliveryTime: "Instant 60-Second Download",
     coreHighlights: [
       {
@@ -345,7 +345,7 @@ export const SEO_LANDING_PAGES: Record<string, SeoLandingPageData> = {
     reportId: "pkg_health_medical",
     metaTitle: "Medical Astrology & Ayur-Vedic Health Report PDF | AstroLife AI",
     metaDescription:
-      "24-page Medical Astrology & Cellular Vitality dossier. Evaluates 6th/8th house health vectors, Tridosha (Vata/Pitta/Kapha) constitution, and bio-planetary defense.",
+      "Personalized 9-page PDF in the current shared dossier format. Some specialized modules described on this page are not yet included in the downloadable PDF.",
     h1: "Medical Astrology & Cellular Vitality Health Dossier",
     h2Subtitle:
       "Vedic preventive health intelligence. Correlates planetary configurations with biological vulnerabilities to optimize longevity and physical vitality.",
@@ -361,7 +361,7 @@ export const SEO_LANDING_PAGES: Record<string, SeoLandingPageData> = {
       "Vedic astrology health remedies",
     ],
     vargas: ["D-1 Rashi", "D-6 Shashthamsha", "Tridosha Balance", "Ayur-Vedic"],
-    pageCount: "24 Pages",
+    pageCount: "9 Pages",
     deliveryTime: "Instant 60-Second Download",
     coreHighlights: [
       {

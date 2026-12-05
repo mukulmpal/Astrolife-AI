@@ -25,6 +25,7 @@ interface ReportItem {
   sections: string[];
   description: string;
   deliveryTime: string;
+  temporarilyUnavailable?: string;
 }
 
 const HOUSE_COORDS: Record<number, [number, number]> = {
@@ -983,22 +984,21 @@ export default function ReportsStorePage() {
     },
     {
       id: "astro_sound",
-      title: "🎵 Astro-Sound & Frequency Therapy",
-      tagline: "Planetary binaural frequencies tuned to balance your natal chart.",
+      title: "🎵 Astro-Sound Listening Guide",
+      tagline: "Paid listening dossier temporarily paused while its promised delivery is verified.",
       price: "₹79",
       paise: 7900,
       vargas: ["Astro-Sound", "Planetary Hz", "Beej Sound"],
-      badge: "🎧 Sound Healing",
-      badgeColor: "bg-[#0284c7] text-white",
-      deliveryTime: "Instant Audio Link",
+      badge: "⏸️ Temporarily Paused",
+      badgeColor: "bg-amber-700 text-white",
+      deliveryTime: "Paid report paused",
       description:
-        "Translates your planetary positions into custom Solfeggio sound therapy frequencies. Calms Rahu anxiety, strengthens Jupiter wisdom, and aligns circadian energy.",
+        "The free Astro Sound engine remains available in your dashboard. We have paused this separate paid PDF because its listening guide and audio delivery are not yet included in the downloadable report.",
+      temporarilyUnavailable:
+        "This paid report is temporarily unavailable while its promised listening guide and audio delivery are being rebuilt. The free Astro Sound engine remains available in your dashboard.",
       sections: [
-        "Weakest Planet Frequency Identification (in Hz)",
-        "Custom Binaural Beat Recipe for Meditation & Sleep",
-        "Vedic Beej Mantra Chanting Cadence & Time of Day",
-        "Audio Therapy Protocol: 21-Day Transformation Routine",
-        "Direct Download Link for Customized Planetary Audio",
+        "Paid listening guide is being rebuilt",
+        "No audio download is included in this paused offer",
       ],
     },
     {
@@ -1161,7 +1161,7 @@ export default function ReportsStorePage() {
       {/* Main Container */}
       <main className="max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-16 flex-1 w-full">
         <p className="mb-5 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
-          The current PDF uses a shared nine-page format with a report-theme overview. Some specialized modules described below are not yet included in the downloadable PDF.
+          The current paid downloadable PDF contains 9 shared pages. Some specialized modules described below are not yet included in that PDF. The separate Astro-Sound paid report is temporarily unavailable; saved purchase records remain unchanged.
         </p>
         {/* Hero Section */}
         <div className="text-center max-w-3xl mx-auto mb-8 sm:mb-12">
@@ -1504,18 +1504,24 @@ export default function ReportsStorePage() {
                       </p>
 
                       <div className="flex items-baseline gap-2 mb-3">
-                        <span className="font-serif text-3xl font-bold text-[#1A1A1A]">
-                          {report.price}
-                        </span>
-                        {report.originalPrice && (
-                          <span className="text-xs line-through text-[#9C948A] font-medium">
-                            {report.originalPrice}
-                          </span>
-                        )}
-                        {report.discountBadge && (
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#16a34a]/10 text-[#15803d] border border-[#16a34a]/30">
-                            {report.discountBadge}
-                          </span>
+                        {report.temporarilyUnavailable ? (
+                          <span className="text-sm font-bold text-amber-800">Temporarily unavailable</span>
+                        ) : (
+                          <>
+                            <span className="font-serif text-3xl font-bold text-[#1A1A1A]">
+                              {report.price}
+                            </span>
+                            {report.originalPrice && (
+                              <span className="text-xs line-through text-[#9C948A] font-medium">
+                                {report.originalPrice}
+                              </span>
+                            )}
+                            {report.discountBadge && (
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#16a34a]/10 text-[#15803d] border border-[#16a34a]/30">
+                                {report.discountBadge}
+                              </span>
+                            )}
+                          </>
                         )}
                         <span className="text-xs text-[#6B635B] font-medium">
                           • Personalized Dossier
@@ -1558,6 +1564,7 @@ export default function ReportsStorePage() {
                       <RazorpayCheckoutButton
                         amount={report.paise}
                         currency="INR"
+                        notes={{ product_type: "report", report_id: report.id }}
                         name="AstroLife"
                         description={`${report.title} • ${report.price}`}
                         buttonText={`Unlock Full Personalized Dossier · ${report.price}`}
@@ -1690,32 +1697,48 @@ export default function ReportsStorePage() {
 
                     {/* Razorpay Buy Button & Sample Preview */}
                     <div className="pt-2">
-                      <RazorpayCheckoutButton
-                        amount={report.paise}
-                        currency="INR"
-                        name="AstroLife"
-                        description={`${report.title} • ${report.price}`}
-                        buttonText={`Unlock for ${report.price}`}
-                        onBeforeCheckout={requireCustomerContact}
-                        prefill={{
-                          name: customerName,
-                          email: customerEmail,
-                          contact: customerPhone,
-                        }}
-                        onSuccess={(data) => handlePurchaseSuccess(report, data)}
-                      />
+                      {report.temporarilyUnavailable ? (
+                        <div role="status" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">
+                          {report.temporarilyUnavailable}
+                        </div>
+                      ) : (
+                        <RazorpayCheckoutButton
+                          amount={report.paise}
+                          currency="INR"
+                          notes={{ product_type: "report", report_id: report.id }}
+                          name="AstroLife"
+                          description={`${report.title} • ${report.price}`}
+                          buttonText={`Unlock for ${report.price}`}
+                          onBeforeCheckout={requireCustomerContact}
+                          prefill={{
+                            name: customerName,
+                            email: customerEmail,
+                            contact: customerPhone,
+                          }}
+                          onSuccess={(data) => handlePurchaseSuccess(report, data)}
+                        />
+                      )}
 
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPreviewPageIndex(0);
-                          setPreviewModalReport(report);
-                        }}
-                        className="w-full mt-2 py-2 px-3 rounded-xl border border-[#3c2880]/30 text-[#3c2880] bg-white hover:bg-[#FAF7F2] text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors shadow-xs"
-                      >
-                        <span>📖</span>
-                        <span>Interactive Flipbook Preview</span>
-                      </button>
+                      {report.temporarilyUnavailable ? (
+                        <Link
+                          href="/dashboard/astro-sound"
+                          className="w-full mt-2 py-2 px-3 rounded-xl border border-[#3c2880]/30 text-[#3c2880] bg-white hover:bg-[#FAF7F2] text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors shadow-xs"
+                        >
+                          🎵 Open the free Astro Sound engine
+                        </Link>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPreviewPageIndex(0);
+                            setPreviewModalReport(report);
+                          }}
+                          className="w-full mt-2 py-2 px-3 rounded-xl border border-[#3c2880]/30 text-[#3c2880] bg-white hover:bg-[#FAF7F2] text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors shadow-xs"
+                        >
+                          <span>📖</span>
+                          <span>Interactive Flipbook Preview</span>
+                        </button>
+                      )}
 
                       <div className="text-[11px] text-center text-[#9C948A] mt-2 flex items-center justify-center gap-1">
                         <span>⚡ {report.deliveryTime}</span>
@@ -2340,6 +2363,7 @@ export default function ReportsStorePage() {
                 <RazorpayCheckoutButton
                   amount={previewModalReport.paise}
                   currency="INR"
+                  notes={{ product_type: "report", report_id: previewModalReport.id }}
                   name="AstroLife"
                   description={`${previewModalReport.title} • ${previewModalReport.price}`}
                   buttonText={`Unlock Full Personalized Official Dossier · ${previewModalReport.price}`}

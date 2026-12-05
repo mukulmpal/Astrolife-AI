@@ -177,6 +177,12 @@ export default async function ReportSeoPage({ params }: PageProps) {
         </div>
       </header>
 
+      <div className="max-w-5xl mx-auto px-4 pt-5">
+        <p className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm leading-relaxed text-amber-950">
+          The current downloadable paid PDF contains 9 shared pages. Some specialized modules described on this page are not yet included in that PDF.
+        </p>
+      </div>
+
       {/* Hero Section */}
       <section className="max-w-5xl mx-auto px-4 pt-10 pb-8 text-center sm:text-left">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">

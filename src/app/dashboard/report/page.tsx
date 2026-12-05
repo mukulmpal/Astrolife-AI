@@ -13,7 +13,7 @@ import {
 import {
   POWER_BUNDLE_DOSSIERS,
   downloadPackageDossierPDF,
-  previewPackageDossierHTML,
+  previewPackageDossierPDF,
 } from "@/lib/report-package-client";
 import { AstroLoadingScreen } from "@/components/AstroLoadingScreen";
 import { createClient } from "@/lib/supabase/client";
@@ -357,8 +357,16 @@ export default function ReportPage() {
     }
   };
 
-  const handlePreviewPackage = (packageId: string, packageTitle: string) => {
-    previewPackageDossierHTML(chart, packageId, packageTitle);
+  const handlePreviewPackage = async (packageId: string, packageTitle: string) => {
+    setGeneratingPackageId(packageId);
+    try {
+      await previewPackageDossierPDF(chart, packageId, packageTitle);
+    } catch (err) {
+      console.error("Package PDF sample error:", err);
+      alert("Could not generate the PDF sample. Please try again.");
+    } finally {
+      setGeneratingPackageId(null);
+    }
   };
 
   const handleDownloadEvidenceFirstPDF = async () => {
@@ -782,17 +790,18 @@ export default function ReportPage() {
           </div>
         </div>
 
-        {/* ── 8 Specialized Power Bundle Dossiers (24 Pages Each) ── */}
+        {/* ── 8 Specialized Power Bundle Dossiers (9-page downloadable PDFs) ── */}
         <div className="rep-section" style={{ background: "#FFFFFF", border: "1px solid rgba(184,134,11,0.3)" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, marginBottom: 16 }}>
             <div>
               <div className="rep-title" style={{ marginBottom: 4 }}>
-                ⚡ 8 Specialized Power Bundle Dossiers (24 Pages Each)
+                ⚡ 8 Specialized Power Bundle Dossiers
               </div>
               <div style={{ fontSize: 13, color: "#6B635B" }}>
                 Deep modular investigative research dossiers. Direct 1-click generation for <strong>{chart.name || "Active Chart"}</strong>.
               </div>
             </div>
+
             {userIsAdmin && (
               <span className="rep-badge" style={{ background: "rgba(184,134,11,0.15)", border: "1px solid #B8860B", color: "#8A6008" }}>
                 👑 Admin Unlocked · Zero Payment Required
@@ -800,9 +809,14 @@ export default function ReportPage() {
             )}
           </div>
 
+          <p style={{ margin: "0 0 16px", padding: "10px 12px", borderRadius: 8, background: "#FFF8E8", border: "1px solid #E9D39A", color: "#6E4D08", fontSize: 12, lineHeight: 1.5 }}>
+            Downloadable paid PDFs currently contain 9 shared pages. The sample button opens the same PDF format with a 5-page watermark; specialized modules described in the preview are not all included in the downloadable PDF yet.
+          </p>
+
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(360px, 1fr))", gap: 14 }}>
             {POWER_BUNDLE_DOSSIERS.map((pkg) => {
               const isPkgGenerating = generatingPackageId === pkg.id;
+              const canDownloadFullDossier = userIsAdmin || subscriptionTier === "elite";
               return (
                 <div key={pkg.id} className="pkg-card">
                   <div>
@@ -877,7 +891,7 @@ export default function ReportPage() {
                       }}
                     >
                       <span>👁️</span>
-                      <span>HTML Preview</span>
+                      <span>{isPkgGenerating ? "Generating PDF sample..." : "PDF Sample (5 pages)"}</span>
                     </button>
                     <button
                       type="button"
@@ -903,7 +917,13 @@ export default function ReportPage() {
                       }}
                     >
                       <span>{isPkgGenerating ? "⏳" : "📥"}</span>
-                      <span>{isPkgGenerating ? "Generating..." : "Download PDF"}</span>
+                      <span>
+                        {isPkgGenerating
+                          ? "Generating..."
+                          : canDownloadFullDossier
+                            ? "Download PDF (9 pages)"
+                            : "Download Sample (5 pages)"}
+                      </span>
                     </button>
                   </div>
                 </div>

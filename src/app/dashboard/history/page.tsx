@@ -227,7 +227,7 @@ export default function HistoryPage() {
               No custom life dossiers purchased yet
             </div>
             <div style={{ fontSize: 12, color: "#6B635B", lineHeight: 1.6 }}>
-              Get comprehensive 24-page mathematical reports on Sacred Union, Career Yogas, Astro-Vastu, and 10-Year Destiny Horary timelines. Pay once, keep your official vector PDF forever.
+              Downloadable paid dossiers currently use a shared 9-page PDF format. Some specialized modules advertised in the catalog are not yet included. Report availability and download access are shown on the Reports page.
             </div>
             <div style={{ marginTop: 4 }}>
               <Link

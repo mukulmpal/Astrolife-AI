@@ -1,5 +1,4 @@
 import type { ChartData } from "./astro-engine/calculations";
-import { generatePackageDossierHTML } from "./report/package-dossier-html-generator";
 
 export interface PackageDossierMeta {
   id: string;
@@ -18,7 +17,7 @@ export const POWER_BUNDLE_DOSSIERS: PackageDossierMeta[] = [
     title: "💍 Sacred Union & Family Destiny Pack",
     shortTitle: "Sacred Union & Vivah",
     tagline: "4-in-1 Suite: Kundali Milan, Vivah Timing, Family Karma & Mangal Dosha.",
-    pages: "24 pages",
+    pages: "9-page PDF",
     badge: "Top Marital Pack",
     color: "#E11D48",
     engines: ["Ashtakoota 36-Guna", "D-9 Navamsha Partner", "Family Karma Synastry", "Mangal Dosha Mitigation", "Vivah Timing Windows"],
@@ -28,7 +27,7 @@ export const POWER_BUNDLE_DOSSIERS: PackageDossierMeta[] = [
     title: "👑 Raja Yoga & Wealth Acceleration Suite",
     shortTitle: "Raja Yoga & Wealth",
     tagline: "4-in-1 Suite: 300+ Classical Yogas, KP Sub-Lord, Numerology & Transit Purchase.",
-    pages: "24 pages",
+    pages: "9-page PDF",
     badge: "High Net-Worth",
     color: "#B8860B",
     engines: ["300+ Classical Yogas", "KP Sub-Lord Career", "Vedic Numerology", "Asset Purchase Timing", "Quarterly Expansion"],
@@ -38,7 +37,7 @@ export const POWER_BUNDLE_DOSSIERS: PackageDossierMeta[] = [
     title: "🛡️ Bio-Vedic Protection & Sacred Remedy Vault",
     shortTitle: "Bio-Vedic Remedies",
     tagline: "4-in-1 Vault: Advance Gemstone, Astro Dot Therapy, Astro-Tattoo & Lal Kitab.",
-    pages: "24 pages",
+    pages: "9-page PDF",
     badge: "Energy Shield",
     color: "#16A34A",
     engines: ["Gemstone & Rudraksha", "Palm Dot Therapy", "Sacred Mauli Timings", "Astro-Tattoo Geometry", "Lal Kitab Rin Upay"],
@@ -48,7 +47,7 @@ export const POWER_BUNDLE_DOSSIERS: PackageDossierMeta[] = [
     title: "🏡 Space Energy, Palmistry & Destiny Calibration",
     shortTitle: "Astro-Vastu & Space",
     tagline: "4-in-1 Suite: Astro-Vastu Radar, Samudrika Palmistry, BTR & 1-Year Transit Forecast.",
-    pages: "24 pages",
+    pages: "9-page PDF",
     badge: "High Diagnostic",
     color: "#0284C7",
     engines: ["16-Zone Astro-Vastu", "Samudrika Palm Lines", "Mathematical BTR", "1-Year Transit & Sade Sati", "Energy Harmonization"],
@@ -58,7 +57,7 @@ export const POWER_BUNDLE_DOSSIERS: PackageDossierMeta[] = [
     title: "📈 Stock Market, Trading & Speculation Pack",
     shortTitle: "Stock & Market Speculation",
     tagline: "4-in-1 Suite: Sarvatobhadra Hit Radar, Ashtakavarga 337-Bindus, 5th/11th House Speculation.",
-    pages: "24 pages",
+    pages: "9-page PDF",
     badge: "Trader Speculation",
     color: "#059669",
     engines: ["Sarvatobhadra Vedha Rays", "5th/11th House Matrix", "Ashtakavarga 337 Heatmap", "Rahu/Mercury Greed Filter", "Intraday Muhurat"],
@@ -68,7 +67,7 @@ export const POWER_BUNDLE_DOSSIERS: PackageDossierMeta[] = [
     title: "🧘 Jaimini Soul Blueprint & Karmic Mission",
     shortTitle: "Jaimini Soul Blueprint",
     tagline: "4-in-1 Suite: Atmakaraka Soul Purpose, Karakamsa Lagna, Chara Dasha & Arudha Lagna.",
-    pages: "24 pages",
+    pages: "9-page PDF",
     badge: "Soul Awakening",
     color: "#7C3AED",
     engines: ["Atmakaraka Soul Matrix", "Karakamsa Ishta Devata", "Arudha Lagna (AL/A10)", "Chara Dasha Timelines", "Karmic Blockage Upay"],
@@ -78,7 +77,7 @@ export const POWER_BUNDLE_DOSSIERS: PackageDossierMeta[] = [
     title: "⚕️ Ayurvedic Medical & Psychological Vitality Shield",
     shortTitle: "Ayurvedic Medical & Vitality",
     tagline: "4-in-1 Suite: Medical Astrology, Tridosha Balance, Cognitive Stress & Astro-Sound Hz.",
-    pages: "24 pages",
+    pages: "9-page PDF",
     badge: "Vitality & Longevity",
     color: "#0891B2",
     engines: ["6th/8th/12th Organ Audit", "Tridosha Vata/Pitta/Kapha", "Moon/Mercury Stress Map", "Herbal Decoctions", "Solfeggio Planetary Hz"],
@@ -88,7 +87,7 @@ export const POWER_BUNDLE_DOSSIERS: PackageDossierMeta[] = [
     title: "⚡ Golden Muhurat & Auspicious Decision Suite",
     shortTitle: "Golden Muhurat Suite",
     tagline: "4-in-1 Suite: Instant Prashna, Choghadiya & Hora Radar, Transit Purchase & Tithi Audit.",
-    pages: "24 pages",
+    pages: "9-page PDF",
     badge: "Perfect Timing",
     color: "#D97706",
     engines: ["Instant Binary Prashna", "24-Hour Hora & Choghadiya", "Contracts & Legal Muhurat", "Rahu/Gulika Kaal Radar", "Tithi Synchronization"],
@@ -151,32 +150,45 @@ export async function downloadPackageDossierPDF(
   setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
 
-export function previewPackageDossierHTML(
+export async function previewPackageDossierPDF(
   chart: ChartData,
   packageId: string,
   packageTitle: string,
   extraOptions?: { gender?: string }
-): void {
+): Promise<void> {
+  const previewTab = window.open("about:blank", "_blank");
+  if (!previewTab) {
+    alert("Popup blocked by browser. Please allow popups to view the PDF sample.");
+    return;
+  }
+
   try {
     const resolvedGender =
       extraOptions?.gender ?? (chart as ChartData & { gender?: string })?.gender;
-    const html = generatePackageDossierHTML(chart, {
-      reportId: packageId,
-      reportTitle: packageTitle,
-      customerName: chart.name || "Sacred Seeker",
-      isSample: false,
-      ...(resolvedGender ? { gender: resolvedGender } : {}),
+    const response = await fetch("/api/reports/generate-pdf", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        reportId: packageId,
+        reportTitle: packageTitle,
+        chart,
+        gender: resolvedGender,
+        customer: { name: chart.name || "Sacred Seeker", ...(resolvedGender ? { gender: resolvedGender } : {}) },
+        isSample: true,
+      }),
     });
-    const win = window.open("", "_blank");
-    if (win) {
-      win.document.open();
-      win.document.write(html);
-      win.document.close();
-    } else {
-      alert("Popup blocked by browser. Please allow popups to view report preview.");
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({})) as { error?: string };
+      throw new Error(error.error || "PDF sample generation failed");
     }
+
+    const pdfUrl = URL.createObjectURL(await response.blob());
+    previewTab.location.replace(pdfUrl);
+    setTimeout(() => URL.revokeObjectURL(pdfUrl), 60_000);
   } catch (err) {
-    console.error("Package preview error:", err);
-    alert("Error generating preview. Please try again.");
+    previewTab.close();
+    console.error("Package PDF sample error:", err);
+    alert("Could not generate the PDF sample. Please try again.");
   }
 }
