@@ -122,6 +122,30 @@ export function normalizeTier(tier?: string | null, email?: string | null): Subs
   return tier === "premium" || tier === "elite" ? tier : "free";
 }
 
+export function isSubscriptionExpired(expiresAt?: string | null): boolean {
+  if (!expiresAt) return false;
+  const parsed = Date.parse(expiresAt);
+  if (Number.isNaN(parsed)) return false;
+  return parsed <= Date.now();
+}
+
+export function resolveTrustedUserTier(params: {
+  email?: string | null;
+  appMetadata?: Record<string, unknown> | null;
+  profileTier?: string | null;
+  profileExpiresAt?: string | null;
+}): SubscriptionTier {
+  if (isFullAccessEnabled()) return "elite";
+  if (params.email && (isEliteEmail(params.email) || isAdminUser(params.email))) return "elite";
+  if (params.appMetadata?.subscription_tier === "elite") return "elite";
+
+  const dbTier = normalizeTier(params.profileTier, params.email);
+  if (dbTier !== "free" && isSubscriptionExpired(params.profileExpiresAt)) {
+    return "free";
+  }
+  return dbTier;
+}
+
 export function isFullAccessEnabled() {
   return process.env.NEXT_PUBLIC_FULL_ACCESS_ENABLED === "true";
 }

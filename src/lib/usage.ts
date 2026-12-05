@@ -160,8 +160,7 @@ export async function getAccountAiUsageStatus(subscriptionTier?: string | null):
     const { data: { user } } = await supabase.auth.getUser();
     if (
       (user?.email && isEliteEmail(user.email)) ||
-      user?.app_metadata?.subscription_tier === "elite" ||
-      user?.user_metadata?.subscription_tier === "elite"
+      user?.app_metadata?.subscription_tier === "elite"
     ) {
       return getAiUsageStatus("elite");
     }

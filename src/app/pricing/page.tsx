@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { DirectionANav } from "@/components/landing/direction-a/direction-a-nav";
 import { DirectionAPricing, DirectionAFooter } from "@/components/landing/direction-a/direction-a-sections";
+import { AiCreditPacksSection } from "@/components/pricing/AiCreditPacksSection";
 
 export const metadata: Metadata = {
   title: "Pricing & Plans | AstroLife — Free Kundli, Pro, Elite & PDF Dossiers",
@@ -106,6 +107,8 @@ export default function PricingPage() {
             </div>
           </div>
         </section>
+
+        <AiCreditPacksSection />
       </main>
 
       <DirectionAFooter />

@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { AI_CREDIT_PACKS, type SupportedCurrency } from "@/lib/plans";
 
 const PLANS = [
   {
@@ -73,11 +74,17 @@ declare global {
 }
 
 export default function UpgradePage() {
+  const [currency, setCurrency] = useState<SupportedCurrency>("INR");
   const [loading, setLoading] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const supabase = createClient();
   const router = useRouter();
+
+  const planDisplayPrices: Record<string, string> =
+    currency === "USD"
+      ? { free: "$0", premium: "$9.99", elite: "$29.99" }
+      : { free: "₹0", premium: "₹499", elite: "₹1,999" };
 
   const loadRazorpay = (): Promise<boolean> => {
     return new Promise((resolve) => {
@@ -108,7 +115,7 @@ export default function UpgradePage() {
       const res = await fetch("/api/payment/create-order", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ plan: planId }),
+        body: JSON.stringify({ plan: planId, currency }),
       });
       const order = await res.json();
       if (order.error) throw new Error(order.error);
@@ -133,23 +140,21 @@ export default function UpgradePage() {
           razorpay_payment_id: string;
           razorpay_signature: string;
         }) => {
-          // Verify payment
-          const verifyRes = await fetch("/api/payment/verify", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              razorpay_order_id: response.razorpay_order_id,
-              razorpay_payment_id: response.razorpay_payment_id,
-              razorpay_signature: response.razorpay_signature,
-              plan: planId,
-            }),
-          });
-          const result = await verifyRes.json();
-          if (result.success) {
-            setSuccess(true);
-            setTimeout(() => window.location.href = "/dashboard", 2500);
-          } else {
-            setStatusMessage("Payment verify nahi ho paya. Agar amount deduct hua hai to support se contact karein.");
+          try {
+            const verifyRes = await fetch("/api/payment/verify", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ ...response, plan: planId }),
+            });
+            const result = await verifyRes.json();
+            if (verifyRes.ok && result.success) {
+              setSuccess(true);
+              setTimeout(() => window.location.href = "/dashboard", 2500);
+              return;
+            }
+            setStatusMessage(verifyRes.status === 409 ? result.error : "Payment verify nahi ho paya. Payment dobara karne se pehle support se contact karein.");
+          } catch {
+            setStatusMessage("Payment confirmation abhi available nahi hai. Dashboard check karein aur payment dobara karne se pehle support se contact karein.");
           }
         },
         modal: {
@@ -299,9 +304,29 @@ export default function UpgradePage() {
           Unlock Your Full<br /><em>Cosmic Universe</em>
         </h1>
         <p className="page-sub">
-          Start free. Upgrade when the stars align.<br />
-          Testing mode stays open for now. Billing enforcement can be turned on at launch.
+          Start free. Upgrade or buy non-expiring AI credits in INR or USD when the stars align.
         </p>
+        <div style={{ display: "flex", justifyContent: "center", gap: "8px", marginTop: "-36px", marginBottom: "42px" }}>
+          {(["INR", "USD"] as const).map((curr) => (
+            <button
+              key={curr}
+              type="button"
+              onClick={() => setCurrency(curr)}
+              style={{
+                padding: "7px 16px",
+                borderRadius: "999px",
+                fontSize: "12px",
+                fontWeight: 700,
+                cursor: "pointer",
+                border: "1px solid rgba(184,134,11,0.35)",
+                background: currency === curr ? "linear-gradient(135deg,#c8a030,#a07820)" : "#FFFFFF",
+                color: currency === curr ? "#FFFFFF" : "#6B635B",
+              }}
+            >
+              {curr === "INR" ? "₹ INR Billing" : "$ USD Billing"}
+            </button>
+          ))}
+        </div>
         {statusMessage && <div className="status-banner">{statusMessage}</div>}
 
         <div className="value-strip">
@@ -325,7 +350,7 @@ export default function UpgradePage() {
             <div key={p.id} className={`plan ${p.highlight ? "highlight" : ""}`}>
               {p.highlight && <div className="popular-badge">Most Popular</div>}
               <div className="plan-tier">{p.name}</div>
-              <div className="plan-price serif">{p.price}</div>
+              <div className="plan-price serif">{planDisplayPrices[p.id] || p.price}</div>
               <div className="plan-period">{p.period}</div>
               <div className="plan-divider" />
               <ul className="plan-features">
@@ -355,6 +380,41 @@ export default function UpgradePage() {
             {loading === "premium" ? "⟳ Processing..." : "Upgrade to Premium"}
           </button>
         </div>
+
+        {/* NON-EXPIRING AI CREDIT PACKS */}
+        <section style={{ marginBottom: "48px" }}>
+          <div style={{ textAlign: "center", marginBottom: "22px" }}>
+            <div style={{ fontSize: "10px", letterSpacing: "2.5px", textTransform: "uppercase", color: "#B8860B", fontWeight: 700 }}>
+              ✦ Pay-As-You-Go Add-Ons
+            </div>
+            <h2 className="serif" style={{ fontSize: "30px", color: "#1A1A1A", marginTop: "6px" }}>
+              Non-Expiring AI Question Packs
+            </h2>
+          </div>
+          <div className="plans-grid" style={{ marginBottom: "0" }}>
+            {Object.values(AI_CREDIT_PACKS).map((pack) => (
+              <div key={pack.id} className={`plan ${pack.id === "pack_30" ? "highlight" : ""}`}>
+                <div className="plan-tier">{pack.badge}</div>
+                <div className="plan-price serif" style={{ fontSize: "40px" }}>
+                  {currency === "USD" ? pack.usdDisplay : pack.inrDisplay}
+                </div>
+                <div className="plan-period">{pack.credits} Questions · Never Expire</div>
+                <div className="plan-divider" />
+                <p style={{ fontSize: "13px", color: "#4A4238", lineHeight: 1.6, marginBottom: "22px" }}>
+                  {pack.description}
+                </p>
+                <button
+                  type="button"
+                  className={`plan-btn ${pack.id === "pack_30" ? "btn-gold" : "btn-purple"}`}
+                  onClick={() => handleUpgrade(pack.id)}
+                  disabled={loading === pack.id}
+                >
+                  {loading === pack.id ? "⟳ Processing..." : `Buy ${pack.credits} Credits`}
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
 
         {/* GUARANTEE */}
         <div className="guarantee">

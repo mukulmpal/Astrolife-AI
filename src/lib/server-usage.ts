@@ -1,4 +1,5 @@
-import { isBillingEnforced, isEliteEmail, isFullAccessEnabled, PLAN_LIMITS } from "@/lib/access";
+import { isBillingEnforced, isEliteEmail, isFullAccessEnabled, PLAN_LIMITS, resolveTrustedUserTier } from "@/lib/access";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 type ServerUsageState = {
@@ -10,6 +11,7 @@ type ServerUsageState = {
   used: number;
   left: number | null;
   limit: number | null;
+  creditsBalance?: number;
   reason?: string;
 };
 
@@ -59,8 +61,7 @@ export async function getServerAiUsageState(): Promise<ServerUsageState> {
     }
 
     const isElite = (user.email && isEliteEmail(user.email)) ||
-      user.app_metadata?.subscription_tier === "elite" ||
-      user.user_metadata?.subscription_tier === "elite";
+      user.app_metadata?.subscription_tier === "elite";
 
     if (isElite) {
       return {
@@ -75,14 +76,31 @@ export async function getServerAiUsageState(): Promise<ServerUsageState> {
       };
     }
 
-    const { data: profile } = await supabase
+    let creditsBalance = 0;
+    const { data: profileWithCredits, error: profileCreditsErr } = await supabase
       .from("profiles")
-      .select("subscription_tier")
+      .select("subscription_tier,subscription_expires_at,ai_credits_balance")
       .eq("id", user.id)
       .maybeSingle();
 
+    let profile: { subscription_tier?: string | null; subscription_expires_at?: string | null } | null = profileWithCredits;
+    if (profileCreditsErr) {
+      const { data: fallbackProfile } = await supabase
+        .from("profiles")
+        .select("subscription_tier,subscription_expires_at")
+        .eq("id", user.id)
+        .maybeSingle();
+      profile = fallbackProfile;
+    } else if (typeof profileWithCredits?.ai_credits_balance === "number") {
+      creditsBalance = Math.max(0, profileWithCredits.ai_credits_balance);
+    }
 
-    let tier = typeof profile?.subscription_tier === "string" ? profile.subscription_tier : "free";
+    let tier: string = resolveTrustedUserTier({
+      email: user.email,
+      appMetadata: user.app_metadata as Record<string, unknown> | undefined,
+      profileTier: typeof profile?.subscription_tier === "string" ? profile.subscription_tier : null,
+      profileExpiresAt: typeof profile?.subscription_expires_at === "string" ? profile.subscription_expires_at : null,
+    });
     if (!profile) {
       await supabase
         .from("profiles")
@@ -90,7 +108,7 @@ export async function getServerAiUsageState(): Promise<ServerUsageState> {
           id: user.id,
           name: user.user_metadata?.name ?? user.user_metadata?.full_name ?? user.email?.split("@")[0] ?? "AstroLife User",
           subscription_tier: "free",
-        }, { onConflict: "id" });
+        }, { onConflict: "id", ignoreDuplicates: true });
       tier = "free";
     }
 
@@ -130,9 +148,10 @@ export async function getServerAiUsageState(): Promise<ServerUsageState> {
 
     const used = typeof data?.ai_questions_used === "number" ? data.ai_questions_used : 0;
     const left = Math.max(limit - used, 0);
+    const hasAccess = !enforced || left > 0 || creditsBalance > 0;
 
     return {
-      allowed: !enforced || left > 0,
+      allowed: hasAccess,
       authenticated: true,
       dbAvailable: true,
       enforced,
@@ -140,7 +159,8 @@ export async function getServerAiUsageState(): Promise<ServerUsageState> {
       used,
       left,
       limit,
-      reason: enforced && left <= 0 ? "free_limit_reached" : undefined,
+      creditsBalance,
+      reason: enforced && left <= 0 && creditsBalance <= 0 ? "free_limit_reached" : undefined,
     };
   } catch (error) {
     console.warn("Server usage check skipped:", error);
@@ -189,12 +209,22 @@ export async function incrementServerAiUsage(state: ServerUsageState): Promise<S
         .insert({ user_id: user.id, period_key: periodKey, ai_questions_used: nextUsed });
     }
 
+    // If monthly free quota was already exhausted, deduct 1 non-expiring credit
+    const monthlyLimit = state.limit ?? PLAN_LIMITS.free.aiQuestionsPerMonth;
+    let nextCreditsBalance = state.creditsBalance ?? 0;
+    if (nextUsed > monthlyLimit && nextCreditsBalance > 0) {
+      const { data, error } = await createAdminClient().rpc("consume_ai_credit", { p_user_id: user.id });
+      if (error) throw error;
+      nextCreditsBalance = typeof data === "number" ? data : 0;
+    }
+
     const left = state.limit === null ? null : Math.max(state.limit - nextUsed, 0);
 
     return {
       ...state,
       used: nextUsed,
       left,
+      creditsBalance: nextCreditsBalance,
       trackedOnServer: true,
     };
   } catch (error) {

@@ -1,22 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
-import crypto from "crypto";
-import Razorpay from "razorpay";
-import { PAID_PLANS, isPaidPlan } from "@/lib/plans";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { isPurchasablePlan, type PurchasablePlanId } from "@/lib/plans";
+import {
+  fetchCapturedOrder,
+  fulfillCapturedOrder,
+  PaymentVerificationError,
+  verifyRazorpaySignature,
+} from "@/lib/server-payments";
 import { createClient } from "@/lib/supabase/server";
-import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
+import { checkRateLimitDistributed, rateLimitResponse } from "@/lib/rate-limit";
 import { fail, isRecord, ok, readJsonWithLimit, sanitizeText, validationErrorResponse, type ValidationResult } from "@/lib/validation/api";
-
-const razorpay = new Razorpay({
-  key_id: process.env.RAZORPAY_KEY_ID || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || "rzp_placeholder",
-  key_secret: process.env.RAZORPAY_KEY_SECRET || "rzp_placeholder_secret",
-});
 
 type VerifyPaymentBody = {
   razorpay_order_id: string;
   razorpay_payment_id: string;
   razorpay_signature: string;
-  plan: keyof typeof PAID_PLANS;
+  plan: PurchasablePlanId;
 };
 
 function validateVerifyPaymentBody(value: unknown): ValidationResult<VerifyPaymentBody> {
@@ -28,21 +26,23 @@ function validateVerifyPaymentBody(value: unknown): ValidationResult<VerifyPayme
 
   if (!razorpay_order_id) issues.push("razorpay_order_id is required.");
   if (!razorpay_payment_id) issues.push("razorpay_payment_id is required.");
-  if (!razorpay_signature || !/^[a-f0-9]{64}$/i.test(razorpay_signature)) issues.push("razorpay_signature must be a valid SHA-256 hex signature.");
-  if (!isPaidPlan(value.plan)) issues.push("Invalid plan.");
+  if (!razorpay_signature || !/^[a-f0-9]{64}$/i.test(razorpay_signature)) {
+    issues.push("razorpay_signature must be a valid SHA-256 hex signature.");
+  }
+  if (!isPurchasablePlan(value.plan)) issues.push("Invalid plan.");
 
   if (issues.length) return fail("Invalid payment payload.", issues);
   return ok({
     razorpay_order_id: razorpay_order_id!,
     razorpay_payment_id: razorpay_payment_id!,
     razorpay_signature: razorpay_signature!,
-    plan: value.plan as keyof typeof PAID_PLANS,
+    plan: value.plan as PurchasablePlanId,
   });
 }
 
 export async function POST(req: NextRequest) {
   try {
-    const limit = checkRateLimit(req, { scope: "payment-verify", limit: 20, windowMs: 15 * 60_000 });
+    const limit = await checkRateLimitDistributed(req, { scope: "payment-verify", limit: 20, windowMs: 15 * 60_000 });
     if (!limit.allowed) return rateLimitResponse(limit.resetAt);
 
     const parsed = await readJsonWithLimit(req, validateVerifyPaymentBody, { maxBytes: 12_000, routeName: "payment-verify" });
@@ -61,144 +61,45 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Login required" }, { status: 401 });
     }
 
-    // Verify signature safely using constant-time comparison (prevents timing attacks)
     const razorpaySecret = process.env.RAZORPAY_KEY_SECRET;
     if (!razorpaySecret) {
       console.error("RAZORPAY_KEY_SECRET is not configured on the server");
       return NextResponse.json({ error: "Payment verification service misconfigured" }, { status: 500 });
     }
 
-    const body = razorpay_order_id + "|" + razorpay_payment_id;
-    const expectedSignature = crypto
-      .createHmac("sha256", razorpaySecret)
-      .update(body)
-      .digest("hex");
-
-    const expectedBuffer = Buffer.from(expectedSignature, "utf8");
-    const receivedBuffer = Buffer.from(razorpay_signature, "utf8");
-
-    if (
-      expectedBuffer.length !== receivedBuffer.length ||
-      !crypto.timingSafeEqual(expectedBuffer, receivedBuffer)
-    ) {
+    if (!verifyRazorpaySignature(`${razorpay_order_id}|${razorpay_payment_id}`, razorpay_signature, razorpaySecret)) {
       return NextResponse.json({ error: "Invalid signature" }, { status: 400 });
     }
 
-    const planData = PAID_PLANS[plan];
-    const order = await razorpay.orders.fetch(razorpay_order_id);
-    const notes = order.notes as Record<string, string | undefined> | undefined;
-
-    if (notes?.userId !== user.id || notes?.plan !== plan) {
+    const order = await fetchCapturedOrder(razorpay_order_id, razorpay_payment_id);
+    if (order.userId !== user.id || order.plan !== plan) {
       return NextResponse.json({ error: "Payment order mismatch" }, { status: 400 });
     }
 
-    if (Number(order.amount) !== planData.amount || order.currency !== planData.currency) {
-      return NextResponse.json({ error: "Payment amount mismatch" }, { status: 400 });
+    const fulfillment = await fulfillCapturedOrder(order, user.id);
+    if (fulfillment.status === "requires_reconciliation") {
+      return NextResponse.json(
+        { error: "Payment needs reconciliation. Please contact support without paying again." },
+        { status: 409 },
+      );
     }
-
-    // Calculate subscription end date (30 days)
-    const expiresAt = new Date();
-    expiresAt.setDate(expiresAt.getDate() + 30);
-
-    const admin = createAdminClient();
-
-    // Idempotency: if this order is already marked paid, return success.
-    const { data: alreadyPaid } = await admin
-      .from("payments")
-      .select("id,plan")
-      .eq("provider_order_id", razorpay_order_id)
-      .eq("status", "paid")
-      .maybeSingle();
-
-    if (alreadyPaid?.id) {
-      return NextResponse.json({
-        success: true,
-        message: "Payment already verified",
-        plan: (alreadyPaid.plan as keyof typeof PAID_PLANS) || plan,
-      });
-    }
-
-    const { error: profileError } = await admin
-      .from("profiles")
-      .upsert({
-        id: user.id,
-        name: user.user_metadata?.name ?? user.user_metadata?.full_name ?? user.email?.split("@")[0] ?? "AstroLife User",
-        subscription_tier: plan,
-        subscription_expires_at: expiresAt.toISOString(),
-      }, { onConflict: "id" });
-
-    if (profileError) throw profileError;
-
-    const paymentPayload = {
-      user_id: user.id,
-      plan,
-      provider: "razorpay",
-      provider_order_id: razorpay_order_id,
-      provider_payment_id: razorpay_payment_id,
-      amount_paise: planData.amount,
-      currency: planData.currency,
-      status: "paid",
-      raw_payload: {
-        order,
-        razorpay_payment_id,
-      },
-    };
-
-    try {
-      const { data: existingPayment } = await admin
-        .from("payments")
-        .select("id")
-        .eq("provider_order_id", razorpay_order_id)
-        .maybeSingle();
-
-      if (existingPayment?.id) {
-        await admin.from("payments").update(paymentPayload).eq("id", existingPayment.id);
-      } else {
-        await admin.from("payments").insert(paymentPayload);
-      }
-
-      const { data: existingSubscription } = await admin
-        .from("subscriptions")
-        .select("id")
-        .eq("user_id", user.id)
-        .eq("provider", "razorpay")
-        .eq("provider_subscription_id", razorpay_order_id)
-        .maybeSingle();
-
-      if (existingSubscription?.id) {
-        await admin
-          .from("subscriptions")
-          .update({
-            plan,
-            status: "active",
-            started_at: new Date().toISOString(),
-            expires_at: expiresAt.toISOString(),
-          })
-          .eq("id", existingSubscription.id);
-      } else {
-        await admin.from("subscriptions").insert({
-          user_id: user.id,
-          plan,
-          status: "active",
-          provider: "razorpay",
-          provider_subscription_id: razorpay_order_id,
-          started_at: new Date().toISOString(),
-          expires_at: expiresAt.toISOString(),
-        });
-      }
-    } catch (error) {
-      console.warn("Payment ledger persistence skipped:", error);
+    if (fulfillment.status === "order_conflict") {
+      return NextResponse.json({ error: "Payment order mismatch" }, { status: 400 });
     }
 
     return NextResponse.json({
       success: true,
-      message: "Payment verified successfully",
+      message: fulfillment.status === "applied" ? "Payment verified successfully" : "Payment already verified",
       plan,
-      expiresAt: expiresAt.toISOString(),
+      currency: order.currency,
+      creditsAdded: fulfillment.creditsAdded ?? 0,
+      expiresAt: fulfillment.expiresAt ?? undefined,
     });
-
   } catch (error) {
-    console.error("Verify payment error:", error);
+    if (error instanceof PaymentVerificationError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
+    console.error("Verify payment failed:", error instanceof Error ? error.message : "Unknown error");
     return NextResponse.json({ error: "Payment verification failed" }, { status: 500 });
   }
 }

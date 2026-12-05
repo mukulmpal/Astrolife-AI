@@ -1,6 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { isBillingEnforced, normalizeTier } from "@/lib/access";
+import { isBillingEnforced, resolveTrustedUserTier } from "@/lib/access";
 
 const PROTECTED_PREFIXES = ["/dashboard"];
 const BILLING_GATED_PREFIXES = ["/onboarding"];
@@ -101,11 +101,16 @@ export async function updateSession(request: NextRequest) {
 
       const { data: profile } = await supabase
         .from("profiles")
-        .select("subscription_tier")
+        .select("subscription_tier,subscription_expires_at")
         .eq("id", user.id)
         .maybeSingle();
 
-      const tier = normalizeTier(profile?.subscription_tier, user.email);
+      const tier = resolveTrustedUserTier({
+        email: user.email,
+        appMetadata: user.app_metadata as Record<string, unknown> | undefined,
+        profileTier: profile?.subscription_tier,
+        profileExpiresAt: profile?.subscription_expires_at,
+      });
       if (tier === "free") {
         const url = request.nextUrl.clone();
         url.pathname = "/dashboard/upgrade";

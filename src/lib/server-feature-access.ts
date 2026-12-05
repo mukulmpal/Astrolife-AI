@@ -1,4 +1,4 @@
-import { FEATURE_ACCESS, isAdminUser, isBillingEnforced, isEliteEmail, isFullAccessEnabled, normalizeTier, type FeatureKey, type SubscriptionTier } from "@/lib/access";
+import { FEATURE_ACCESS, isAdminUser, isBillingEnforced, isEliteEmail, isFullAccessEnabled, resolveTrustedUserTier, type FeatureKey, type SubscriptionTier } from "@/lib/access";
 import { createClient } from "@/lib/supabase/server";
 
 export type ServerFeatureAccess = {
@@ -40,8 +40,7 @@ export async function getServerFeatureAccess(feature: FeatureKey): Promise<Serve
     }
 
     const isElite = (user.email && (isEliteEmail(user.email) || isAdminUser(user.email))) ||
-      user.app_metadata?.subscription_tier === "elite" ||
-      user.user_metadata?.subscription_tier === "elite";
+      user.app_metadata?.subscription_tier === "elite";
 
     if (isElite) {
       return {
@@ -55,7 +54,7 @@ export async function getServerFeatureAccess(feature: FeatureKey): Promise<Serve
 
     const { data: profile, error } = await supabase
       .from("profiles")
-      .select("subscription_tier")
+      .select("subscription_tier,subscription_expires_at")
       .eq("id", user.id)
       .maybeSingle();
 
@@ -70,7 +69,12 @@ export async function getServerFeatureAccess(feature: FeatureKey): Promise<Serve
       };
     }
 
-    let tier = normalizeTier(profile?.subscription_tier, user.email);
+    let tier = resolveTrustedUserTier({
+      email: user.email,
+      appMetadata: user.app_metadata as Record<string, unknown> | undefined,
+      profileTier: profile?.subscription_tier,
+      profileExpiresAt: profile?.subscription_expires_at,
+    });
 
     if (!profile) {
       await supabase

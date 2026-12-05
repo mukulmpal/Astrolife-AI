@@ -1,210 +1,76 @@
 import { NextRequest, NextResponse } from "next/server";
-import crypto from "crypto";
-import { PAID_PLANS, isPaidPlan } from "@/lib/plans";
-import { createAdminClient } from "@/lib/supabase/admin";
+
+import {
+  fetchCapturedOrder,
+  fulfillCapturedOrder,
+  getRazorpay,
+  PaymentVerificationError,
+  verifyRazorpaySignature,
+} from "@/lib/server-payments";
 import { monitor } from "@/lib/server-monitoring";
 
+type CaptureEvent = {
+  event?: string;
+  payload?: {
+    payment?: { entity?: { order_id?: string; id?: string } };
+    order?: { entity?: { id?: string } };
+  };
+};
+
 export async function POST(req: NextRequest) {
+  const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET;
+  if (!webhookSecret) {
+    console.error("RAZORPAY_WEBHOOK_SECRET is not configured on server");
+    return NextResponse.json({ error: "Webhook is not configured" }, { status: 500 });
+  }
+
   try {
-    const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET;
-
-    if (!webhookSecret) {
-      console.error("RAZORPAY_WEBHOOK_SECRET is not configured on server");
-      return NextResponse.json(
-        { error: "Webhook secret is not configured" },
-        { status: 500 }
-      );
-    }
-
-    const signature = req.headers.get("x-razorpay-signature");
-    if (!signature) {
-      return NextResponse.json(
-        { error: "Missing x-razorpay-signature header" },
-        { status: 400 }
-      );
-    }
-
-    // Must read raw text to accurately verify HMAC signature
     const rawBody = await req.text();
-
-    const expectedSignature = crypto
-      .createHmac("sha256", webhookSecret)
-      .update(rawBody)
-      .digest("hex");
-
-    const expectedBuffer = Buffer.from(expectedSignature, "utf8");
-    const receivedBuffer = Buffer.from(signature, "utf8");
-
-    if (
-      expectedBuffer.length !== receivedBuffer.length ||
-      !crypto.timingSafeEqual(expectedBuffer, receivedBuffer)
-    ) {
-      console.warn("Razorpay webhook signature mismatch");
-      return NextResponse.json(
-        { error: "Invalid webhook signature" },
-        { status: 400 }
-      );
+    if (!verifyRazorpaySignature(rawBody, req.headers.get("x-razorpay-signature"), webhookSecret)) {
+      return NextResponse.json({ error: "Invalid webhook signature" }, { status: 400 });
     }
 
-    let eventPayload: {
-      event?: string;
-      payload?: {
-        payment?: {
-          entity?: {
-            id?: string;
-            order_id?: string;
-            amount?: number;
-            currency?: string;
-            status?: string;
-            notes?: Record<string, string>;
-          };
-        };
-        order?: {
-          entity?: {
-            id?: string;
-            amount?: number;
-            currency?: string;
-            status?: string;
-            notes?: Record<string, string>;
-          };
-        };
-      };
-    };
-
+    let event: CaptureEvent;
     try {
-      eventPayload = JSON.parse(rawBody);
+      event = JSON.parse(rawBody);
     } catch {
-      return NextResponse.json(
-        { error: "Invalid JSON payload" },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
     }
 
-    const event = eventPayload.event;
-    console.log(`Razorpay webhook received event: ${event}`);
-
-    // We process payment.captured and order.paid
-    if (event === "payment.captured" || event === "order.paid") {
-      const paymentEntity = eventPayload.payload?.payment?.entity;
-      const orderEntity = eventPayload.payload?.order?.entity;
-
-      const orderId = paymentEntity?.order_id || orderEntity?.id;
-      const paymentId = paymentEntity?.id;
-      const notes = paymentEntity?.notes || orderEntity?.notes || {};
-      const amountPaise = paymentEntity?.amount || orderEntity?.amount || 0;
-      const currency = paymentEntity?.currency || orderEntity?.currency || "INR";
-
-      const userId = notes.userId;
-      const plan = notes.plan;
-
-      if (!orderId) {
-        return NextResponse.json({ status: "ok", message: "No order id found in event" });
-      }
-
-      const admin = createAdminClient();
-
-      // Check if already processed
-      const { data: existingPayment } = await admin
-        .from("payments")
-        .select("id, status")
-        .eq("provider_order_id", orderId)
-        .maybeSingle();
-
-      if (existingPayment?.status === "paid") {
-        return NextResponse.json({
-          status: "ok",
-          message: "Payment already processed",
-        });
-      }
-
-      // If user and plan are known, fulfill subscription
-      if (userId && plan && isPaidPlan(plan)) {
-        const expiresAt = new Date();
-        expiresAt.setDate(expiresAt.getDate() + 30);
-
-        try {
-          // 1. Update user profile subscription
-          await admin.from("profiles").upsert(
-            {
-              id: userId,
-              subscription_tier: plan,
-              subscription_expires_at: expiresAt.toISOString(),
-            },
-            { onConflict: "id" }
-          );
-
-          // 2. Upsert subscriptions table
-          const { data: existingSub } = await admin
-            .from("subscriptions")
-            .select("id")
-            .eq("user_id", userId)
-            .eq("provider", "razorpay")
-            .eq("provider_subscription_id", orderId)
-            .maybeSingle();
-
-          if (existingSub?.id) {
-            await admin
-              .from("subscriptions")
-              .update({
-                plan,
-                status: "active",
-                expires_at: expiresAt.toISOString(),
-              })
-              .eq("id", existingSub.id);
-          } else {
-            await admin.from("subscriptions").insert({
-              user_id: userId,
-              plan,
-              status: "active",
-              provider: "razorpay",
-              provider_subscription_id: orderId,
-              started_at: new Date().toISOString(),
-              expires_at: expiresAt.toISOString(),
-            });
-          }
-        } catch (subErr) {
-          monitor.error("webhook.subscription_fulfillment_error", subErr, {
-            userId,
-            orderId,
-            plan,
-          });
-        }
-      }
-
-      // 3. Upsert payments ledger
-      const paymentPayload = {
-        ...(userId ? { user_id: userId } : {}),
-        plan: plan || "custom",
-        provider: "razorpay",
-        provider_order_id: orderId,
-        provider_payment_id: paymentId,
-        amount_paise: amountPaise,
-        currency,
-        status: "paid",
-        raw_payload: eventPayload,
-      };
-
-      try {
-        if (existingPayment?.id) {
-          await admin
-            .from("payments")
-            .update(paymentPayload)
-            .eq("id", existingPayment.id);
-        } else {
-          await admin.from("payments").insert(paymentPayload);
-        }
-      } catch (ledgerErr) {
-        console.warn("Payment ledger insert skipped in webhook:", ledgerErr);
-      }
+    if (event?.event !== "payment.captured" && event?.event !== "order.paid") {
+      return NextResponse.json({ status: "ignored" });
     }
 
-    return NextResponse.json({ status: "ok" });
-  } catch (error: unknown) {
-    const err = error as Error;
-    console.error("Unhandled Razorpay webhook error:", err);
-    return NextResponse.json(
-      { error: err?.message || "Internal webhook error" },
-      { status: 500 }
-    );
+    const order = event.payload?.order?.entity;
+    const payment = event.payload?.payment?.entity;
+    const orderId = payment?.order_id || order?.id;
+    if (typeof orderId !== "string" || !orderId.startsWith("order_")) {
+      return NextResponse.json({ status: "ignored" });
+    }
+
+    let paymentId = payment?.id;
+    if (!paymentId && event.event === "order.paid") {
+      const { items } = await getRazorpay().orders.fetchPayments(orderId);
+      const captured = items.filter((p) => p.status === "captured" && (p.amount_refunded ?? 0) === 0);
+      if (captured.length === 1) paymentId = captured[0].id;
+    }
+    if (typeof paymentId !== "string" || !paymentId.startsWith("pay_")) {
+      return NextResponse.json({ error: "Captured payment is not yet available" }, { status: 503 });
+    }
+
+    const capture = await fetchCapturedOrder(orderId, paymentId);
+    if (!capture.userId) return NextResponse.json({ status: "ignored" });
+
+    const fulfillment = await fulfillCapturedOrder(capture, capture.userId);
+    if (fulfillment.status === "requires_reconciliation" || fulfillment.status === "order_conflict") {
+      monitor.warn("payment.webhook_reconciliation_required", { orderId, status: fulfillment.status });
+    }
+    return NextResponse.json({ status: fulfillment.status });
+  } catch (error) {
+    if (error instanceof PaymentVerificationError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
+    monitor.error("payment.webhook_fulfillment_failed", error);
+    return NextResponse.json({ error: "Payment fulfillment failed" }, { status: 500 });
   }
 }

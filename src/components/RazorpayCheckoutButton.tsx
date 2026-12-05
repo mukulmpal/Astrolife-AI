@@ -134,11 +134,19 @@ export default function RazorpayCheckoutButton({
         return;
       }
 
-      // 3. Configure Razorpay modal options
+      // 3. Configure Razorpay modal options (never fall back to hardcoded keys)
       const keyId =
         orderData.key_id ||
         process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID ||
-        "rzp_live_Tx0owKqxOHnX2U";
+        "";
+
+      if (!keyId) {
+        const errMsg = "Payment gateway configuration missing on client. Please contact support.";
+        setStatusMessage(errMsg);
+        onFailure?.(errMsg);
+        setLoading(false);
+        return;
+      }
 
       const options = {
         key: keyId,
