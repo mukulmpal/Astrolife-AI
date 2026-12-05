@@ -1,59 +1,27 @@
 import { NextRequest, NextResponse } from "next/server";
-import {
-  generateReportHTML,
-  normalizeReportOptions,
-  REPORT_PAGE_SIZE,
-} from "@/lib/report-html-generator";
+import { normalizeReportOptions } from "@/lib/report-html-generator";
 import type { ReportOptions } from "@/lib/report-html-generator";
 import type { ChartData } from "@/lib/astro-engine/calculations";
 import { getServerFeatureAccess, premiumBlockedResponse } from "@/lib/server-feature-access";
 import { monitor } from "@/lib/server-monitoring";
-import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
+import { checkRateLimitDistributed, rateLimitResponse } from "@/lib/rate-limit";
 import { fail, isRecord, ok, optionalText, readJsonWithLimit, validationErrorResponse, type ValidationResult } from "@/lib/validation/api";
 import { validateChartData } from "@/lib/validation/chart";
 import { createClient } from "@/lib/supabase/server";
 import { isAdminUser, isEliteEmail } from "@/lib/access";
 import { getPalmistrySession } from "@/lib/palmistry/storage";
 import type { PalmRuleReport } from "@/lib/palmistry/types";
-import { runKPEngine } from "@/lib/astro-engine/kp";
-import { buildEvidenceFirstReport } from "@/lib/report/evidence-first-report";
-import { buildEvidenceFirstPdf } from "@/lib/report/evidence-first-pdf";
+import { generateUnifiedPdf } from "@/lib/report/unified-pdf-service";
 import { generateReportCode, trackReportGeneration } from "@/lib/report-tracker";
 
-export const maxDuration = 60; // Vercel Pro: 60s — set in vercel.json too
+export const maxDuration = 60;
 export const dynamic = "force-dynamic";
-// Increase memory allocation — Vercel functions get more CPU proportional to memory.
-// Max for Pro plan is 3008MB which roughly doubles CPU vs the default 1024MB.
 export const runtime = "nodejs";
 
-async function launchBrowser() {
-  if (process.env.VERCEL || process.env.NODE_ENV === "production") {
-    // Production: use bundled Chromium — no runtime download, no GitHub rate-limits
-    const chromium = (await import("@sparticuz/chromium")).default;
-    const puppeteer = (await import("puppeteer-core")).default;
-    const executablePath = await chromium.executablePath();
-    return puppeteer.launch({
-      args: chromium.args,
-      defaultViewport: { width: REPORT_PAGE_SIZE.width, height: REPORT_PAGE_SIZE.height },
-      executablePath,
-      headless: "shell",
-    });
-  } else {
-    // Local dev: use installed system Chrome
-    const puppeteer = (await import("puppeteer-core")).default;
-    const execPath =
-      process.platform === "darwin"
-        ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-        : "/usr/bin/google-chrome-stable";
-    return puppeteer.launch({
-      executablePath: execPath,
-      headless: true,
-      defaultViewport: { width: REPORT_PAGE_SIZE.width, height: REPORT_PAGE_SIZE.height },
-    });
-  }
-}
-
-type PdfRequestBody = { chart: ChartData; options: Partial<ReportOptions> };
+type PdfRequestBody = {
+  chart: ChartData;
+  options: Partial<ReportOptions> & { pdfPassword?: string };
+};
 
 function reviveChartDates(chart: ChartData): ChartData {
   return {
@@ -85,7 +53,11 @@ function validatePdfBody(value: unknown): ValidationResult<PdfRequestBody> {
   }
   const palmistrySessionId = optionalText(rawOptions.palmistrySessionId, 120);
   if (palmistrySessionId) options.palmistrySessionId = palmistrySessionId;
-  return ok({ chart: reviveChartDates(chartResult.data), options });
+  const pdfPassword = optionalText(rawOptions.pdfPassword, 64);
+  return ok({
+    chart: reviveChartDates(chartResult.data),
+    options: pdfPassword ? { ...options, pdfPassword } : options,
+  });
 }
 
 async function attachPalmistryFusion(options: Partial<ReportOptions>, userId?: string | null): Promise<Partial<ReportOptions>> {
@@ -107,7 +79,6 @@ async function attachPalmistryFusion(options: Partial<ReportOptions>, userId?: s
 }
 
 export async function POST(request: NextRequest) {
-  let browser;
   try {
     let isAdmin = false;
     let authUser: { id: string; email?: string } | null = null;
@@ -123,7 +94,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (!isAdmin) {
-      const limit = checkRateLimit(request, { scope: "api-generate-pdf", limit: 12, windowMs: 60 * 60_000 });
+      const limit = await checkRateLimitDistributed(request, { scope: "api-generate-pdf", limit: 12, windowMs: 60 * 60_000 });
       if (!limit.allowed) return rateLimitResponse(limit.resetAt);
     }
 
@@ -152,63 +123,59 @@ export async function POST(request: NextRequest) {
 
     // ── Dedicated Pure Deterministic Evidence-First PDF Pipeline ─────────────
     if (safeOptions.type === "evidence-first") {
-      try {
-        const kp = runKPEngine(chart);
-        const payload = buildEvidenceFirstReport(chart, kp);
-        const pdfBuffer = await buildEvidenceFirstPdf(payload, {
-          subjectName: chart.name || "Astrological Subject",
-        });
+      const pdfResult = await generateUnifiedPdf({
+        kind: "evidence-first",
+        chart,
+        subjectName: chart.name || "Astrological Subject",
+        pdfPassword: options.pdfPassword,
+      });
 
-        const safeName = (chart.name || "Report")
-          .replace(/[^a-zA-Z0-9 ]/g, "")
-          .trim()
-          .replace(/\s+/g, "-");
+      const safeName = (chart.name || "Report")
+        .replace(/[^a-zA-Z0-9 ]/g, "")
+        .trim()
+        .replace(/\s+/g, "-");
 
-        monitor.info("report_pdf.evidence_first.generated", {
-          feature: "evidence_first_report",
-          tier: access.tier,
-          reportId: payload.reportId,
-        });
+      monitor.info("report_pdf.evidence_first.generated", {
+        feature: "evidence_first_report",
+        tier: access.tier,
+      });
 
-        await trackReportGeneration({
-          reportCode,
-          reportType: "evidence-first",
-          reportTitle: "KP Evidence-First Classical Edition",
-          pageCount: "6 pages",
-          userId: authUser?.id ?? null,
-          userEmail: authUser?.email || "Anonymous",
-          isAdminGenerated: isAdmin,
-          isSample: false,
-          nativeName: chart.name || "Subject",
-          nativeDob: chart.dob,
-          nativeTob: chart.tob,
-          nativeCity: chart.city,
-          nativeLat: chart.lat,
-          nativeLon: chart.lon,
-          nativeTz: chart.tz,
-          lagnaRashi: chart.lagnaRashi,
-          moonSign: chart.planets?.Moon?.sign,
-          nakshatra: chart.planets?.Moon?.nakshatra,
-          generatedAt: new Date().toISOString(),
-          generationDurationMs: Date.now() - startTime,
-          pdfEngine: "direct-pdf",
-          status: "success",
-        });
+      await trackReportGeneration({
+        reportCode,
+        reportType: "evidence-first",
+        reportTitle: "KP Evidence-First Classical Edition",
+        pageCount: "6 pages",
+        userId: authUser?.id ?? null,
+        userEmail: authUser?.email || "Anonymous",
+        isAdminGenerated: isAdmin,
+        isSample: false,
+        nativeName: chart.name || "Subject",
+        nativeDob: chart.dob,
+        nativeTob: chart.tob,
+        nativeCity: chart.city,
+        nativeLat: chart.lat,
+        nativeLon: chart.lon,
+        nativeTz: chart.tz,
+        lagnaRashi: chart.lagnaRashi,
+        moonSign: chart.planets?.Moon?.sign,
+        nakshatra: chart.planets?.Moon?.nakshatra,
+        generatedAt: new Date().toISOString(),
+        generationDurationMs: Date.now() - startTime,
+        pdfEngine: pdfResult.engine,
+        status: "success",
+      });
 
-        return new NextResponse(Buffer.from(pdfBuffer), {
-          status: 200,
-          headers: {
-            "Content-Type": "application/pdf",
-            "Content-Disposition": `attachment; filename="AstroLife-Evidence-Report-${safeName}.pdf"`,
-            "Cache-Control": "no-store",
-            "X-AstroLife-Report-Code": reportCode,
-            "X-AstroLife-Report-Template": "evidence-first-classical-v1",
-          },
-        });
-      } catch (pdfErr) {
-        monitor.warn("report_pdf.evidence_first.fallback_to_html", { error: String(pdfErr) });
-        // Fallback to standard Puppeteer Chromium generator below
-      }
+      return new NextResponse(new Uint8Array(pdfResult.buffer), {
+        status: 200,
+        headers: {
+          "Content-Type": "application/pdf",
+          "Content-Disposition": `attachment; filename="AstroLife-Evidence-Report-${safeName}.pdf"`,
+          "Cache-Control": "no-store",
+          "X-AstroLife-Report-Code": reportCode,
+          "X-AstroLife-Report-Template": "evidence-first-classical-v1",
+          "X-AstroLife-PDF-Engine": pdfResult.engine,
+        },
+      });
     }
 
     if (safeOptions.type === "elite" && access.enforced && access.tier !== "elite" && !isAdmin) {
@@ -232,7 +199,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Generate the full HTML with real chart data
+    // Generate vector PDF via unified PDFKit pipeline (zero Chromium dependency)
     let userId: string | null = null;
     if (options.palmistrySessionId) {
       const supabase = await createClient();
@@ -240,42 +207,22 @@ export async function POST(request: NextRequest) {
       userId = data.user?.id ?? null;
     }
     const reportOptions = await attachPalmistryFusion({ ...options, ...safeOptions }, userId);
-    const html = generateReportHTML(chart, reportOptions);
-
-    browser = await launchBrowser();
-    const page = await browser.newPage();
-
-    await page.setViewport({ width: REPORT_PAGE_SIZE.width, height: REPORT_PAGE_SIZE.height });
-
-    // Set print media early so @media print CSS applies during font/layout work
-    await page.emulateMediaType("print");
-
-    // Load HTML — domcontentloaded is enough since we'll await fonts.ready explicitly
-    await page.setContent(html, {
-      waitUntil: "domcontentloaded",
-      timeout: 45_000,
+    const isSample = access.tier === "free" && !isAdmin;
+    const pdfResult = await generateUnifiedPdf({
+      kind: "dossier",
+      chart,
+      options: {
+        reportId: reportOptions.type || safeOptions.type,
+        reportTitle: `AstroLife ${(reportOptions.type || safeOptions.type).toUpperCase()} Report`,
+        customerName: chart.name || "Sacred Seeker",
+        orderId: isSample ? "SAMPLE_PREVIEW" : reportCode,
+        isSample,
+        reportCode,
+        language: safeOptions.language === "hi" ? "hi" : "en",
+        pdfPassword: !isSample ? options.pdfPassword : undefined,
+      },
     });
-
-    // Wait for fonts to actually finish loading instead of a fixed sleep.
-    // This is responsive: returns immediately when ready, capped at 8s safety.
-    await page.evaluate(() =>
-      Promise.race([
-        document.fonts.ready,
-        new Promise((r) => setTimeout(r, 8000)),
-      ])
-    );
-
-    const pdf = await page.pdf({
-      width: `${REPORT_PAGE_SIZE.width}px`,
-      height: `${REPORT_PAGE_SIZE.height}px`,
-      printBackground: true,
-      preferCSSPageSize: true,
-      margin: { top: "0", right: "0", bottom: "0", left: "0" },
-      // tagged: false reduces PDF metadata overhead
-      tagged: false,
-    });
-
-    await page.close();
+    const pdf = pdfResult.buffer;
 
     const safeName = (chart.name || "Report")
       .replace(/[^a-zA-Z0-9 ]/g, "")
@@ -288,6 +235,7 @@ export async function POST(request: NextRequest) {
       reportType: safeOptions.type,
       palette: safeOptions.palette,
       cover: safeOptions.cover,
+      engine: pdfResult.engine,
     });
 
     const durationMs = Date.now() - startTime;
@@ -295,11 +243,11 @@ export async function POST(request: NextRequest) {
       reportCode,
       reportType: safeOptions.type,
       reportTitle: `AstroLife ${safeOptions.type.toUpperCase()} Report`,
-      pageCount: safeOptions.type === "elite" ? "94 pages" : safeOptions.type === "basic" ? "13 pages" : "91 pages",
+      pageCount: safeOptions.type === "elite" ? "10 pages" : "9 pages",
       userId: authUser?.id ?? null,
       userEmail: authUser?.email || "Anonymous",
       isAdminGenerated: isAdmin,
-      isSample: false,
+      isSample,
       nativeName: chart.name || "Subject",
       nativeDob: chart.dob,
       nativeTob: chart.tob,
@@ -312,11 +260,11 @@ export async function POST(request: NextRequest) {
       nakshatra: chart.planets?.Moon?.nakshatra,
       generatedAt: new Date().toISOString(),
       generationDurationMs: durationMs,
-      pdfEngine: "chromium",
+      pdfEngine: pdfResult.engine,
       status: "success",
     });
 
-    return new NextResponse(Buffer.from(pdf), {
+    return new NextResponse(new Uint8Array(pdf), {
       status: 200,
       headers: {
         "Content-Type": "application/pdf",
@@ -326,6 +274,7 @@ export async function POST(request: NextRequest) {
         "X-AstroLife-Report-Template": "cosmic-blueprint-v2",
         "X-AstroLife-Report-Palette": safeOptions.palette,
         "X-AstroLife-Report-Cover": safeOptions.cover,
+        "X-AstroLife-PDF-Engine": pdfResult.engine,
       },
     });
   } catch (err) {
@@ -334,7 +283,5 @@ export async function POST(request: NextRequest) {
       { error: "PDF generation failed", detail: String(err) },
       { status: 500 }
     );
-  } finally {
-    if (browser) await browser.close();
   }
 }

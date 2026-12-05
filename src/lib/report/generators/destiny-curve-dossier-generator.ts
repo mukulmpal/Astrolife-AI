@@ -27,7 +27,7 @@ import { calculateKarakas } from "../../astro-engine/jaimini";
 import { detectYogas } from "../../astro-engine/yogas";
 import { calculateDestiny, type DestinyPoint, type DashaBand, type DestinyArea } from "../../astro-engine/destiny";
 import type { PackageDossierOptions } from "../package-dossier-html-generator";
-import { getSeekerAge, resolveGender } from "../dossier-shared-helpers";
+import { getActiveDashaState, getSeekerAge, resolveGender } from "../dossier-shared-helpers";
 import {
   ordinal,
   withArticle,
@@ -296,7 +296,11 @@ export function generateDestinyCurveDossierHTML(chart: ChartData, options: Packa
   const destiny = calculateDestiny(chart.planets as any, chart.dashas, chart.dob, chart.lagnaNum ?? 0);
   const currentAge = destiny.currentAge;
   const currentScore = destiny.currentScore;
-  const currentDasha = destiny.currentDasha;
+  const dashaState = getActiveDashaState(chart);
+  const hasLiveOrRecordedDasha = Array.isArray(chart.dashas) && chart.dashas.length > 0;
+  const currentDasha = hasLiveOrRecordedDasha
+    ? (dashaState.activeMD?.planet || destiny.currentDasha || dashaState.activeDasha)
+    : dashaState.activeDasha;
   const points = destiny.points;
   const bands = destiny.bands;
   const peak = destiny.peak;
@@ -446,7 +450,7 @@ export function generateDestinyCurveDossierHTML(chart: ChartData, options: Packa
     Saturn: { gem: "Blue Sapphire (Trial-Verified)", sanskrit: "Neelam", finger: "Middle Finger", metal: "Silver / Panchadhatu", day: "Saturday Dawn", weight: "3.5 – 4.5 Ratti", benefit: "structural discipline, longevity, and institutional scale" },
   };
   const secGemInfo = PLANET_GEM_MAP[secBenefic] || PLANET_GEM_MAP.Jupiter;
-  const handSide = options.gender === "female" ? "Left" : "Right";
+  const handSide = options.gender === "female" ? "Left" : options.gender === "male" ? "Right" : "Right / Left (Male: Right · Female: Left)";
   const dusthana6Sign = signFromHouse(lagnaRashi, 6);
   const dusthana8Sign = signFromHouse(lagnaRashi, 8);
   const banned6Lord = getSignLord(dusthana6Sign);
@@ -831,7 +835,7 @@ h1, h2, h3 { font-family: 'Cormorant Garamond', serif; font-weight: 700; color: 
   <div>
     <h2 class="display-l">Planetary Longitudes &amp; Functional Dignities</h2>
     <p class="body-text" style="margin-bottom:16px;">
-      Authentic positions calculated via Swiss Ephemeris. These longitudes determine the mathematical scoring 
+      Authentic positions calculated via Moshier Analytical Ephemeris. These longitudes determine the mathematical scoring 
       of each Mahadasha and Antardasha across your 90-year destiny curve.
     </p>
 
@@ -1034,17 +1038,17 @@ h1, h2, h3 { font-family: 'Cormorant Garamond', serif; font-weight: 700; color: 
         <div style="background:var(--surface); padding:10px; border-radius:6px;">
           <span class="kicker">COMMERCIAL</span>
           <span style="font-size:11px; font-weight:700; color:var(--gold-bright);">Institutional Scale</span>
-          <p class="body-s" style="margin-top:4px;">Transition from manual effort to repeatable, structured systems.</p>
+          <p class="body-s" style="margin-top:4px;">Translate ${lagnaRashi} effort into repeatable ${getSignLord(signFromHouse(lagnaRashi, 10))}-governed systems during ${currentDasha}.</p>
         </div>
         <div style="background:var(--surface); padding:10px; border-radius:6px;">
           <span class="kicker">RELATIONAL</span>
           <span style="font-size:11px; font-weight:700; color:var(--jade);">Alliances of Destiny</span>
-          <p class="body-s" style="margin-top:4px;">Cultivate high-trust alliances that reinforce long-term stability.</p>
+          <p class="body-s" style="margin-top:4px;">Deepen ${getSignLord(signFromHouse(lagnaRashi, 7))} alliances aligned with your ${moonRashi} Moon for enduring stability.</p>
         </div>
         <div style="background:var(--surface); padding:10px; border-radius:6px;">
           <span class="kicker">INNER SHIELD</span>
           <span style="font-size:11px; font-weight:700; color:var(--saffron);">Nervous Recovery</span>
-          <p class="body-s" style="margin-top:4px;">Protect vitality through disciplined daily rest and meditative focus.</p>
+          <p class="body-s" style="margin-top:4px;">Protect ${subjectName}'s vitality through disciplined rest honoring Lagnesh ${lagnaLord}.</p>
         </div>
       </div>
     </div>
@@ -1094,9 +1098,9 @@ h1, h2, h3 { font-family: 'Cormorant Garamond', serif; font-weight: 700; color: 
       <div class="luxury-card">
         <div class="card-title">❌ WHAT CREATES FRICTION IN ${currentDasha.toUpperCase()} MD</div>
         <p class="body-text" style="font-size:11px;">
-          • Unhedged high-leverage speculative commitments.<br/>
-          • Verbal agreements without documented terms.<br/>
-          • Neglecting sleep hygiene and nervous recovery.
+          • Unhedged high-leverage speculative commitments during ${currentDasha}–${dashaState.activeAntar || currentDasha} volatility.<br/>
+          • Verbal agreements with ${SIGN_LORDS[SIGN_NAMES[((chart.lagnaNum ?? 0) + 6) % 12]] || "7th-lord"} partners without documented terms.<br/>
+          • Neglecting sleep hygiene and nervous recovery for ${withArticle(lagnaRashi)} constitution.
         </p>
       </div>
     </div>
@@ -1110,7 +1114,7 @@ h1, h2, h3 { font-family: 'Cormorant Garamond', serif; font-weight: 700; color: 
   <div>
     <h2 class="display-l">Next 5-Year Yearly Trajectory (${nowYear} – ${next5YearEnd})</h2>
     <p class="body-text" style="margin-bottom:16px;">
-      Sequential sub-period transitions detailing how your vitality score evolves year by year over the next five years.
+      Sequential sub-period transitions detailing how ${subjectName}'s vitality score (${nextMilestones[0]?.score || 60}% at Age ${nextMilestones[0]?.age || currentAge}) evolves year by year across ${withArticle(lagnaRashi)} chart.
     </p>
 
     <!-- Milestones Table -->
@@ -1151,9 +1155,9 @@ h1, h2, h3 { font-family: 'Cormorant Garamond', serif; font-weight: 700; color: 
     <div class="luxury-card">
       <div class="card-title">✦ 5-YEAR EXECUTIVE ACTION PROTOCOL</div>
       <p class="body-text">
-        The trajectory across ${nowYear}–${next5YearEnd} moves from steady consolidation into an upward momentum surge. 
-        Focus on creating unassailable intellectual property and asset ownership. 
-        Avoid dividing your attention across more than two major ventures at any given time.
+        For ${subjectName}'s ${lagnaRashi} Lagna (${lagnaLord} lordship), the trajectory across ${nowYear}–${next5YearEnd} transitions into ${nextMilestones[nextMilestones.length - 1]?.score || 65}% momentum under ${currentDasha} Mahadasha. 
+        Focus on creating unassailable intellectual property and asset ownership aligned with your ${SIGN_NAMES[((chart.lagnaNum ?? 0) + 9) % 12]} 10th house. 
+        Avoid dividing your attention across more than two major ventures during ${dashaState.activeAntar || currentDasha} Antardasha.
       </p>
     </div>
   </div>
@@ -1175,32 +1179,32 @@ h1, h2, h3 { font-family: 'Cormorant Garamond', serif; font-weight: 700; color: 
       <div class="luxury-card" style="border-top:3px solid #34D399;">
         <div class="kicker">2. SAMPAT TARA (WEALTH)</div>
         <div class="display-s" style="color:var(--jade);">${taraStars(2)}</div>
-        <p class="body-s" style="margin-top:4px;">Brings liquidity, sudden windfalls, and commercial expansion.</p>
+        <p class="body-s" style="margin-top:4px;">For ${nakshatra} Moon, Sampat transits (${taraStars(2)}) bring liquidity, sudden windfalls, and commercial expansion.</p>
       </div>
       <div class="luxury-card" style="border-top:3px solid #34D399;">
         <div class="kicker">4. KSHEMA TARA (WELLBEING)</div>
         <div class="display-s" style="color:var(--jade);">${taraStars(4)}</div>
-        <p class="body-s" style="margin-top:4px;">Protects bodily health, domestic peace, and emotional stability.</p>
+        <p class="body-s" style="margin-top:4px;">Kshema stars (${taraStars(4)}) protect ${lagnaRashi} vitality, domestic peace, and emotional equilibrium.</p>
       </div>
       <div class="luxury-card" style="border-top:3px solid #34D399;">
         <div class="kicker">6. SADHAKA TARA (ACCOMPLISHMENT)</div>
         <div class="display-s" style="color:var(--jade);">${taraStars(6)}</div>
-        <p class="body-s" style="margin-top:4px;">Guarantees success in high-stakes negotiations, exams, and projects.</p>
+        <p class="body-s" style="margin-top:4px;">Sadhaka stars (${taraStars(6)}) elevate high-stakes negotiations, exams, and ${currentDasha} initiatives.</p>
       </div>
       <div class="luxury-card" style="border-top:3px solid #EF4444;">
         <div class="kicker">3. VIPAT TARA (MISFORTUNE)</div>
         <div class="display-s" style="color:var(--crimson);">${taraStars(3)}</div>
-        <p class="body-s" style="margin-top:4px;">Avoid initiating major financial contracts when Moon transits here.</p>
+        <p class="body-s" style="margin-top:4px;">Relative to ${nakshatra}, avoid initiating major contracts when Moon crosses Vipat (${taraStars(3)}).</p>
       </div>
       <div class="luxury-card" style="border-top:3px solid #EF4444;">
         <div class="kicker">5. PRATYARI TARA (OBSTACLES)</div>
         <div class="display-s" style="color:var(--crimson);">${taraStars(5)}</div>
-        <p class="body-s" style="margin-top:4px;">Induces unnecessary resistance, rivalry, and delays in agreements.</p>
+        <p class="body-s" style="margin-top:4px;">Pratyari stars (${taraStars(5)}) induce resistance, rivalry, and procedural delays for ${subjectName}.</p>
       </div>
       <div class="luxury-card" style="border-top:3px solid #EF4444;">
         <div class="kicker">7. NAIDHANA / VADHA (DANGER)</div>
         <div class="display-s" style="color:var(--crimson);">${taraStars(7)}</div>
-        <p class="body-s" style="margin-top:4px;">Strictly avoid high-risk surgeries, debt creation, or travel on these stars.</p>
+        <p class="body-s" style="margin-top:4px;">Strictly avoid high-risk surgery, debt, or long travel under Vadha stars (${taraStars(7)}).</p>
       </div>
     </div>
 
@@ -1312,15 +1316,15 @@ h1, h2, h3 { font-family: 'Cormorant Garamond', serif; font-weight: 700; color: 
     <div class="matrix-grid" style="grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom:16px;">
       <div class="luxury-card">
         <div class="card-title" style="color:var(--saffron);">RULE 1: STRICT STOP-LOSS</div>
-        <p class="body-s">Never initiate unhedged financial speculations or impulsive commitments during low-score dips.</p>
+        <p class="body-s">During ${challenge.planet} (${challenge.startAge.toFixed(0)}&ndash;${challenge.endAge.toFixed(0)}) or low-score dips, ${subjectName} must avoid unhedged financial speculation.</p>
       </div>
       <div class="luxury-card">
         <div class="card-title" style="color:var(--saffron);">RULE 2: REPAIR, DON'T PUSH</div>
-        <p class="body-s">Use low-score windows for operational audits, internal refactoring, and health checkups.</p>
+        <p class="body-s">Channel quieter ${currentDasha} sub-cycles into operational audits, ${lagnaLord}-aligned discipline, and health checkups.</p>
       </div>
       <div class="luxury-card">
         <div class="card-title" style="color:var(--saffron);">RULE 3: NATURE DANA</div>
-        <p class="body-s">Consistent charitable seva and clean water offerings dissolve dusthana friction calmly.</p>
+        <p class="body-s">Consistent charitable seva and clean water offerings calm dusthana stress across ${lagnaRashi} Ascendant houses.</p>
       </div>
     </div>
   </div>
@@ -1333,8 +1337,7 @@ h1, h2, h3 { font-family: 'Cormorant Garamond', serif; font-weight: 700; color: 
   <div>
     <h2 class="display-l">Sarvashtakavarga 337-Bindus Heatmap</h2>
     <p class="body-text" style="margin-bottom:16px;">
-      Pure mathematical point distribution eliminating all astrologer subjectivity. 
-      Houses with 28+ bindus represent organic support; houses with 32+ represent major wealth sinks.
+      Pure mathematical point distribution for ${subjectName}'s ${lagnaRashi} chart: Houses with 28+ bindus offer natural backing, while 11th house (${signFromHouse(lagnaRashi, 11)}) carries ${b11} bindus.
     </p>
 
     <!-- SAV Heatmap Grid -->

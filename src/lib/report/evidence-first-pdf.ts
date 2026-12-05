@@ -12,6 +12,7 @@ import PDFDocument from "pdfkit";
 import * as fs from "fs";
 import { execSync } from "child_process";
 import { renderVectorNorthIndianKundli } from "./vector-chart-renderer";
+import { buildPdfSecurityOptions, registerAstroLifeFonts } from "./pdf-font-registry";
 type ChartData = Parameters<typeof renderVectorNorthIndianKundli>[4];
 import type {
   EvidenceFirstReportPayload,
@@ -28,24 +29,7 @@ export interface PdfRenderOptions {
   fontPath?: string;
   includeAuditAppendix?: boolean;
   chart?: ChartData;
-}
-
-const DEFAULT_FONT_CANDIDATES = [
-  "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
-  "/System/Library/Fonts/Supplemental/Arial.ttf",
-  "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-];
-
-function resolveAvailableFont(customPath?: string): string | undefined {
-  if (customPath && fs.existsSync(customPath)) {
-    return customPath;
-  }
-  for (const candidate of DEFAULT_FONT_CANDIDATES) {
-    if (fs.existsSync(candidate)) {
-      return candidate;
-    }
-  }
-  return undefined;
+  pdfPassword?: string;
 }
 
 /**
@@ -130,7 +114,6 @@ export async function buildEvidenceFirstPdf(
   reportPayload: EvidenceFirstReportPayload,
   options: PdfRenderOptions = {}
 ): Promise<Buffer> {
-  const fontFile = resolveAvailableFont(options.fontPath);
   // Format the date in a human-friendly way, handling both ISO strings and pre-formatted strings
   const rawDate = options.fixedTimestamp || reportPayload.generatedAt;
   const fixedDate = (() => {
@@ -151,6 +134,7 @@ export async function buildEvidenceFirstPdf(
         bufferPages: true,
         size: "A4",
         margins: { top: 40, bottom: 40, left: 45, right: 45 },
+        ...buildPdfSecurityOptions(options.pdfPassword),
         info: {
           Title: `AstroLife KP Predictive Intelligence — ${subject}`,
           Author: "AstroLife Vedic Intelligence System",
@@ -165,11 +149,7 @@ export async function buildEvidenceFirstPdf(
       doc.on("end", () => resolve(Buffer.concat(chunks)));
       doc.on("error", (err: Error) => reject(err));
 
-      if (fontFile) {
-        doc.font(fontFile);
-      } else {
-        doc.font("Helvetica");
-      }
+      registerAstroLifeFonts(doc, options.fontPath);
 
       // ── Native PDF Document Bookmarks ────────────────────────────────────────
       const outline = doc.outline;

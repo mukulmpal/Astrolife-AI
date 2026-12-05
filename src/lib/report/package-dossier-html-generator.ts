@@ -69,6 +69,8 @@ export interface PackageDossierOptions {
   isSample?: boolean;
   reportCode?: string;
   gender?: "male" | "female" | string;
+  language?: "en" | "hi" | "hinglish";
+  pdfPassword?: string;
 }
 
 const PANCHANG_TITHIS = [
@@ -1154,7 +1156,7 @@ ${isSample ? `
     <div class="eyebrow" style="margin-bottom:10px;color:var(--saffron);">SACRED VEDIC MASTER DOSSIER</div>
     <h1 class="display-xl" style="margin-bottom:12px;">${reportTitle}</h1>
     <p class="body-text" style="font-size:13.5px;color:var(--ivory-dim);max-width:580px;">
-      Exhaustive multi-varga astrological synthesis calculated with Swiss Ephemeris astronomical precision, classical Parashari principles, and Jaimini Sutras.
+      Exhaustive multi-varga astrological synthesis calculated with Moshier Analytical Ephemeris precision, classical Parashari principles, and Jaimini Sutras.
     </p>
 
     <div class="seeker-box">
@@ -1605,7 +1607,7 @@ ${isSample ? `
         ✦ ASTROLIFE SACRED SHASTRA CERTIFICATION ✦
       </div>
       <p class="body-text" style="max-width:560px;margin:0 auto 16px;">
-        This 24-page dossier is computed deterministically under Brihat Parashara Hora Shastra, Jaimini Upadesha Sutras, and Swiss Ephemeris certified astronomical algorithms. Free from speculative AI hallucinations.
+        This 24-page dossier is computed deterministically under Brihat Parashara Hora Shastra, Jaimini Upadesha Sutras, and Moshier Analytical Ephemeris algorithms. Free from speculative AI hallucinations.
       </p>
       <div style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--gold);letter-spacing:0.08em;margin-bottom:6px;">
         ${isSample ? "SAMPLE PREVIEW RECORD · OFFICIAL CERTIFICATION LOCKED" : `VERIFIED IMMUTABLE SHASTRA RECORD · CERTIFICATE ID: ${paymentId}`}

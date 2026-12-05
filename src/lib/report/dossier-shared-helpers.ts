@@ -1,3 +1,4 @@
+import { getMahadashaFullStart } from "../astro-engine/calculations";
 /**
  * ============================================================================
  * ASTROLIFE — SHARED DOSSIER CORE HELPERS (M1 Single Source of Truth)
@@ -355,9 +356,10 @@ export function getActiveDashaState(
   if (activeMD) {
     const mdStart = toValidDate(activeMD.start);
     const mdYrs = Number(activeMD.yrs);
-    if (mdStart && Number.isFinite(mdYrs) && mdYrs > 0) {
+    const mdEnd = toValidDate(activeMD.end);
+    if (mdStart && mdEnd && refMs >= mdStart.getTime() && refMs < mdEnd.getTime() && Number.isFinite(mdYrs) && mdYrs > 0) {
       try {
-        adSeq = buildAntarDasha(activeDasha, mdStart, mdYrs);
+        adSeq = buildAntarDasha(activeDasha, mdStart, mdYrs, getMahadashaFullStart(activeMD));
       } catch {
         adSeq = [];
       }

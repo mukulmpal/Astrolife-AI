@@ -36,7 +36,7 @@ async function generate() {
   for (const p of TEST_PROFILES) {
     const chart = calculateChart(p.name, p.dob, p.tob, p.place, p.lat, p.lng, p.tz);
     const markdown = generateSimpleKundliDossierMarkdown(chart);
-    const html = `<html><body><pre style="font-family:Arial,Helvetica,sans-serif; font-size:12px; white-space:pre-wrap;">${markdown.replace(/</g, "&lt;`).replace(/>/g, "&gt;")}</pre></body></html>`;
+    const html = `<html><body><pre style="font-family:Arial,Helvetica,sans-serif; font-size:12px; white-space:pre-wrap;">${markdown.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</pre></body></html>`;
     const page = await browser.newPage();
     await page.setContent(html, { waitUntil: "networkidle0" });
     const pdf = await page.pdf({ format: "A4", printBackground: true, margin: { top: 20, bottom: 20, left: 20, right: 20 } });

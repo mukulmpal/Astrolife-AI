@@ -314,9 +314,9 @@ export function generateAyurvedicMedicalDossierHTML(
     tier: "TIER_MID",
     badge: "Steady Engine (Needs Structure)",
     title: `Long-Term Cellular Resilience (${akPlanet} Atmakaraka)`,
-    plainWords: `Your deeper tissue resilience is anchored by ${lagnaLord} in ${lagneshData?.navamsha?.sign || lagneshData?.navamsha || lagnaRashi} (D-9) and your Atmakaraka ${akPlanet}. As you mature, consistent daily habits compound faster than short bursts of intensity.`,
-    watchOutFor: `Relying on youthful stamina instead of building sustainable meal and sleep routines.`,
-    nextMove: `Pick one daily Rasayana habit (warm water + fixed lunch hour) and track it for 14 days.`,
+    plainWords: `${subjectName}'s deeper tissue resilience is anchored by ${lagnaLord} in ${lagneshData?.navamsha?.sign || lagneshData?.navamsha || lagnaRashi} (D-9) and Atmakaraka ${akPlanet}, rewarding consistent ${dominantDosha} routines.`,
+    watchOutFor: `Relying on youthful stamina while neglecting ${dominantDosha} meal and sleep schedules.`,
+    nextMove: `Anchor one daily ${lagnaLord}-supporting Rasayana habit at a fixed lunch hour for 14 days.`,
     shastricProof: `Lagnesh ${lagnaLord} D-9: ${lagneshData?.navamsha?.sign || lagneshData?.navamsha || lagnaRashi} · AK: ${akPlanet} (${akDegStr})`
   }, { customStyle: "margin-top:8px;margin-bottom:0;padding:8px 10px;" });
 
@@ -324,9 +324,9 @@ export function generateAyurvedicMedicalDossierHTML(
     tier: moonHouse === 6 || moonHouse === 8 || moonHouse === 12 ? "TIER_LOW" : "TIER_MID",
     badge: moonHouse === 6 || moonHouse === 8 || moonHouse === 12 ? "Your Blind Spot & Fix" : "Steady Engine (Needs Structure)",
     title: `Mental Bandwidth & Stress Buffer (${moonRashi} Moon)`,
-    plainWords: `With Moon in ${moonRashi} (${ordinal(moonHouse)} house) and Mercury in ${mercuryPlanet?.sign || "its sign"} (${ordinal(mercuryHouse)} house), your mind processes information quickly. ${moonHouse === 12 ? "Solitude and quiet evenings are essential to recharge." : "Clear boundaries around work hours keep mental clarity sharp."}`,
-    watchOutFor: `Mental rumination or late-night screen exposure overstimulating your nervous system.`,
-    nextMove: `Take a 20-minute screen-free walk or silent break before dinner today.`,
+    plainWords: `With Moon in ${moonRashi} (${ordinal(moonHouse)} house) and Mercury in ${mercuryPlanet?.sign || "its sign"} (${ordinal(mercuryHouse)} house), ${subjectName}'s mind processes input rapidly; ${moonHouse === 12 ? "quiet evenings are essential to recharge." : "firm work boundaries protect clarity."}`,
+    watchOutFor: `Overstimulating ${moonRashi} nervous reserves through late-night screens.`,
+    nextMove: `Take a 20-minute screen-free walk before ${lagnaRashi} evening dinner.`,
     shastricProof: `Moon: ${moonRashi} H${moonHouse} · Mercury: ${mercuryPlanet?.sign || "-"} H${mercuryHouse} · Rahu: ${rahuPlanet?.sign || "-"} H${rahuHouse}`
   }, { customStyle: "margin-top:8px;margin-bottom:0;padding:8px 10px;" });
 
@@ -335,8 +335,8 @@ export function generateAyurvedicMedicalDossierHTML(
     badge: "Steady Engine (Needs Structure)",
     title: `Current Health Chapter: ${activeDasha} Mahadasha`,
     plainWords: `Your ${activeDasha} period sets the pace for which body systems carry the heaviest load right now. Matching your exercise and meal timing to ${activeDasha}'s rhythm prevents burnout.`,
-    watchOutFor: `Pushing through fatigue during high-output weeks without recovery days.`,
-    nextMove: `Block 7.5 hours for sleep tonight and keep dinner light before 8:30 PM.`,
+    watchOutFor: `Pushing through ${activeDasha} workload fatigue across ${h6Sign} stress days without recovery.`,
+    nextMove: `Protect 7.5 hours of ${moonRashi} lunar rest tonight and finish dinner before 8:30 PM.`,
     shastricProof: `Active MD: ${activeDasha} · Lagnesh: ${lagnaLord} (H${lagneshData?.house || 1}) · Ojas: ${ojasScore}/100`
   }, { customStyle: "margin-top:8px;margin-bottom:0;padding:8px 10px;" });
 
@@ -351,8 +351,8 @@ export function generateAyurvedicMedicalDossierHTML(
     badge: cancerJupH === 6 || cancerJupH === 8 || cancerJupH === 12 ? "Steady Engine (Needs Structure)" : "Your Natural Edge",
     title: `2026–2027 Transit Outlook (Jupiter in ${ordinal(cancerJupH)} House)`,
     plainWords: `Exalted Jupiter in Cancer activates your ${ordinal(cancerJupH)} house, while Saturn in Pisces tests discipline in your ${ordinal(piscesSaturnH)} house. Together, they reward structured preventive care and steady posture.`,
-    watchOutFor: `Skipping mobility or hydration during busy work sprints.`,
-    nextMove: `Add 10 minutes of morning stretching and warm hydration tomorrow.`,
+    watchOutFor: `Skipping mobility or hydration across ${lagnaRashi} sprints during Saturn's ${ordinal(piscesSaturnH)} transit.`,
+    nextMove: `Add 10 minutes of gentle posture decompression tomorrow to support ${lagnaLord}.`,
     shastricProof: `Saturn Pisces: H${piscesSaturnH} · Jupiter Cancer: H${cancerJupH} · Saturn Aries (2028): H${ariesSaturnH}`
   }, { customStyle: "margin-top:8px;margin-bottom:0;padding:8px 10px;" });
 
@@ -694,7 +694,7 @@ body {
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">Executive Vitality Brief &amp; 5-Pillar Architecture</h2>
     <p class="body-text" style="margin-bottom:12px;">
-      Vedic Medicine (Ayurveda) and Jyotish are sister sciences of universal bio-intelligence. In classical shastra, every organ, tissue layer, and neuro-endocrine feedback loop is the physical crystallization of planetary energy. This 24-page preventive dossier isolates your latent dusthana vulnerabilities and provides deterministic lifestyle, herbal, and acoustic shields.
+      Ayurveda and Jyotish unite in ${subjectName}'s ${lagnaRashi} chart (${dominantDosha} constitution · ${agniType}): isolating ${h6Sign}, ${h8Sign}, and ${h12Sign} dusthana stressors with tailored nutrition and ${activeDasha}-era preventive protocols.
     </p>
 
     <!-- Ojas Banner -->
@@ -715,30 +715,30 @@ body {
       </div>
       <div style="display:flex;flex-direction:column;gap:6px;font-size:10.5px;">
         <div>
-          <strong style="color:var(--teal-bright);">PILLAR I (Pages 1&ndash;5): Constitutional Vitality &amp; Natal Bio-Blueprint</strong> &mdash; Ascendant bodily zone, 6th/8th/12th Dusthana axis audit, and D1/D9 cellular resilience matrix.
+          <strong style="color:var(--teal-bright);">PILLAR I (Pages 1&ndash;5): ${lagnaRashi} Vitality &amp; Bio-Blueprint</strong> &mdash; Somatic ${anatomy.organ.toLowerCase()} zone, ${h6Sign}/${h8Sign}/${h12Sign} Dusthana audit, and D1/D9 resilience.
         </div>
         <div>
-          <strong style="color:var(--emerald-bright);">PILLAR II (Pages 6&ndash;10): Ayurvedic Tridosha &amp; Sapta Dhatu Cellular Audit</strong> &mdash; Precise Vata/Pitta/Kapha percentages, Samagni metabolic conversion, 7 tissue layers, and Charaka prognosis.
+          <strong style="color:var(--emerald-bright);">PILLAR II (Pages 6&ndash;10): ${dominantDosha} &amp; Sapta Dhatu Audit</strong> &mdash; Exact Vata ${vataPct}% / Pitta ${pittaPct}% / Kapha ${kaphaPct}% balance, ${agniType} digestion, and 7 tissue layers.
         </div>
         <div>
-          <strong style="color:var(--purple-bright);">PILLAR III (Pages 11&ndash;14): Psychological Vitality &amp; Cognitive Stress Shield</strong> &mdash; Moon-Mercury-Rahu cognitive axis, sleep architecture, enteric gut-brain connection, and meditative boundaries.
+          <strong style="color:var(--purple-bright);">PILLAR III (Pages 11&ndash;14): ${moonRashi} Mind &amp; Stress Shield</strong> &mdash; Moon-Mercury(${mercuryPlanet?.sign || "-"})-Rahu cognitive axis, sleep hygiene, and meditative boundaries.
         </div>
         <div>
-          <strong style="color:var(--gold-bright);">PILLAR IV (Pages 15&ndash;18): Vimshottari Health Timeline &amp; Transit Radar</strong> &mdash; Lifetime 9-Mahadasha health risk scores, active dasha dynamics, 2025&ndash;2030 transit triggers, and family health overview.
+          <strong style="color:var(--gold-bright);">PILLAR IV (Pages 15&ndash;18): ${activeDasha} Dasha Health Timeline</strong> &mdash; 9-Mahadasha risk scores, transit triggers for ${subjectName}, and systemic longevity overview.
         </div>
         <div>
-          <strong style="color:var(--teal-bright);">PILLAR V (Pages 19&ndash;24): Sacred Ayurveda Chikitsa, Astro-Sound &amp; Upaya Protocols</strong> &mdash; 9-Planet herbal bath formulas, daan-kaal timing, Solfeggio 528/432 Hz therapy, healing mantras, and 1-page daily cheat sheet.
+          <strong style="color:var(--teal-bright);">PILLAR V (Pages 19&ndash;24): Ayurveda Chikitsa &amp; Acoustic Rx</strong> &mdash; ${lagnaLord}-tuned bath herbs, daan-kaal timings, Solfeggio Hz therapy, and daily Rasayana plan.
         </div>
       </div>
     </div>
 
     <!-- 3 Cardinal Rules -->
     <div class="luxury-card" style="border:1.5px solid var(--border-gold-strong);">
-      <div class="kicker" style="color:var(--gold-bright);margin-bottom:4px;">✦ 3 CARDINAL CLINICAL-VEDIC MANDATES</div>
+      <div class="kicker" style="color:var(--gold-bright);margin-bottom:4px;">✦ 3 CARDINAL CLINICAL-VEDIC MANDATES FOR ${subjectName.toUpperCase()}</div>
       <div style="font-size:10.5px;color:var(--ivory-dim);line-height:1.5;">
-        1. <strong>Protect Somatic Equilibrium:</strong> As ${withArticle(lagnaRashi)} native, mental and emotional stress directly impacts your ${anatomy.organ.toLowerCase()}. Never consume food while rushed or anxious.<br/>
-        2. <strong>Synchronize with Midday Agni:</strong> Consume your heaviest nutritious meal between 12:00 PM and 1:30 PM when the Solar plexus is at its peak metabolic intensity.<br/>
-        3. <strong>Guard ${ordinal(moonHouse)} House Lunar Rest:</strong> With Moon in ${moonRashi} (${ordinal(moonHouse)} house), nocturnal sleep is your sacred recharge portal. Maintain strict digital darkness 2 hours before bed.
+        1. <strong>Protect Somatic Equilibrium:</strong> For ${withArticle(lagnaRashi)} constitution, mental strain settles first in your ${anatomy.organ.toLowerCase()}, so avoid rushed meals.<br/>
+        2. <strong>Synchronize with Midday Agni:</strong> Anchor ${subjectName}'s primary ${dominantDosha} meal between 12:00 PM and 1:30 PM when digestive enzymes peak.<br/>
+        3. <strong>Guard ${ordinal(moonHouse)} House Lunar Rest:</strong> With Moon in ${moonRashi} (${ordinal(moonHouse)} house), keep strict digital darkness before bed.
       </div>
     </div>
   </div>
@@ -751,7 +751,7 @@ body {
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">Ascendant (Lagna) &amp; Somatic Constitution</h2>
     <p class="body-text" style="margin-bottom:10px;">
-      In classical medical astrology (<em>Jataka Parijata</em>), the 1st House (Lagna) represents the physical shell, structural stamina, constitutional resilience, and the native's innate recuperative power (<em>Arogya Shakti</em>).
+      In <em>Jataka Parijata</em>, ${withArticle(lagnaRashi)} 1st house ruled by <strong>${lagnaLord}</strong> governs ${subjectName}'s structural stamina, immunity, and baseline <em>Arogya Shakti</em> (${ojasScore}/100 Ojas).
     </p>
 
     <!-- Chart & Anatomy Box -->
@@ -875,9 +875,9 @@ body {
 
     <!-- Ocular Spatial Rule Box -->
     <div class="luxury-card" style="border-left:3px solid var(--gold-bright);background:var(--surface);">
-      <div class="kicker" style="color:var(--gold-bright);margin-bottom:2px;">✦ OCULAR HEALTH: RIGHT EYE (2ND) VS LEFT EYE (12TH) SPATIAL RULE</div>
+      <div class="kicker" style="color:var(--gold-bright);margin-bottom:2px;">✦ OCULAR HEALTH: RIGHT EYE (${SIGN_NAMES[(lagnaIndex + 1) % 12].toUpperCase()} 2ND) VS LEFT EYE (${h12Sign.toUpperCase()} 12TH)</div>
       <p class="body-text" style="font-size:10.5px;">
-        Under classical medical rules, the 2nd House governs the Right Eye (Solar affinity), while the 12th House governs the Left Eye (Lunar affinity). Protect your ocular hydration and retinal micro-circulation through regular eye-rest, balanced screen habits, and unbroken sleep.
+        In ${subjectName}'s ${lagnaRashi} chart, ${SIGN_NAMES[(lagnaIndex + 1) % 12]} (2nd) governs Right Eye solar vitality while ${h12Sign} (12th) governs Left Eye lunar hydration, rewarded by regular screen breaks.
       </p>
     </div>
   </div>
@@ -890,7 +890,7 @@ body {
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">D1 Rashi &amp; D9 Navamsha Medical Cross-Examination</h2>
     <p class="body-text" style="margin-bottom:10px;">
-      While the D-1 Rashi chart reveals the physical manifestation of bodily health, the D-9 Navamsha chart acts as the cellular DNA blueprint. A planet weak in D-1 but exalted or strong in D-9 indicates profound hidden recuperative capacity.
+      Comparing ${subjectName}'s D-1 physical chart against D-9 cellular DNA (${lagnaLord} in ${lagneshData?.navamsha?.sign || lagneshData?.navamsha || lagnaRashi}) exposes deeper ${dominantDosha} recuperative reserves.
     </p>
 
     <!-- Cross Examination Table -->
@@ -937,7 +937,7 @@ body {
     <div class="luxury-card" style="border:1.5px solid var(--border-gold-strong);margin-bottom:12px;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
         <span class="kicker" style="color:var(--gold-bright);">NATAL DOSHA CONSTITUTION PROPORTION</span>
-        <span class="tag-badge tag-teal">${dominantDosha} &middot; Dual-Dosha</span>
+        <span class="tag-badge tag-teal">${dominantDosha} &middot; ${dominantDosha.includes("-") ? "Dual-Dosha" : "Single-Dosha"}</span>
       </div>
 
       <!-- Vata Bar -->
@@ -986,10 +986,10 @@ body {
     <!-- Dual Dosha Interpretation -->
     <div class="luxury-card" style="margin-bottom:8px;border-left:3px solid var(--teal-bright);">
       <div class="card-title" style="color:var(--teal-bright);font-size:11.5px;">
-        ✦ DUAL-DOSHA DYNAMICS: THE PITTA-VATA ENTERIC PROFILE
+        ✦ ${dominantDosha.includes("-") ? `DUAL-DOSHA DYNAMICS: THE ${dominantDosha.toUpperCase()} ENTERIC PROFILE` : `MONO-DOSHA DYNAMICS: THE ${dominantDosha.toUpperCase()} CONSTITUTION`}
       </div>
       <p class="body-text" style="font-size:11px;margin-top:4px;">
-        Your baseline constitution is a dynamic <strong>Pitta-Vata</strong> blend. The sharp, transformative intelligence of Pitta gives you extraordinary analytical drive, executive willpower, and high metabolic speed. Meanwhile, Vata provides intellectual versatility, rapid architectural synthesis, and spatial imagination.
+        Your baseline constitution is a ${dominantDosha.includes("-") ? `dynamic <strong>${dominantDosha}</strong> blend` : `focused <strong>${dominantDosha}</strong> constitution`} driven by your natal Moon in ${moonRashi} (${moonPlanet?.nakshatra || "Ashwini"}), Ascendant in ${lagnaRashi}, and metabolic fire profile (${agniType}). Dietary, circadian, and herbal alignment must honor this primary elemental signature rather than generic one-size-fits-all regimens.
       </p>
       <p class="body-text" style="font-size:11px;margin-top:4px;">
         <strong>The Latent Hazard:</strong> When overloaded with deadlines, Pitta overheats the gut (creating hyperacidity or inflammatory bile), while Vata dries out cellular hydration (causing dry eyes, nervous fatigue, or neck stiffness). Pacifying both requires <em>cooling moisture</em>: warm milk with cardamom, ghee, and evening walks.
@@ -1029,16 +1029,16 @@ body {
       </div>
       <div style="display:flex;flex-direction:column;gap:5px;font-size:10.5px;color:var(--ivory-dim);margin-top:4px;">
         <div>
-          <strong>1. Ushnam Ashniyat (Consume Warm Meals):</strong> Food must always be warm and cooked. Cold salads, refrigerated leftovers, or iced drinks instantly extinguish Samagni and generate toxic endotoxins (<em>Ama</em>).
+          <strong>1. Ushnam Ashniyat (Consume Warm Meals):</strong> Food must always be warm and cooked. Cold salads, refrigerated leftovers, or iced drinks disrupt ${agniType} digestion and generate toxic endotoxins (<em>Ama</em>).
         </div>
         <div>
-          <strong>2. Snigdham Ashniyat (Include Healthy Unctuous Fats):</strong> Add 1 teaspoon of pure A2 Desi Cow Ghee to lunch. Ghee lubricates the enteric mucosal barrier and pacifies internal Vata dryness.
+          <strong>2. Snigdham Ashniyat (Include Healthy Fats):</strong> Add 1 tsp pure A2 Desi Ghee at lunch so ${subjectName}'s ${dominantDosha} mucosa stays lubricated.
         </div>
         <div>
-          <strong>3. Matravat Ashniyat (Eat to 75% Capacity):</strong> Divide stomach volume into 3 parts: 1/3 solid food, 1/3 liquid/soup, and 1/3 empty space for the digestive fires and Prana to circulate freely.
+          <strong>3. Matravat Ashniyat (Eat to 75% Capacity):</strong> Reserve one-third stomach space so ${agniType} Agni digests smoothly for ${lagnaRashi}.
         </div>
         <div>
-          <strong>4. Tanmana Bhunjita (Eat in Mindful Silence):</strong> Never inspect business spreadsheets, emails, or urgent code while chewing. The enteric nervous system requires parasympathetic calm to secrete digestive enzymes.
+          <strong>4. Tanmana Bhunjita (Eat in Calm Focus):</strong> Keep screens away during meals so ${moonRashi} vagal tone secretes enzymes cleanly.
         </div>
       </div>
     </div>
@@ -1049,7 +1049,7 @@ body {
         <tr>
           <th>Ayurvedic Taste (Rasa)</th>
           <th>Planetary Lord</th>
-          <th>Impact on Pitta-Vata</th>
+          <th>Impact on ${dominantDosha}</th>
           <th>Prescription for Native</th>
         </tr>
       </thead>
@@ -1090,7 +1090,7 @@ body {
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">Sapta Dhatu Tissue Diagnostics: Primary Strata</h2>
     <p class="body-text" style="margin-bottom:10px;">
-      In classical Ayurvedic embryology and pathology (<em>Sushruta Samhita</em> Sharirasthana 14), the human body is supported by seven foundational tissue layers (<em>Sapta Dhatus</em>). Each dhatu feeds the subsequent layer in an uninterrupted 30-day metabolic cycle.
+      Under <em>Sushruta Samhita</em> Sharirasthana 14, ${subjectName}'s seven <em>Sapta Dhatus</em> metabolize sequentially across 30 days—modulated here by ${lagnaLord}, ${moonRashi} Moon, and ${dominantDosha} balance.
     </p>
 
     <!-- 4 Dhatu Cards -->
@@ -1102,7 +1102,7 @@ body {
           <span class="tag-badge tag-amber">GOVERNOR: MOON &middot; DELICATE</span>
         </div>
         <p class="body-text" style="font-size:10.8px;margin-top:2px;">
-          Rasa is the primary nutrient fluid providing cellular hydration, lymphatic immunity, and emotional contentment (<em>Preenana</em>). Because your Moon occupies the ${ordinal(moonHouse)} house (${moonRashi}), emotional fatigue can show up as sub-clinical dehydration or sluggish morning lymphatic drainage. <em>Protocol: Hydrate with warm water infused with fennel seeds.</em>
+          Rasa provides cellular hydration and emotional poise (<em>Preenana</em>); with Moon in your ${ordinal(moonHouse)} house (${moonRashi}), sip warm fennel-infused water across ${activeDasha} stress days.
         </p>
       </div>
 
@@ -1113,7 +1113,7 @@ body {
           <span class="tag-badge tag-emerald">GOVERNORS: MARS / SUN &middot; BALANCED</span>
         </div>
         <p class="body-text" style="font-size:10.8px;margin-top:2px;">
-          Rakta carries cellular oxygenation, hemoglobin vitality, and fuels the metabolic fire of the liver and spleen (<em>Jeevana</em>). In your chart, Mars and Sun are robust, granting excellent arterial tone and healthy hemoglobin counts. Watch for excess internal liver heat during high-pressure work sprints. <em>Protocol: Fresh pomegranate juice and cooling coriander infusions.</em>
+          Rakta governs arterial oxygenation and hepatic vitality (<em>Jeevana</em>); with Mars in ${marsPlanet?.sign || lagnaRashi} (${ordinal(marsHouse)} H) and Sun in ${sunPlanet?.sign || lagnaRashi} (${ordinal(sunPlanet?.house || 1)} H), watch internal ${pittaPct >= 34 ? "Pitta liver heat" : "metabolic tone"} using pomegranate juice and coriander infusions.
         </p>
       </div>
 
@@ -1124,7 +1124,7 @@ body {
           <span class="tag-badge tag-amber">GOVERNOR: MARS &middot; MODERATE TONE</span>
         </div>
         <p class="body-text" style="font-size:10.8px;margin-top:2px;">
-          Mamsa covers and protects vital organs (<em>Lepana</em>), enabling physical movement and muscular endurance. Ruled by Mars in the ${ordinal(marsHouse)} house (${marsPlanet?.sign || lagnaRashi}), your muscle tone responds rapidly to calisthenics and strength training, while prolonged desk immobility creates upper-back tightness. <em>Protocol: Daily 10-minute upper-back stretching and warm sesame oil massage.</em>
+          Mamsa governs muscular fascia (<em>Lepana</em>) through Mars in your ${ordinal(marsHouse)} house (${marsPlanet?.sign || lagnaRashi}), pairing structured strength drills with a daily 10-minute sesame oil stretch for ${subjectName}.
         </p>
       </div>
 
@@ -1149,7 +1149,7 @@ body {
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">Sapta Dhatu Tissue Diagnostics: Deep Cellular Strata</h2>
     <p class="body-text" style="margin-bottom:10px;">
-      The three deepest tissue strata (<strong>Asthi</strong>, <strong>Majja</strong>, and <strong>Shukra</strong>) govern structural skeletal integrity, central nervous communication, and the synthesis of the supreme bio-field shield: <strong>Ojas</strong>.
+      Deep tissue strata (<strong>Asthi, Majja, Shukra</strong>) govern skeletal resilience and neuro-signaling in ${lagnaRashi} physiology, culminating in your ${ojasScore}/100 <strong>Ojas</strong> field.
     </p>
 
     <!-- 3 Deep Dhatu Cards -->
@@ -1220,7 +1220,7 @@ body {
         ${med.ayurvedicPrognosis?.charakaReference || 'चरकसंहिता सूत्रस्थान 10/17-18 — शेषत्वादायुषो याप्यं...'}
       </div>
       <p class="body-text" style="font-size:10.8px;">
-        Your constitutional classification is <strong>Yapya (याप्य &mdash; Manageable with Sustained Regimen)</strong>. In Charaka Samhita, this signifies that your physical vessel is naturally sturdy and resilient, but requires conscious dietary discipline, seasonal adjustments (<em>Ritucharya</em>), and periodic detoxification to stay unblemished by chronic imbalances.
+        In Charaka Samhita, ${subjectName}'s constitutional tier (<strong>${med.ayurvedicPrognosis?.classification || "Yapya"}</strong>, Ojas ${ojasScore}/100) indicates resilient stamina sustained by ${dominantDosha} dining discipline, seasonal <em>Ritucharya</em>, and periodic detoxification.
       </p>
     </div>
 
@@ -1287,9 +1287,9 @@ body {
 
     <!-- Zero Lethal Combinations -->
     <div class="luxury-card" style="border:1.5px solid var(--emerald);background:rgba(16,185,129,0.06);">
-      <div class="kicker" style="color:var(--emerald-bright);margin-bottom:2px;">✦ CRITICAL SHASTRIC CLEARANCE</div>
+      <div class="kicker" style="color:var(--emerald-bright);margin-bottom:2px;">✦ CRITICAL SHASTRIC AUDIT (${lagnaRashi.toUpperCase()})</div>
       <p class="body-text" style="font-size:10.5px;">
-        Your chart is completely clear of high-risk classical combinations: <strong>No 6th/8th parivartana</strong>, <strong>No Rahu-Saturn conjunction on the heart/liver axis</strong>, and <strong>No debilitated dusthana lords in kendras</strong>. Your bodily vessel is architected for long-term endurance.
+        Cross-checking ${subjectName}'s ${h6Lord} (6th lord in H${h6LordHouse}), ${h8Lord} (8th lord in H${h8LordHouse}), and ${h12Lord} (12th lord) confirms structured preventive leverage for ${lagnaRashi} longevity under ${activeDasha}.
       </p>
     </div>
   </div>
@@ -1446,27 +1446,27 @@ body {
     <!-- 4 Grounding Protocols -->
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
       <div class="luxury-card" style="border-left:3px solid var(--emerald-bright);">
-        <div class="kicker" style="color:var(--emerald-bright);">1. APANA VATA CENTERING</div>
+        <div class="kicker" style="color:var(--emerald-bright);">1. APANA VATA CENTERING (${dominantDosha.toUpperCase()})</div>
         <p style="font-size:10.5px;color:var(--ivory-dim);margin-top:2px;">
-          Practice 5 minutes of <em>Apana Mudra</em> after meals (touch tip of middle and ring fingers to thumb). Regulates descending elimination currents and prevents digestive gas.
+          Practice 5 minutes of <em>Apana Mudra</em> post-meals to steady ${dominantDosha} downward elimination and soothe ${h6Sign} 6th-house digestion.
         </p>
       </div>
       <div class="luxury-card" style="border-left:3px solid var(--teal-bright);">
-        <div class="kicker" style="color:var(--teal-bright);">2. SHATAPADI PROTOCOL</div>
+        <div class="kicker" style="color:var(--teal-bright);">2. SHATAPADI PROTOCOL (${agniType.toUpperCase()})</div>
         <p style="font-size:10.5px;color:var(--ivory-dim);margin-top:2px;">
-          Classical Ayurvedic rule: Walk exactly 100 gentle steps (<em>Shatapadi</em>) after lunch and dinner. Never immediately sit or lie down after eating.
+          Walk 100 gentle steps (<em>Shatapadi</em>) after meals to support ${agniType} enzymatic assimilation in ${lagnaRashi} physiology.
         </p>
       </div>
       <div class="luxury-card" style="border-left:3px solid var(--gold-bright);">
         <div class="kicker" style="color:var(--gold-bright);">3. CCF DIGESTIVE DECOCTION</div>
         <p style="font-size:10.5px;color:var(--ivory-dim);margin-top:2px;">
-          Boil 1/2 tsp Cumin seeds, 1/2 tsp Coriander seeds, and 1/2 tsp Fennel seeds in 500ml water. Sip warm throughout the afternoon to soothe gut inflammation.
+          Sip warm Cumin-Coriander-Fennel tea across afternoon hours to buffer ${h8Sign} 8th-house metabolic strain during ${activeDasha}.
         </p>
       </div>
       <div class="luxury-card" style="border-left:3px solid var(--purple-bright);">
         <div class="kicker" style="color:var(--purple-bright);">4. ENTERIC GHEE SEAL</div>
         <p style="font-size:10.5px;color:var(--ivory-dim);margin-top:2px;">
-          Apply 2 drops of lukewarm Desi Ghee directly inside the navel (<em>Nabhi</em>) before sleep. Directly hydrates all enteric neural pathways via the umbilical plexus.
+          Warm A2 Desi Ghee applied at the navel calms ${moonRashi} nocturnal nerves and protects ${lagnaLord}-governed gut motility.
         </p>
       </div>
     </div>
@@ -1522,14 +1522,14 @@ body {
       <div class="luxury-card" style="border-left:3px solid var(--purple-bright);">
         <div class="kicker" style="color:var(--purple-bright);">3. JAL TATTVA WATER COMMUNION</div>
         <p class="body-text" style="font-size:10.5px;margin-top:2px;">
-          Moon is the supreme lord of the Water Element (<em>Jal Tattva</em>). When emotionally depleted, spending 15 minutes near a natural lake, river, or ocean, or taking an evening warm bath, instantly resets your nervous system and purges accumulated psychological static.
+          Because ${subjectName}'s Moon resides in ${moonRashi} (${ordinal(moonHouse)} house), spending 15 minutes near natural water or taking a warm evening bath rapidly cools accumulated mental tension.
         </p>
       </div>
 
       <div class="luxury-card" style="border-left:3px solid var(--gold-bright);">
         <div class="kicker" style="color:var(--gold-bright);">4. CELEBRATION &amp; ENERGY SHIELD RULE</div>
         <p class="body-text" style="font-size:10.5px;margin-top:2px;">
-          Observe AstroLife's classical rule: <em>Keep personal milestones private until fully established</em>. Unnecessary external exposure invites subtle psychic fatigue. Maintain sovereign modesty.
+          Under ${withArticle(lagnaRashi)} vitality protection, keeping major milestones discreet until consolidated guards ${lagnaLord}-ruled Ojas (${ojasScore}/100) from social exhaustion.
         </p>
       </div>
     </div>
@@ -1537,7 +1537,7 @@ body {
     <!-- Sattvavajaya Quote -->
     <div class="luxury-card" style="border:1px solid rgba(139,92,246,0.3);background:rgba(139,92,246,0.06);">
       <p style="font-style:italic;font-size:10.5px;color:var(--purple-bright);text-align:center;">
-        "He whose mind remains tranquil amidst chaos protects his Ojas; he whose soul honors its silence conquers all disease."
+        &ldquo;A tranquil mind safeguards ${subjectName}'s Ojas across every ${activeDasha} transition.&rdquo;
       </p>
     </div>
   </div>
@@ -1550,7 +1550,7 @@ body {
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">Lifetime 9-Mahadasha Health Risk Matrix</h2>
     <p class="body-text" style="margin-bottom:10px;">
-      Under classical Vimshottari Dasha mechanics, each major planetary period activates specific physiological organ systems, constitutional strengths, and latent disease vectors based on house lordship and dignity.
+      Across ${subjectName}'s Vimshottari timeline (${activeDasha} active), each dasha engages distinct physiological organ spheres calibrated to ${lagnaRashi} house lordships (${h6Lord}/${h8Lord}/${h12Lord}).
     </p>
 
     <!-- 9-Mahadasha Health Table -->
@@ -1639,7 +1639,7 @@ body {
         ✦ LONG-TERM CHRONIC EPHEMERIS SUMMARY
       </div>
       <p class="body-text" style="font-size:10.5px;">
-        Your lifetime curve shows a remarkable absence of high-risk (>75%) danger zones. Your overall vitality operates at a steady, manageable baseline. The most critical preventive protocol across all cycles is safeguarding sleep quality and enteric digestive rhythm.
+        Across ${subjectName}'s ${lagnaRashi} longevity curve (Ojas ${ojasScore}/100), keeping ${dominantDosha} meals punctual and protecting ${moonRashi} sleep buffers cumulative ${h6Lord}/${h8Lord} strain.
       </p>
     </div>
   </div>
@@ -1652,7 +1652,7 @@ body {
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">Active Mahadasha Health &amp; Vitality Audit</h2>
     <p class="body-text" style="margin-bottom:10px;">
-      The active Vimshottari planetary period acts as the cosmic conductor of your biological endocrine state. Understanding the current dasha lord's physiological agenda empowers you to preempt physical fatigue before it manifests.
+      During ${subjectName}'s running <strong>${activeDasha}–${activeAntar}</strong> chapter, ${lagnaLord}-guided endocrine pacing prevents silent burnout across ${anatomy.organ.toLowerCase()}.
     </p>
 
     <!-- Active Dasha Banner -->
@@ -1674,21 +1674,21 @@ body {
       <div class="luxury-card" style="border-left:3px solid var(--amber);">
         <div class="kicker" style="color:var(--amber);">1. NEUROLOGICAL OVERCLOCKING RISK</div>
         <p class="body-text" style="font-size:10.8px;margin-top:2px;">
-          High mental focus generates excess subtle heat (<em>Tejas</em>) in the brain. If uncalibrated, this manifests as tension behind the eyes, jaw clenching during intense problem-solving, or evening mental restlessness. <em>Antidote: 5 minutes of cooling Sheetali Pranayama before dinner.</em>
+          During ${activeDasha} sprints, excess ${dominantDosha} subtle heat (<em>Tejas</em>) can tense ocular muscles around your ${lagnaRashi} frame; cool with 5 minutes of Sheetali Pranayama.
         </p>
       </div>
 
       <div class="luxury-card" style="border-left:3px solid var(--teal-bright);">
         <div class="kicker" style="color:var(--teal-bright);">2. VOCAL &amp; ENTERIC FLUID BALANCE</div>
         <p class="body-text" style="font-size:10.8px;margin-top:2px;">
-          Rapid speech and intense meetings dry out throat mucosal membranes. Ensure consistent hydration with warm water rather than dehydrating coffee or tea. <em>Antidote: Licorice (Mulethi) root tea with warm water.</em>
+          Protect ${subjectName}'s mucosal hydration and ${agniType} digestion with warm fennel or ginger-tulsi water instead of dry stimulants.
         </p>
       </div>
 
       <div class="luxury-card" style="border-left:3px solid var(--emerald-bright);">
         <div class="kicker" style="color:var(--emerald-bright);">3. SLEEP RESTORATION SURGE</div>
         <p class="body-text" style="font-size:10.8px;margin-top:2px;">
-          Ensure that sleep is treated as a core performance metric. 7.5 hours of uninterrupted sleep in a completely dark room guarantees 100% cognitive replenishment for the subsequent workday.
+          Honor ${moonRashi} lunar recovery (House ${moonHouse}) with 7.5 hours of dark, screen-free sleep for full cellular repair.
         </p>
       </div>
     </div>
@@ -1697,7 +1697,7 @@ body {
     <div class="luxury-card" style="border-top:2px solid var(--gold-bright);">
       <div class="kicker" style="color:var(--gold-bright);margin-bottom:2px;">✦ CURRENT SPRINT SHIELD MANDATE</div>
       <p class="body-text" style="font-size:10.5px;">
-        Maintain a hard boundary at 9:00 PM: close all work laptops and work communications. Allow the autonomic nervous system to shift cleanly from sympathetic fight-or-flight into parasympathetic rest-and-digest.
+        Close demanding screens by 9:00 PM so ${lagnaLord} and your ${h12Sign} 12th-house rest axis shift effortlessly into parasympathetic restoration.
       </p>
     </div>
   </div>
@@ -1777,7 +1777,7 @@ body {
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">Bhavat Bhavam Family Health Vulnerability Overview</h2>
     <p class="body-text" style="margin-bottom:10px;">
-      Under classical Parashari principles of <em>Bhavat Bhavam</em> (House from House), an individual's birth chart contains derivative windows revealing latent health dynamics for primary lineage members.
+      Applying <em>Bhavat Bhavam</em> from ${subjectName}'s ${lagnaRashi} Ascendant (${lagnaLord}) reveals ambient preventive health windows across parents, spouse, and siblings.
     </p>
 
     <!-- 4 Family Cards -->
@@ -1999,15 +1999,25 @@ body {
       </tbody>
     </table>
 
-    <!-- 16-Day Burn & Flow Protocol Box -->
+    ${moonHouse === 12
+      ? `<!-- 16-Day Burn & Flow Protocol Box (Moon in 12th House Only) -->
     <div class="luxury-card" style="border-left:3px solid var(--purple-bright);margin-bottom:8px;background:var(--surface);">
       <div class="card-title" style="color:var(--purple-bright);font-size:11px;margin-bottom:2px;">
-        ✦ ASTROLIFE PROPRIETARY 16-DAY BURN &amp; FLOW PROTOCOL (${moonHouse === 12 ? "FOR 12TH HOUSE MOON" : `FOR ${ordinal(moonHouse).toUpperCase()} HOUSE MOON &middot; ${activeDasha.toUpperCase()} CYCLE`})
+        ✦ ASTROLIFE PROPRIETARY 16-DAY BURN &amp; FLOW PROTOCOL (FOR 12TH HOUSE MOON)
       </div>
       <p class="body-text" style="font-size:10.2px;">
         Prepare <strong>16 small packets</strong> using pure white cotton cloth. Place <strong>1 teaspoon of whole raw white rice</strong> in each packet. Every night right before retiring to bed, place one packet inside a stainless steel tea strainer and burn it completely over the kitchen gas flame (<em>safety mandate: use a long-handled stainless steel tea strainer or metal tongs in a well-ventilated kitchen to avoid burning handles or fingers</em>). Take a clean glass tumbler with 2 tablespoons of raw cow milk, mix the burned ash into the milk, and wash it down the kitchen sink with cold running tap water. <em>Mandate: Strictly avoid drinking plain milk at night during this 16-day cycle.</em> Clears psychosomatic anxiety, nocturnal dream static, and restores deep restorative sleep.
       </p>
-    </div>
+    </div>`
+      : `<!-- Lunar Nervous System Restorative Protocol (Specific to House ${moonHouse} Moon) -->
+    <div class="luxury-card" style="border-left:3px solid var(--purple-bright);margin-bottom:8px;background:var(--surface);">
+      <div class="card-title" style="color:var(--purple-bright);font-size:11px;margin-bottom:2px;">
+        ✦ LUNAR PRANA &amp; RESTORATIVE PROTOCOL (FOR ${ordinal(moonHouse).toUpperCase()} HOUSE MOON &middot; ${activeDasha.toUpperCase()} CYCLE)
+      </div>
+      <p class="body-text" style="font-size:10.2px;">
+        Because your natal Moon occupies the <strong>${ordinal(moonHouse)} house (${moonRashi}, ${moonPlanet?.nakshatra || "Ashwini"})</strong>, nocturnal emotional regulation is best anchored through soothing lunar routines: practice 11 cycles of <em>Chandra Bhedana</em> (left-nostril cool breathing) before sleep, drink warm spiced water or cardamom infusion 60 minutes prior to bed, and keep digital screens away from your bedroom during the ${activeDasha} cycle.
+      </p>
+    </div>`}
 
     <!-- The Gemstone Warning -->
     <div class="luxury-card" style="border:1.5px solid var(--ruby);background:rgba(220,38,38,0.06);">
@@ -2141,7 +2151,7 @@ body {
           <span class="tag-badge tag-teal">TRIDOSHA SAMANA</span>
         </div>
         <p class="body-text" style="font-size:10.8px;margin-top:2px;">
-          The sacred triumvirate of Haritaki (Vata), Amalaki (Pitta), and Bibhitaki (Kapha). Gently cleanses mucosal plaque (<em>Ama</em>) from the villi of the small intestine, supports ocular clarity, and ensures smooth Apana Vata evacuation. <em>Dose: 1 teaspoon steeped in warm water 30 mins before sleep.</em>
+          For ${subjectName}'s ${dominantDosha} profile, Haritaki (Vata), Amalaki (Pitta), and Bibhitaki (Kapha) gently clear ${agniType}-related mucosal <em>Ama</em> (1 tsp in warm water 30 mins before sleep).
         </p>
       </div>
 
@@ -2151,7 +2161,7 @@ body {
           <span class="tag-badge tag-gold">OJAS VARDHAK</span>
         </div>
         <p class="body-text" style="font-size:10.8px;margin-top:2px;">
-          <em>Asparagus racemosus</em> (cooling moisture) blended with <em>Withania somnifera</em> (adrenal grounding). Together, they buffer the stress response, replenish deep Shukra essence, and reinforce the physical immune barrier. <em>Dose: 1/2 teaspoon in warm morning almond milk.</em>
+          Cooling <em>Asparagus racemosus</em> paired with adrenal-grounding <em>Withania somnifera</em> rebuilds ${lagnaRashi} Ojas (${ojasScore}/100) during ${activeDasha} strain (1/2 tsp in warm morning almond milk).
         </p>
       </div>
     </div>
@@ -2198,7 +2208,7 @@ body {
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">Maha Mrityunjaya &amp; Dhanvantari Healing Mantras</h2>
     <p class="body-text" style="margin-bottom:10px;">
-      In Vedic medicine, mantras are pristine acoustic geometric keys (<em>Shabda Brahman</em>). Chanting these sacred formulas reorganizes the cellular electromagnetic matrix, releases subconscious fears, and invokes divine healing light.
+      Selected acoustic mantras for ${subjectName}'s ${dominantDosha} constitution (${lagnaRashi} Lagna · ${agniType}) calm neuro-endocrine stress across ${activeDasha} Dasha.
     </p>
 
     <!-- Dhanvantari Mantra -->
@@ -2213,7 +2223,7 @@ body {
         OM NAMO BHAGAVATE VASUDEVAYA DHANVANTARAYE AMRITA-KALASHA-HASTAYA SARVA-BHAYA-VINASHAYA TRAILOKYA-NATHAYA SRI MAHA-VISHNU-SWAROOPAYA SRI DHANVANTARI-SWAROOPAYA SREE SREE SREE AUSHADHA-CHAKRA-NARAYANAYA SWAHA ||
       </div>
       <p style="font-size:10.5px;color:var(--ivory-dim);margin-top:4px;">
-        <strong>Protocol:</strong> Chant 11 times every morning facing East before drinking water. Consecrates the water with cellular vitality and awakens divine immune intelligence.
+        <strong>Protocol (${lagnaLord} Vitality):</strong> Chant 11 times facing East before morning hydration to nurture your ${ojasScore}/100 Ojas and ${agniType} digestion.
       </p>
     </div>
 
@@ -2229,7 +2239,7 @@ body {
         OM TRYAMBAKAM YAJAMAHE SUGANDHIM PUSHTI-VARDHANAM | URVARUKAM-IVA BANDHANAN MRITYOR-MUKSHIYA MA-AMRITAT ||
       </div>
       <p style="font-size:10.5px;color:var(--ivory-dim);margin-top:4px;">
-        <strong>Protocol:</strong> Chant 108 times on Monday or Saturday twilight during periods of physical fatigue or planetary transits. Neutralizes sudden accidents, acute illnesses, and subconscious fear.
+        <strong>Protocol (${h8Sign} 8th-House Shield):</strong> Chant 108 times during Monday or Saturday twilight to fortify ${moonRashi} Moon resilience.
       </p>
     </div>
 
@@ -2245,7 +2255,7 @@ body {
         OM BHASKARAYA VIDMAHE MAHA-DYUTI-KARAYA DHIMAHI | TANNO SURYAH PRACHODAYAT ||
       </div>
       <p style="font-size:10.5px;color:var(--ivory-dim);margin-top:4px;">
-        <strong>Protocol:</strong> Offer pure water in a copper vessel to the rising Sun with your ${resolvedGender === "female" ? "Left hand (Vama Anga / lunar channel)" : "Right hand (Dakshina Anga / solar channel)"} while chanting 3 times. Fills the cardiac center with solar prana, clears eye fatigue, and strengthens spinal posture.
+        <strong>Protocol (${lagnaRashi} Solar Charge):</strong> Offer copper-vessel water to rising Sun with ${resolvedGender === "female" ? "your Left hand (Vama Anga / lunar channel)" : resolvedGender === "male" ? "your Right hand (Dakshina Anga / solar channel)" : "Right / Left hand (Male: Right · Female: Left) / Dakshina / Vama Anga"} chanting 3 times to protect eyesight and spinal posture.
       </p>
     </div>
   </div>
@@ -2258,7 +2268,7 @@ body {
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">Executive Vitality Summary &amp; 1-Page Daily Blueprint</h2>
     <p class="body-text" style="margin-bottom:8px;">
-      A comprehensive quick-reference daily action manual for sustained physical vitality, emotional equanimity, and longevity.
+      Daily health reference for ${subjectName} (${lagnaRashi} Lagna · ${dominantDosha} · ${agniType} · ${activeDasha} Dasha).
     </p>
 
     <!-- 24-Hour Chrono-Schedule -->

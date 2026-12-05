@@ -436,8 +436,8 @@ export function generateStockTradingDossierHTML(
     badge: h5Score >= 30 ? "Your Natural Edge" : h5Score >= 26 ? "Steady Engine (Needs Structure)" : "Your Blind Spot & Fix",
     title: `Risk &amp; Decision Profile (${fifthSign} 5th House)`,
     plainWords: `Your 5th house (${fifthSign}, ${h5Score} Bindus) governed by ${fifthLord} favors structured, rules-based investing over gut-feel bets. When you follow a written checklist, your decision accuracy stays consistent.`,
-    watchOutFor: `Taking impulsive intraday trades when markets move sharply.`,
-    nextMove: `Write down your entry, stop-loss, and target before placing any order tomorrow.`,
+    watchOutFor: `Taking impulsive intraday trades during ${fifthSign} (${fifthLord}) volatility spikes.`,
+    nextMove: `Write down your ${lagnaRashi} checklist entry, stop-loss, and target before tomorrow's open.`,
     shastricProof: `5th House: ${fifthSign} (${h5Score} Bindus) · Lord: ${fifthLord} in ${ordinal(fifthLordP?.house || 5)}`
   }, { customStyle: "margin-top:8px;margin-bottom:0;padding:8px 10px;" });
 
@@ -446,8 +446,8 @@ export function generateStockTradingDossierHTML(
     badge: netSurplus > 0 ? "Your Natural Edge" : "Steady Engine (Needs Structure)",
     title: `Cashflow Retention (${h11Score} Gains vs ${h12Score} Outflow)`,
     plainWords: `Your 11th house of gains (${h11Score} Bindus) compared to your 12th house of expenses (${h12Score} Bindus) gives a ${surplusSign} net retention spread. ${netSurplus > 0 ? "Money that comes in tends to stick when parked in long-term assets." : "Automated savings sweeps are essential so gains do not leak into expenses."}`,
-    watchOutFor: `Leaving idle trading profits in high-risk margin accounts.`,
-    nextMove: `Set up an automatic Friday transfer of realized gains into a separate reserve account.`,
+    watchOutFor: `Leaving ${eleventhSign} (${eleventhLord}) trading profits idle inside leveraged margin accounts.`,
+    nextMove: `Automate Friday profit sweeps out of your ${activeDasha}–${activeAntar} brokerage into sovereign reserves.`,
     shastricProof: `SAV Total: ${akv.sarvaTotal} · H2: ${h2Score} · H11: ${h11Score} · H12: ${h12Score}`
   }, { customStyle: "margin-top:8px;margin-bottom:0;padding:8px 10px;" });
 
@@ -456,8 +456,8 @@ export function generateStockTradingDossierHTML(
     badge: h2Score >= 30 ? "Your Natural Edge" : "Steady Engine (Needs Structure)",
     title: `Treasury &amp; Capital Reserves (${secondSign} 2nd House)`,
     plainWords: `Your 2nd house of accumulated wealth holds ${h2Score} Bindus in ${secondSign}. Prioritizing liquid reserves and index compounding protects your downside during volatile market quarters.`,
-    watchOutFor: `Over-concentrating capital into a single speculative theme.`,
-    nextMove: `Verify that at least 25% of your capital sits in low-volatility liquid or sovereign reserves.`,
+    watchOutFor: `Over-concentrating ${secondSign} capital into a single unhedged theme.`,
+    nextMove: `Keep at least 25% of ${subjectName}'s treasury in sovereign or liquid reserves.`,
     shastricProof: `2nd House: ${secondSign} (${h2Score} Bindus) · Lord: ${secondLord}`
   }, { customStyle: "margin-top:8px;margin-bottom:0;padding:8px 10px;" });
 
@@ -466,8 +466,8 @@ export function generateStockTradingDossierHTML(
     badge: "Steady Engine (Needs Structure)",
     title: `Trading Mindset (${lagnaRashi} Lagna &middot; ${moonRashi} Moon)`,
     plainWords: `Your ${lagnaRashi} Ascendant brings analytical structure, while your ${moonRashi} Moon (${ordinal(moonHouse)} house) drives your emotional reaction to price swings. Separating research hours from execution hours keeps emotions out of your P&amp;L.`,
-    watchOutFor: `Overtrading out of boredom during flat or choppy market sessions.`,
-    nextMove: `Step away from screens for 2 minutes before confirming any discretionary trade.`,
+    watchOutFor: `Overtrading ${fifthSign} setups during choppy ${activeAntar} sessions.`,
+    nextMove: `Pause 2 minutes away from charts before confirming any ${lagnaRashi} trade.`,
     shastricProof: `Lagna: ${lagnaRashi} (${lagnesh}) · Moon: ${moonRashi} H${moonHouse} · Mars: H${marsHouse}`
   }, { customStyle: "margin-top:8px;margin-bottom:0;padding:8px 10px;" });
 
@@ -734,7 +734,7 @@ body {
       Stock Market, Trading &amp;<br/>Speculation Pack
     </h1>
     <p style="font-family:'Cormorant Garamond',serif;font-style:italic;font-size:15px;color:var(--ivory);max-width:540px;margin:0 auto;line-height:1.45;">
-      24-page exhaustive financial shastra synthesis of Sarvatobhadra Chakra 28-nakshatra vedha hit lines, 337-bindu Ashtakavarga market cycles, 5th/11th house speculation geometry, and institutional anti-ruin circuit breakers.
+      24-page market discipline synthesis for ${subjectName} (${lagnaRashi} Lagna · ${moonNakshatra} Moon): 5th House ${fifthSign} (${h5Score} Bindus), 11th House ${eleventhSign} (${h11Score} Bindus), and ${activeDasha}-${activeAntar} Sarvatobhadra triggers.
     </p>
   </div>
 
@@ -804,13 +804,13 @@ body {
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">The Mathematical Geometry of Shastric Speculation</h2>
     <p class="body-text" style="margin-bottom:10px;">
-      Financial markets are not random noise; they are the macrocosmic aggregation of collective human desire, fear, and liquidity cycles. In classical Jyotish, trading success is governed by the dynamic interaction between the <strong>5th House of Speculative Discretion (Buddhi / Purva Punya)</strong>, the <strong>11th House of Realized Cash Inflow (Labha)</strong>, and the <strong>Sarvatobhadra Chakra's 28-Nakshatra Vedha hit lines</strong>.
+      For ${lagnaRashi} Ascendant under ${activeDasha}-${activeAntar}, market discipline centers on your <strong>5th House ${fifthSign} (${fifthLord}, ${h5Score} Bindus)</strong>, <strong>11th House ${eleventhSign} (${eleventhLord}, ${h11Score} Bindus)</strong>, and ${moonNakshatra} Sarvatobhadra Vedha rays.
     </p>
 
     <!-- Statutory Financial & SEBI Disclaimer -->
     <div style="background:rgba(239,68,68,0.06);border:1px solid rgba(239,68,68,0.3);padding:8px 10px;border-radius:4px;margin-bottom:10px;font-size:9.2px;color:var(--ivory-dim);line-height:1.4;">
-      <strong style="color:var(--ruby-bright);text-transform:uppercase;letter-spacing:0.06em;">Statutory SEBI &amp; Financial Risk Disclaimer:</strong>
-      AstroLife and its authors are NOT SEBI-registered (Securities and Exchange Board of India) investment advisors, research analysts, portfolio managers, or brokers. This dossier is generated deterministically strictly for educational, historical, and astrological research purposes. Financial trading involves substantial risk of complete capital loss. Nothing herein constitutes investment advice, trade recommendations, or financial solicitation. Never trade with borrowed funds or capital you cannot afford to lose.
+      <strong style="color:var(--ruby-bright);text-transform:uppercase;letter-spacing:0.06em;">Statutory SEBI &amp; Financial Risk Disclaimer (${subjectName} · ${lagnaRashi}):</strong>
+      Generated strictly for educational and astrological research rather than SEBI-registered investment advisory, trade solicitation, or brokerage execution &mdash; trading carries risk of capital loss, so never deploy borrowed leverage in ${activeDasha}–${activeAntar}.
     </div>
 
     <div class="luxury-card" style="margin-bottom:10px;border:1.5px solid var(--border-gold-strong);">
@@ -818,7 +818,7 @@ body {
         ✦ THE CRITICAL DIFFERENCE BETWEEN GAMBLING &amp; QUANTITATIVE TRADING
       </div>
       <p class="body-text" style="font-size:11.5px;margin-bottom:4px;">
-        Commercial astrologers mislead natives into believing that wearing an emerald or coral guarantees quick riches in naked Options or crypto intraday bets. Classical Shastra dictates the exact opposite: when 5th and 8th house energies are activated without institutional risk hedges, they precipitate complete capital evaporation. Real wealth compounds when your trades align with your <strong>planetary dignity, high-bindu Ashtakavarga transits, and algorithmic discipline</strong>.
+        Classical Shastra rejects quick-rich gemstone myths for ${subjectName}: when 5th (${fifthSign}) and 8th-house volatility strike without hedges, capital erodes. Sustainable P&amp;L follows ${lagnesh} dignity, ${akv.sarvaTotal}-bindu Ashtakavarga math, and strict position limits.
       </p>
     </div>
 
@@ -855,7 +855,7 @@ body {
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">5th House Audit: ${fifthSign} &amp; ${fifthLord} Speculative Restraint</h2>
     <p class="body-text" style="margin-bottom:8px;">
-      The 5th house (<em>Purva Punya Bhava</em>) rules speculative intelligence, discretionary risk tolerance, and mathematical probability in markets.
+      In ${subjectName}'s chart, 5th house ${fifthSign} (${fifthLord}) holds ${h5Score} SAV Bindus—governing analytical edge, sizing discipline, and risk probability.
     </p>
 
     <div class="grid-2" style="margin-bottom:8px;">
@@ -901,7 +901,7 @@ body {
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">11th House Audit: ${eleventhSign} &amp; Liquid Wealth Inflow</h2>
     <p class="body-text" style="margin-bottom:10px;">
-      While the 5th house generates the trade idea, the 11th house (<em>Labha Bhava</em>) determines whether the profit can actually be booked and withdrawn into your bank account.
+      While 5th lord ${fifthLord} spots setups, your 11th house ${eleventhSign} (${eleventhLord} · ${h11Score} Bindus) determines realized capital retention vs 12th-house outflows (${h12Score} Bindus).
     </p>
 
     <!-- 11th House Table -->
@@ -937,13 +937,13 @@ body {
       </p>
       <div style="display:flex;flex-direction:column;gap:6px;font-size:11.2px;margin-top:6px;">
         <div style="background:var(--surface-elevated);padding:6px 10px;border-radius:4px;">
-          <strong style="color:var(--emerald-bright);">1. Global &amp; Institutional Equities:</strong> Broad-market index funds, blue-chip leaders, and cross-border diversification.
+          <strong style="color:var(--emerald-bright);">1. Global &amp; Institutional Equities:</strong> Broad-market index compounds aligned with ${eleventhSign}'s ${h11Score}-bindu flow for ${subjectName}.
         </div>
         <div style="background:var(--surface-elevated);padding:6px 10px;border-radius:4px;">
-          <strong style="color:var(--emerald-bright);">2. High-Value Advisory &amp; Core Craft:</strong> Earnings tied to structured expertise rather than noisy intraday tick fluctuations.
+          <strong style="color:var(--emerald-bright);">2. High-Value Advisory &amp; Core Craft:</strong> Expertise-driven income anchored to ${lagnaRashi} (${lagnesh}) rather than noisy intraday ticks.
         </div>
         <div style="background:var(--surface-elevated);padding:6px 10px;border-radius:4px;">
-          <strong style="color:var(--emerald-bright);">3. Compounded Long-Term Holdings:</strong> Allocating capital into durable businesses and letting compound interest operate undisturbed.
+          <strong style="color:var(--emerald-bright);">3. Compounded Long-Term Holdings:</strong> Allocating ${secondSign} reserves into durable enterprises across ${activeDasha} cycles.
         </div>
       </div>
     </div>
@@ -977,7 +977,7 @@ body {
         Rahu in ${rahuP?.sign || "Libra"} in the ${ordinal(rahuHouse)} house drives strong ambition and attraction to high-momentum financial vehicles. Supported by <strong>${h2Score} Bindus in your 2nd House (${secondSign})</strong>, your treasury requires disciplined boundaries against hype.
       </p>
       <div style="background:var(--surface-elevated);padding:6px 10px;border-radius:4px;margin-top:6px;font-size:11px;">
-        <strong style="color:var(--ruby-bright);">Rahu Market Trap:</strong> The illusion of exponential quick money. When a stock rallies parabolically, Rahu triggers FOMO (Fear Of Missing Out), tempting you to buy at the top. Strict position sizing is mandatory.
+        <strong style="color:var(--ruby-bright);">Rahu Market Trap (${rahuP?.sign || "Rahu"} · ${ordinal(rahuHouse)} H):</strong> Parabolic euphoria triggers FOMO in ${subjectName}'s ${ordinal(rahuHouse)} house, demanding strict position caps.
       </div>
     </div>
 
@@ -987,10 +987,10 @@ body {
         ✦ KETU IN ${ordinal(ketuHouse).toUpperCase()} HOUSE (${(ketuP?.sign || "Aries").toUpperCase()} &middot; ${formatDMS(getPlanetLon(ketuP) || ketuP?.degree || 0).slice(0, 6)}): SUDDEN REVERSALS &amp; INTUITIVE SENSING
       </div>
       <p class="body-text" style="font-size:11.5px;margin-top:4px;">
-        Ketu in ${ketuP?.sign || "Aries"} (${ordinal(ketuHouse)} house) brings sharp, unexpected reversals whenever leverage is excessive. Avoid over-leveraged positions that invite forced margin liquidation.
+        Ketu in ${ketuP?.sign || "Aries"} (${ordinal(ketuHouse)} house) triggers sudden air-pocket reversals whenever ${subjectName} over-leverages ${fifthSign} positions.
       </p>
       <div style="background:var(--surface-elevated);padding:6px 10px;border-radius:4px;margin-top:6px;font-size:11px;">
-        <strong style="color:var(--emerald-bright);">Ketu Market Gift:</strong> Ketu provides uncanny intuitive warning signals. When your gut tells you that a market top is near, honor it immediately and trim risky holdings.
+        <strong style="color:var(--emerald-bright);">Ketu Market Gift (${ketuP?.sign || "Ketu"}):</strong> Ketu sharpens pre-top pattern sensing around ${moonNakshatra}, cueing timely profit-booking.
       </div>
     </div>
 
@@ -998,7 +998,7 @@ body {
     <div class="luxury-card" style="background:var(--surface-elevated);">
       <div class="card-title" style="color:var(--gold-bright);font-size:11.5px;">✦ THE 2ND/8TH BALANCING MANDATE</div>
       <p class="body-text" style="font-size:11.2px;margin-top:2px;">
-        Never keep your liquid capital in a single brokerage account. Sweep trading profits every Friday into a detached, institutional debt-free bank account or sovereign physical gold. Starve Rahu of leverage to protect the treasury.
+        Protect your ${secondSign} treasury (${h2Score} Bindus) from ${ordinal(rahuHouse)}-house Rahu hype by sweeping Friday profits into a detached reserve account without margin leverage.
       </p>
     </div>
   </div>
@@ -1077,7 +1077,7 @@ body {
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">Sarvatobhadra Chakra: The 81-Square Market Radar</h2>
     <p class="body-text" style="margin-bottom:10px;">
-      Celebrated in the <em>Narapati Jayacharya Swarodaya</em> and <em>Mansagari</em>, the Sarvatobhadra Chakra (सर्वतोभद्र चक्र &mdash; "All-Round Auspicious Wheel") is the most advanced predictive tool in financial astrology for market timing.
+      Applied from <em>Narapati Jayacharya Swarodaya</em>, the 81-square Sarvatobhadra Chakra tracks Nakshatra Vedha rays hitting ${subjectName}'s ${moonNakshatra} Moon and ${fifthSign}/${eleventhSign} trading axis.
     </p>
 
     <!-- 81-Square Architecture -->
@@ -1125,7 +1125,7 @@ body {
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">28-Nakshatra Ray Casting &amp; Market Dynamics</h2>
     <p class="body-text" style="margin-bottom:10px;">
-      Unlike standard 27-nakshatra horoscopes, market timing under Sarvatobhadra incorporates the <strong>28th Nakshatra: Abhijit</strong> (situated between Uttarashadha and Shravana, from 06° 40' to 10° 53' 20" Capricorn).
+      Unlike standard 27-star grids, Sarvatobhadra tracks <strong>28 Nakshatras including Abhijit</strong> (06°40'&ndash;10°53' Capricorn) relative to ${subjectName}'s ${moonNakshatra} birth star during ${activeDasha}.
     </p>
 
     <!-- Ray Casting Mechanics -->
@@ -1134,14 +1134,14 @@ body {
         ✦ HOW GRAHAS CAST VEDHA RAYS ACROSS MARKET SECTORS
       </div>
       <p class="body-text" style="font-size:11.5px;margin-top:4px;">
-        When a transiting planet enters a nakshatra on the perimeter, it shoots invisible energetic beams across the grid. These rays hit the letters of company names, currency symbols, and your personal sensitive natal nakshatras:
+        Transiting planets cast cross-grid Vedha beams onto your ${moonNakshatra} Star, Vinaasha star (${vinaashaNak}), and ${fifthSign}/${eleventhSign} trading sectors:
       </p>
       <div class="grid-2" style="font-size:11px;margin-top:6px;gap:8px;">
         <div style="background:var(--surface-elevated);padding:8px;border-radius:4px;">
-          <strong style="color:var(--emerald-bright);">Benefic Vedha (Jupiter, Venus, Mercury):</strong> Triggers liquidity expansion, price surges, successful breakout trades, and unexpected positive earnings surprises.
+          <strong style="color:var(--emerald-bright);">Benefic Vedha on ${moonNakshatra} (Jupiter/Venus/Mercury):</strong> Boosts liquidity expansion and breakout conviction for ${subjectName}'s ${fifthSign} setups.
         </div>
         <div style="background:var(--surface-elevated);padding:8px;border-radius:4px;">
-          <strong style="color:var(--ruby-bright);">Malefic Vedha (Saturn, Mars, Rahu, Sun):</strong> Causes flash crashes, regulatory crackdowns, black-swan events, and aggressive market sell-offs.
+          <strong style="color:var(--ruby-bright);">Malefic Vedha on ${vinaashaNak} (Saturn/Mars/Rahu):</strong> Signals headline volatility and margin-squeeze spikes across ${eleventhSign} sectors.
         </div>
       </div>
     </div>
@@ -1152,7 +1152,7 @@ body {
         ✦ THE CLASSICAL RETROGRADE (VAKRI) RAY INVERSION
       </div>
       <p class="body-text" style="font-size:11.5px;margin-top:4px;">
-        When a transiting planet turns <strong>Retrograde (Vakri)</strong>, the direction of its rays inverts: its left diagonal becomes its right diagonal, and its forward momentum becomes an internal shock wave. Retrograde periods in markets (e.g., Mercury retrograde or Saturn retrograde) produce false breakouts and whipsaws.
+        When a planet turns <strong>Retrograde (Vakri)</strong>, its Vedha ray inverts diagonal polarity against ${moonRashi} Moon and ${lagnesh} (${lagnaRashi} Lagnesh), demanding tighter stop-losses against whipsaws.
       </p>
     </div>
   </div>
@@ -1325,7 +1325,7 @@ body {
             <strong>${highBinduSigns}:</strong>
           </p>
           <p>
-            When major planets (Jupiter, Sun, Mercury) transit through these signs, market liquidity and your personal negotiation power reach annual zeniths. Deploy capital into swing positions, launch sovereign products, and take calculated growth initiatives.
+            When Jupiter, Sun, or Mercury transit ${highBinduSigns}, ${subjectName}'s ${eleventhSign} liquidity expands, favoring calibrated swing entries and core product launches.
           </p>
         </div>
       </div>
@@ -1340,7 +1340,7 @@ body {
             <strong>${lowBinduSigns}:</strong>
           </p>
           <p>
-            When transits activate these sensitive zones, trading velocity must be throttled down by 80%. These are not periods for aggressive expansion; they are windows for system refinement, capital preservation, and risk audits.
+            Across ${lowBinduSigns}, ${lagnaRashi} traders should throttle position velocity by 80% and prioritize ${secondSign} capital preservation and risk audits.
           </p>
         </div>
       </div>
@@ -1445,7 +1445,7 @@ body {
         ✦ THE SHODASHA COGNITIVE DELAY PROTOCOL
       </div>
       <p class="body-text" style="font-size:11.5px;margin-top:4px;">
-        Before clicking "Buy" on any discretionary trade:
+        Pre-order gate for ${subjectName} (${lagnaRashi} · ${activeDasha}-${activeAntar}):
       </p>
       <div style="font-size:11.2px;color:var(--ivory-dim);margin-top:4px;line-height:1.5;">
         1. Step away from the monitor for <strong>120 seconds</strong>.<br/>
@@ -1505,7 +1505,7 @@ body {
         ✦ MANDATORY REVENGE TRADING CIRCUIT BREAKER
       </div>
       <p class="body-text" style="font-size:11.2px;margin-top:2px;">
-        <strong>Strict Financial Guardrail:</strong> Never attempt to recover past trading drawdowns through aggressive option buying, increased lot sizing, or borrowed leverage. Cease trading immediately upon hitting daily loss thresholds. Freeze speculative terminal access and adhere strictly to pre-defined algorithmic risk rules.
+        <strong>Strict Guardrail (${moonRashi} Moon):</strong> Never average down losers or expand lot size after a drawdown during ${activeDasha}; halt execution at daily stop limits and lock terminal access cleanly.
       </p>
     </div>
   </div>
@@ -1657,7 +1657,7 @@ body {
           <span class="tag-badge tag-sapphire">ALGORITHMIC ALPHA</span>
         </div>
         <p class="body-text" style="font-size:11.2px;margin-top:3px;">
-          Rules-based algorithmic swing positions in high-volume equities. Managed strictly under the 2% risk stop-loss rule. Never risking more than this allocated bucket under any circumstances.
+          For ${subjectName}'s ${fifthSign} 5th-house rules (${h5Score} Bindus), size algorithmic equity swings strictly at 2% max portfolio stop-loss.
         </p>
       </div>
     </div>
@@ -1668,7 +1668,7 @@ body {
         ✕ PROHIBITED TRADING VEHICLES (0% ALLOCATION)
       </div>
       <p style="font-size:11px;color:var(--ivory-dim);margin-top:2px;">
-        Naked weekly index options buying, crypto margin futures with &gt;2x leverage, penny stock tipping telegram channels, and borrowing loans for speculative trading.
+        Avoid unhedged weekly options, &gt;2x margin crypto, tip channels, and borrowed leverage under ${activeDasha}–${activeAntar} (${lagnaRashi} safeguards).
       </p>
     </div>
   </div>
@@ -1681,7 +1681,7 @@ body {
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">Trading Muhurat: Lucky Days, Planetary Horas &amp; Choghadiya</h2>
     <p class="body-text" style="margin-bottom:10px;">
-      Time is cyclical. Executing trades during harmonious planetary horas amplifies analytical clarity and reduces slippage.
+      Executing ${subjectName}'s orders during harmonious ${lagnesh} and ${fifthLord} Horas improves analytical discipline across ${moonNakshatra} cycles.
     </p>
 
     <!-- Table of Days -->
@@ -1703,19 +1703,19 @@ body {
         </div>
         <div style="font-size:11px;color:var(--ivory-dim);margin-top:4px;line-height:1.45;">
           <p><strong style="color:var(--ruby-bright);">1. 8th/12th Lord Days:</strong> High risk of impatient emotional execution when ${getSignLord(signFromHouse(lagnaRashi, 8))} or ${twelfthLord} rules the day. Take zero impulsive trades.</p>
-          <p style="margin-top:4px;"><strong style="color:var(--ruby-bright);">2. Daily Rahu Kaal:</strong> ~90-minute daily window ruled by Rahu. Never enter new high-stakes trades during Rahu Kaal.</p>
-          <p style="margin-top:4px;"><strong style="color:var(--ruby-bright);">3. Udveg / Kaal Choghadiya:</strong> Avoid opening positions during inauspicious Choghadiyas.</p>
+          <p style="margin-top:4px;"><strong style="color:var(--ruby-bright);">2. Daily Rahu Kaal (${rahuP?.sign || "Nodal"} Caution):</strong> ~90-minute daily window activating ${ordinal(rahuHouse)}-house Rahu turbulence for ${subjectName}; pause new high-stakes entries.</p>
+          <p style="margin-top:4px;"><strong style="color:var(--ruby-bright);">3. Udveg / Kaal Choghadiya:</strong> Avoid opening ${fifthSign} positions during inauspicious Choghadiyas under ${activeDasha}–${activeAntar}.</p>
         </div>
       </div>
     </div>
 
     <!-- Planetary Horas -->
     <div class="luxury-card" style="background:var(--surface-elevated);">
-      <div class="card-title" style="color:var(--gold-bright);font-size:11.5px;">✦ BEST PLANETARY HORAS FOR TRADE EXECUTION</div>
+      <div class="card-title" style="color:var(--gold-bright);font-size:11.5px;">✦ BEST PLANETARY HORAS FOR TRADE EXECUTION (${lagnaRashi.toUpperCase()})</div>
       <p class="body-text" style="font-size:11.2px;margin-top:3px;">
-        • <strong>Mercury Hora (बुध होरा):</strong> Sharpest mathematical accuracy. Ideal for executing limit orders and algorithmic triggers.<br/>
-        • <strong>Jupiter Hora (गुरु होरा):</strong> Expansion, optimism, and institutional liquidity. Best for allocating capital into long-term holdings.<br/>
-        • <strong>Saturn Hora (शनि होरा):</strong> Deep patience and defensive stops. Good for auditing risk, bad for hasty entries.
+        • <strong>Mercury Hora (बुध होरा):</strong> Boosts analytical execution precision around ${subjectName}'s ${chart.planets?.["Mercury"]?.sign || fifthSign} focus for algorithmic or limit entries.<br/>
+        • <strong>Jupiter Hora (गुरु होरा):</strong> Aligns with ${chart.planets?.["Jupiter"]?.sign || eleventhSign} liquidity expansion for systematic long-term capital allocation.<br/>
+        • <strong>Saturn Hora (शनि होरा):</strong> Suits ${chart.planets?.["Saturn"]?.sign || "Saturnian"} risk audits and defensive stop reviews rather than hasty entries.
       </p>
     </div>
   </div>
@@ -1728,7 +1728,7 @@ body {
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">12-Month Market Timing Radar (${new Date().getFullYear()}–${new Date().getFullYear() + 1})</h2>
     <p class="body-text" style="margin-bottom:10px;">
-      Synchronized macroeconomic roadmap mapping Jupiter, Saturn, and nodal transits to your financial houses.
+      Macroeconomic roadmap mapping Jupiter, Saturn, and nodal transits directly onto ${subjectName}'s ${lagnaRashi} financial houses (${fifthSign} 5th / ${eleventhSign} 11th).
     </p>
 
     <!-- Gates -->
@@ -1792,7 +1792,7 @@ body {
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">Sacred Wealth Consecration Mantras &amp; Mind Clearing</h2>
     <p class="body-text" style="margin-bottom:10px;">
-      Vedic mantras are acoustic frequencies that clear psychic greed static from the mind and align the trader with cosmic abundance.
+      Vedic acoustic formulas for ${subjectName} (${lagnaRashi} Lagna · ${moonNakshatra} Moon) calm greed-driven FOMO across ${activeDasha}-${activeAntar} market sessions.
     </p>
 
     <!-- Budha Gayatri Mantra -->
@@ -1807,7 +1807,7 @@ body {
         OM SAUMYA-ROOPAYA VIDMAHE VAANESHAYA DHIMAHI | TANNO SAUMYAH PRACHODAYAT ||
       </div>
       <p style="font-size:10.5px;color:var(--ivory-dim);margin-top:4px;">
-        <strong>Protocol:</strong> Chant 9 times every Wednesday morning before opening market charts. Dissolves analytical fog and sharpens mathematical discernment.
+        <strong>Protocol (${fifthSign} 5th Lord ${fifthLord}):</strong> Chant 9 times before market open to steady analytical clarity across ${h5Score}-bindu setups.
       </p>
     </div>
 
@@ -1823,7 +1823,7 @@ body {
         OM YAKSHAYA KUBERAYA VAISHRAVANAYA DHANA-DHANYADHIPATAYE DHANA-DHANYA-SAMRIDDHIM ME DEHI DAPAYA SVAHA ||
       </div>
       <p style="font-size:10.5px;color:var(--ivory-dim);margin-top:4px;">
-        <strong>Protocol:</strong> Chant 11 times facing North (Kubera's direction) on Friday evenings. Attracts institutional liquidity and anchors financial preservation.
+        <strong>Protocol (${eleventhSign} Labha ${eleventhLord}):</strong> Chant 11 times facing North Friday evenings to honor ${h11Score}-bindu capital retention.
       </p>
     </div>
 
@@ -1831,7 +1831,7 @@ body {
     <div class="luxury-card" style="background:var(--surface-elevated);">
       <strong style="color:var(--sapphire-bright);font-size:11.5px;">3. KANAKADHARA STOTRAM AUDITORY IMMERSION:</strong>
       <p style="font-size:11px;color:var(--ivory-dim);margin-top:2px;">
-        Listen to Adi Shankaracharya's Kanakadhara Stotram at 432 Hz while trading. Sonic resonance purifies market anxiety and protects against impulsive greed.
+        Play 432 Hz Kanakadhara chants softly during trading reviews to ground your ${moonRashi} Moon (${moonNakshatra}) against impulsive exits.
       </p>
     </div>
   </div>
@@ -1859,14 +1859,14 @@ body {
       <div class="luxury-card" style="border-left:3px solid var(--gold-bright);">
         <strong style="color:var(--gold-bright);font-size:11.5px;">2. THE NORTH ZONE WEALTH ANCHOR:</strong>
         <p style="font-size:11.2px;color:var(--ivory-dim);margin-top:2px;">
-          The North zone of your office governs liquid cashflow (Mercury). Keep this zone entirely free of clutter, dead cables, and heavy iron. Place a clean glass bowl of fresh water with a vibrant green plant to stimulate continuous commercial inquiries.
+          The North treasury zone energizes ${secondSign} (${h2Score} Bindus) and ${eleventhSign} (${h11Score} Bindus): keep it clear of clutter and dead electronics, anchored by clean water and a green desk plant.
         </p>
       </div>
 
       <div class="luxury-card" style="border-left:3px solid var(--sapphire-bright);">
         <strong style="color:var(--sapphire-bright);font-size:11.5px;">3. NATURAL JADE CRYSTAL PYRAMID &amp; POLARITY ANCHOR:</strong>
         <p style="font-size:11.2px;color:var(--ivory-dim);margin-top:2px;">
-          Place a natural Green Jade or Aventurine crystal pyramid on the ${resolvedGender === "female" ? "left side (Vama Anga / receptive polarity)" : "right side (Dakshina Anga / projective polarity)"} of your laptop keyboard. When wearing your trading gemstone, mount it on the ${resolvedGender === "female" ? "Left hand" : "Right hand"}. Green mineral crystal absorbs electromagnetic radiation from multiple monitors and grounds Mercury mental static.
+          Place a natural Green Jade or Aventurine crystal pyramid on the ${resolvedGender === "female" ? "left side (Vama Anga / receptive polarity)" : resolvedGender === "male" ? "right side (Dakshina Anga / projective polarity)" : "Left / Right side (Male: Right · Female: Left) (Dakshina / Vama Anga)"} of your laptop keyboard. When wearing your trading gemstone, mount it on ${resolvedGender === "female" ? "the Left hand" : resolvedGender === "male" ? "the Right hand" : "Right / Left hand (Male: Right · Female: Left)"}. Green mineral crystal absorbs electromagnetic radiation from multiple monitors and grounds Mercury mental static.
         </p>
       </div>
     </div>
@@ -1875,7 +1875,7 @@ body {
     <div class="luxury-card" style="background:var(--surface-elevated);">
       <div class="card-title" style="color:var(--gold-bright);font-size:11.5px;">✦ THE SOLID WALL MANDATE</div>
       <p class="body-text" style="font-size:11.2px;margin-top:2px;">
-        Always ensure there is a solid wall directly behind your trading chair (representing the mountain of support). Never sit with an open door or glass window behind your back, as this invites sudden unexpected drawdowns.
+        Ensure a solid backing wall behind your desk supporting ${tenthSign} 10th-lord ${tenthLord} stability—never sit with an open door behind your spine.
       </p>
     </div>
   </div>
@@ -1888,7 +1888,7 @@ body {
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">Executive Trader Action Cheat Sheet</h2>
     <p class="body-text" style="margin-bottom:10px;">
-      Screenshot-worthy 1-page mobile reference summarizing your core financial astrology parameters and golden execution rules.
+      1-page trading summary for ${subjectName} (${lagnaRashi} Lagna · ${moonNakshatra} · Net ${surplusSign} SAV spread).
     </p>
 
     <!-- Consolidated 1-Page Summary -->

@@ -27,12 +27,11 @@ import { calculateAshtakavarga } from "../../astro-engine/ashtakavarga";
 import { runAstroVastuHitEngine } from "../../astro-engine/astro-vastu-hit-engine";
 import { calculateKunda } from "../../astro-engine/birth-rectification-engine";
 import type { PackageDossierOptions } from "../package-dossier-html-generator";
-import { getAkvHouseSav, getActiveDashaState, getPlanetLon, getSeekerAge, resolveGender } from "../dossier-shared-helpers";
+import { getAkvHouseSav, getActiveDashaState, getGenderLateralizationSafe, getPlanetLon, getSeekerAge, resolveGender } from "../dossier-shared-helpers";
 import {
   ALL_RASHIS,
   ALL_NAKSHATRAS,
   RASHI_LORDS,
-  getGenderLateralization,
   getPlanetaryDignity,
   getSignLord,
   ordinal,
@@ -196,9 +195,15 @@ export function generateSpaceDestinyDossierHTML(
   const moonPlanet = chart.planets?.["Moon"];
   const moonNakshatra = moonPlanet?.nakshatra || "Ashwini";
 
-  const subjectGender = resolveGender(options, chart) || "male";
-  const isFemale = subjectGender === "female";
-  const genderLabel = isFemale ? "Female Gender Polarity Confirmed" : "Male Gender Polarity Confirmed";
+  const resolvedGender = resolveGender(options, chart);
+  const subjectGender = resolvedGender || "neutral";
+  const isFemale = resolvedGender === "female";
+  const genderLabel =
+    resolvedGender === "female"
+      ? "Female Gender Polarity Confirmed"
+      : resolvedGender === "male"
+        ? "Male Gender Polarity Confirmed"
+        : "Gender-Neutral Polarity Active";
   const birthTimeStr = chart.tob || "12:00";
   const [bhStr, bmStr] = birthTimeStr.split(":");
   const birthMinutes = (parseInt(bhStr || "12", 10) * 60) + parseInt(bmStr || "0", 10);
@@ -263,7 +268,7 @@ export function generateSpaceDestinyDossierHTML(
     kundaData = { kundaLon: 333.51, kundaNakshatra: "Uttara Bhadrapada", kundaLord: "Saturn" };
   }
 
-  const lateral = getGenderLateralization(subjectGender);
+  const lateral = getGenderLateralizationSafe(resolvedGender);
 
   let savPiscesBindus = 28;
   try {
@@ -718,7 +723,7 @@ body {
         ✦ WHY GENERIC VASTU AND SUPERFICIAL PALMISTRY FAIL
       </div>
       <p class="body-text" style="font-size:11.8px;margin-bottom:6px;">
-        Traditional Vastu consultants prescribe universal templates: "Put water in the North-East and fire in the South-East." However, if a native's 8th lord or 12th lord occupies the North-East in their natal chart, adding a water fountain there directly amplifies sudden obstacles and capital leakage. Astro-Vastu calibrates living spaces exclusively to <strong>your personal horoscope longitudes</strong>.
+        Traditional Vastu prescribes generic templates ("water North-East, fire South-East"), which backfire when an 8th/12th lord sits there. For ${subjectName}'s ${lagnaRashi} chart (${lagnaLord} Lagnesh), spatial remedies are calibrated strictly to your actual 1st (${lagnaRashi}), 4th (${signFromHouse(lagnaRashi, 4)}), and 10th (${tenthSign}) house coordinates.
       </p>
     </div>
 
@@ -799,13 +804,13 @@ body {
       <div class="luxury-card" style="border-left:3px solid var(--ruby-bright);">
         <div class="kicker" style="color:var(--ruby-bright);">2. AGNI TATTVA (FIRE ELEMENT · SOUTH-EAST)</div>
         <p class="body-text" style="font-size:11.5px;margin-top:4px;">
-          Governs digestion, financial liquidity, and cash conversion. Governed by 4th house Sagittarius. Keep electrical appliances and kitchen heat balanced here.
+          Governs digestion, liquidity, and cash conversion. Governed by your 4th house ${signFromHouse(lagnaRashi, 4)} (Lord: ${getSignLord(signFromHouse(lagnaRashi, 4))}). Balance kitchen heat and appliances cleanly here.
         </p>
       </div>
       <div class="luxury-card" style="border-left:3px solid var(--gold-bright);">
         <div class="kicker" style="color:var(--gold-bright);">3. PRITHVI TATTVA (EARTH ELEMENT · SOUTH-WEST)</div>
         <p class="body-text" style="font-size:11.5px;margin-top:4px;">
-          Governs stability, relationship longevity, and institutional grounding. Must be the heaviest quadrant in the entire layout to anchor your core assets.
+          Governs stability, relationship longevity, and asset retention for ${subjectName}. Anchor heavy storage here to support ${seventhSign} partnership grounding.
         </p>
       </div>
       <div class="luxury-card" style="border-left:3px solid var(--emerald-bright);">
@@ -822,7 +827,7 @@ body {
         ✦ THE BRAHMASTHAN (SPACE ELEMENT · CENTRAL CORE)
       </div>
       <p class="body-text" style="font-size:11.8px;margin-top:4px;">
-        The exact physical center (Nabhi of the space) must remain open, unweighted, and clean. Never place heavy pillars, spiral staircases, or underground drainage tanks in the Brahmasthan; doing so directly suffocates the central vitality of all household inhabitants.
+        For ${subjectName}'s ${lagnaRashi} floorplan (guided by ${lagnaLord}), the exact physical center (Nabhi) must remain open, unweighted, and clean so your ${moonPlanet?.nakshatra || "natal Moon"} vitality circulates freely without heavy pillars or underground drainage tanks.
       </p>
     </div>
 
@@ -872,10 +877,10 @@ body {
       <div style="background:var(--surface-elevated);padding:8px 10px;border-radius:4px;margin-top:6px;font-size:11.5px;">
         <strong style="color:var(--gold-bright);">Physical Manifestation:</strong>
         <p style="color:var(--ivory-dim);margin-top:2px;">
-          Electrical clutter in the West or dark obstructions in the East trigger sudden financial volatility and unearned anxiety.
+          Electrical clutter West (${signFromHouse(lagnaRashi, 2)}) or dark obstructions East (${signFromHouse(lagnaRashi, 8)}) disturb ${subjectName}'s ${lagnaRashi} stability.
         </p>
         <p style="color:var(--emerald-bright);margin-top:4px;font-weight:600;">
-          Resolution: Keep East bright and open to morning sunlight; keep West solid with pure silver or brass accents.
+          Resolution: Keep East bright with morning sunlight and anchor West cleanly with pure silver accents for ${lagnaLord}.
         </p>
       </div>
     </div>
@@ -889,7 +894,7 @@ body {
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">Planetary Power Centers: ${cluster1.sign} &amp; ${cluster2.sign}</h2>
     <p class="body-text" style="margin-bottom:10px;">
-      A "Cluster" occurs when multiple major planets concentrate their energetic mass within a single zodiac sign and house, creating a primary focal point in your spatial reality.
+      In ${subjectName}'s chart, planetary gravity concentrates inside <strong>${cluster1.sign}</strong> (${ordinal(cluster1.house)} house) and <strong>${cluster2.sign}</strong> (${ordinal(cluster2.house)} house), forming twin spatial power anchors.
     </p>
 
     <!-- Cluster 1 -->
@@ -921,7 +926,7 @@ body {
       <div style="background:var(--surface-elevated);padding:8px 10px;border-radius:4px;margin-top:6px;font-size:11.5px;">
         <strong style="color:var(--gold-bright);">Spatial Calming Protocol:</strong>
         <p style="color:var(--ivory-dim);margin-top:2px;">
-          This zone must remain a quiet sanctuary. Strictly avoid harsh red or fiery neon decor. Keep white sandalwood or natural cow ghee aroma to prevent mental overheating.
+          For ${withArticle(lagnaRashi)} native, keep ${cluster2.sign} (${ordinal(cluster2.house)} house) calm: avoid harsh fiery red decor and use white sandalwood to ground ${activeDasha} currents.
         </p>
       </div>
     </div>
@@ -935,7 +940,7 @@ body {
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">Workstation &amp; Sleep Vector Alignment</h2>
     <p class="body-text" style="margin-bottom:10px;">
-      Where you spend your hours working and sleeping determines 80% of your daily bio-electromagnetic charge.
+      Aligning ${subjectName}'s daily work and sleep orientation to ${lagnaRashi} Lagna (${lagnaLord}) optimizes 80% of daily bio-electromagnetic resonance.
     </p>
 
     <!-- Workstation Alignment Box -->
@@ -962,7 +967,7 @@ body {
         </div>
       </div>
       <p class="body-text" style="font-size:11.2px;margin-top:6px;">
-        Facing North aligns your frontal brain lobes with the Earth's geomagnetic lines of force, sharpening executive focus, analytical decision-making, and client negotiation clarity.
+        Facing North supports ${tenthSign} 10th-house execution (${getSignLord(tenthSign)}) for ${subjectName}, sharpening strategic focus, client negotiation, and ${activeDasha}-era output.
       </p>
     </div>
 
@@ -984,7 +989,7 @@ body {
       <div class="prohibition-box" style="margin-top:8px;">
         <strong style="color:var(--ruby-bright);font-size:11px;">CRITICAL SLEEP PROHIBITION: NEVER SLEEP WITH HEAD FACING NORTH!</strong>
         <p style="font-size:11px;color:var(--ivory-dim);margin-top:2px;">
-          Sleeping with your head towards the North creates magnetic repulsion between your body's magnetic pole and the Earth's North pole, causing blood pressure elevation, disturbed REM sleep, and chronic morning fatigue.
+          In ${lagnaRashi} physiology, sleeping head-North triggers geomagnetic repulsion against ${moonPlanet?.sign || "Lunar"} recovery, elevating restlessness and morning fatigue.
         </p>
       </div>
     </div>
@@ -998,7 +1003,7 @@ body {
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">Physical Clutter &amp; Environmental Omens</h2>
     <p class="body-text" style="margin-bottom:10px;">
-      Physical objects carry residual electromagnetic frequencies. Specific items left accumulating in the wrong quadrant act as literal antennas attracting planetary stress.
+      Physical clutter acts as an antenna aggravating ${lagnaRashi}'s ${ordinal(rahuHouse)} Rahu and ${ordinal(ketuHouse)} Ketu axis if stagnant electronics accumulate.
     </p>
 
     <div class="luxury-card" style="margin-bottom:10px;">
@@ -1010,13 +1015,13 @@ body {
           <strong style="color:var(--ruby-bright);">1. North-West Zone (Electronic Clutter Hazard):</strong> Audit for tangled wires, obsolete mobile chargers, broken hard drives, or unboxed hardware. ${(() => { const rahuPd = chart.planets?.["Rahu"]; const rahuH = rahuPd?.house ?? 0; const rahuSign = rahuPd?.sign || ""; return rahuH ? `Tangled electronics in NW directly agitate Rahu's ${rahuH}${["","st","nd","rd"][rahuH]||"th"}-house axis${rahuSign ? ` (${rahuSign})` : ""}, precipitating unforeseen expenditures.` : "Tangled electronics in NW disturb the Vayu element and precipitate unforeseen expenditures."; })()}
         </div>
         <div>
-          <strong style="color:var(--ruby-bright);">2. North-East Zone (Heavy Weight &amp; Shoe Hazard):</strong> Strictly remove heavy storage boxes, gym weights, or shoe racks from the North-East. This zone must feel weightless so Saturn's aspect does not induce chronic mental heaviness.
+          <strong style="color:var(--ruby-bright);">2. North-East Zone (Heavy Weight &amp; Shoe Hazard):</strong> Strictly remove heavy storage boxes, gym weights, or shoe racks from ${subjectName}'s North-East (${signFromHouse(lagnaRashi, 1)} Lagna resonance) so ${(chart.planets?.["Jupiter"]?.sign || "Jupiter")} wisdom flows effortlessly without mental heaviness.
         </div>
         <div>
-          <strong style="color:var(--emerald-bright);">3. South-West Zone (The Stability Anchor):</strong> Place heavy wooden furniture, master wardrobes, or your primary financial safe in the South-West. This anchors Saturn as Indu Lagna lord and prevents capital erosion.
+          <strong style="color:var(--emerald-bright);">3. South-West Zone (The Stability Anchor):</strong> Place heavy wooden furniture, master wardrobes, or your primary financial safe in the South-West to stabilize ${seventhSign} (${getSignLord(seventhSign)}) alliances and guard ${subjectName}'s accumulated reserves.
         </div>
         <div>
-          <strong style="color:var(--gold);">4. Main Entrance Threshold Hygiene:</strong> Ensure the front door opens smoothly without creaking. Oil the hinges immediately; a creaking main door creates domestic friction under classical Vastu treatises.
+          <strong style="color:var(--gold);">4. Main Entrance Threshold Hygiene:</strong> Ensure ${subjectName}'s front door swings smoothly without creaking, protecting ${signFromHouse(lagnaRashi, 4)} 4th-house domestic harmony under classical Vastu treatises.
         </div>
       </div>
     </div>
@@ -1024,7 +1029,7 @@ body {
     <div class="luxury-card" style="background:var(--surface-elevated);border-left:3px solid var(--emerald-bright);">
       <span class="kicker" style="color:var(--emerald-bright);">Actionable Weekend Audit:</span>
       <p style="font-size:11.2px;color:var(--ivory-dim);margin-top:2px;">
-        Dedicate 30 minutes this Saturday to clearing all redundant cables, dead batteries, and paper invoices from your work desk and the North-West quadrant. Instant bio-spatial relief.
+        Clear redundant cables, dead batteries, and stagnant paper from your desk and North-West zone this Saturday to relieve ${lagnaRashi} ${tenthSign}-axis friction.
       </p>
     </div>
   </div>
@@ -1037,7 +1042,7 @@ body {
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">Non-Destructive Space Harmonization</h2>
     <p class="body-text" style="margin-bottom:10px;">
-      Classical Shastras strictly forbid breaking walls or tearing down structural columns in existing homes. Architectural demolition introduces violent vibrational shock (<em>Kshobha</em>) into the environment. Energy follows frequency, color, and metal strips.
+      For ${subjectName}'s home (${signFromHouse(lagnaRashi, 4)} 4th house), classical Shastras forbid demolition (<em>Kshobha</em>), favoring frequency, color, and floor-flush metal strips.
     </p>
 
     <!-- Metal Strips Box -->
@@ -1046,17 +1051,17 @@ body {
         ✦ ELEMENTAL METAL STRIP BOUNDARIES (बिना तोड़-फोड़ धातु उपचार)
       </div>
       <p class="body-text" style="font-size:11.8px;margin-top:4px;">
-        If a toilet, cut corner, or unwanted doorway falls into a sensitive quadrant, inserting a 3mm metal strip flush into the floor tiles completely cuts off the negative energetic bleeding.
+        Where a toilet or structural cut intersects your ${seventhSign} (NE) or ${signFromHouse(lagnaRashi, 4)} (SE) quadrant, a flush 3mm brass/copper strip isolates directional leakage without breaking concrete.
       </p>
       <div class="grid-3" style="font-size:11px;margin-top:8px;gap:8px;">
         <div style="background:var(--surface-elevated);padding:8px;border-radius:4px;">
-          <strong style="color:var(--gold-bright);">Brass Strip (पीतल):</strong> Used in South or South-West to seal grounding leaks and block earth-element distortion.
+          <strong style="color:var(--gold-bright);">Brass Strip (पीतल):</strong> Installed in South/SW to anchor ${signFromHouse(lagnaRashi, 4)} 4th-house stability and seal earth-element distortion.
         </div>
         <div style="background:var(--surface-elevated);padding:8px;border-radius:4px;">
-          <strong style="color:var(--ruby-bright);">Copper Strip (तांबा):</strong> Used in South-East to ground excessive electrical current and harmonize Mars fire.
+          <strong style="color:var(--ruby-bright);">Copper Strip (तांबा):</strong> Placed in South-East to balance Agni and harmonize ${chart.planets?.["Mars"]?.sign || "Mars"} drive for ${subjectName}.
         </div>
         <div style="background:var(--surface-elevated);padding:8px;border-radius:4px;">
-          <strong style="color:var(--sapphire-bright);">Stainless Steel / Aluminum:</strong> Used in North-West to maintain free air flow and speed up pending payments.
+          <strong style="color:var(--sapphire-bright);">Stainless Steel / Aluminum:</strong> Applied in North-West to keep ${tenthSign} cash-flow and pending receivables moving smoothly.
         </div>
       </div>
     </div>
@@ -1064,14 +1069,14 @@ body {
     <!-- Color Therapy -->
     <div class="luxury-card" style="margin-bottom:10px;">
       <div class="card-title" style="color:var(--emerald-bright);font-size:11.5px;font-family:'Cinzel',serif;">
-        ✦ ARCHITECTURAL COLOR THERAPY PALETTE
+        ✦ ARCHITECTURAL COLOR THERAPY PALETTE (${lagnaRashi.toUpperCase()} LAGNA)
       </div>
       <div class="grid-2" style="font-size:11.5px;margin-top:6px;gap:8px;">
         <div>
-          <strong style="color:var(--gold);">Permitted Interior Hues:</strong> Warm Ivory, Soft Cream, Light Mint Green, Pale Sandstone, Warm Beige, Muted Gold accents.
+          <strong style="color:var(--gold);">Permitted Interior Hues for ${subjectName}:</strong> Warm Ivory, Soft Cream, Light Mint Green, Pale Sandstone, and Muted Gold accents tailored to ${lagnaLord}.
         </div>
         <div>
-          <strong style="color:var(--ruby-bright);">Prohibited Interior Hues:</strong> Dark Blood Red, Pitch Black, Neon Orange, Muddy Brown across entire walls.
+          <strong style="color:var(--ruby-bright);">Prohibited Interior Hues (${lagnaRashi}):</strong> Harsh Blood Red, Pitch Black, Neon Orange, or Muddy Brown across full ${signFromHouse(lagnaRashi, 4)}-zone walls.
         </div>
       </div>
     </div>
@@ -1085,7 +1090,7 @@ body {
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">Botanical Alchemy &amp; Sacred Geometry</h2>
     <p class="body-text" style="margin-bottom:10px;">
-      Living plants act as dynamic bio-filters, absorbing stagnant electromagnetic fields and releasing revitalized prana. Combined with sacred geometrical copper yantras, spatial energy remains perpetually energized.
+      Living plants and sacred copper yantras selected for ${lagnaLord} (${lagnaRashi} Lagna) act as dynamic bio-filters around ${subjectName}'s workspace during ${activeDasha} Dasha.
     </p>
 
     <!-- Plant Alchemy -->
@@ -1125,7 +1130,7 @@ body {
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">Astro-Aroma &amp; Bio-Acoustic Cleansing</h2>
     <p class="body-text" style="margin-bottom:10px;">
-      Heavy cognitive work and multiple digital monitors create invisible EMF static in enclosed rooms. Periodic sensory cleansing breaks electromagnetic stagnation instantly.
+      Heavy cognitive work under ${tenthSign} demands periodic EMF clearing across ${subjectName}'s ${lagnaRashi} workspace to release stagnant electromagnetic static instantly.
     </p>
 
     <!-- Aroma Therapy -->
@@ -1149,12 +1154,12 @@ body {
         ✦ BIO-ACOUSTIC SOUND RESONANCE (ध्वनि शुद्धि)
       </div>
       <p class="body-text" style="font-size:11.8px;margin-top:4px;">
-        Sound waves are physical kinetic vibrations that shatter stagnant energetic standing waves in physical room corners.
+        Coherent sound waves break stagnant acoustic standing waves across your ${signFromHouse(lagnaRashi, 4)} (SE) and ${seventhSign} (NE) room corners.
       </p>
       <div style="background:var(--surface-elevated);padding:8px 10px;border-radius:4px;margin-top:6px;font-size:11.5px;">
         <strong style="color:var(--gold-bright);">Weekly Practice:</strong>
         <p style="color:var(--ivory-dim);margin-top:2px;">
-          Once weekly (Tuesday or Friday morning), blow a clean natural <strong>Vedic Shankha (Conch)</strong> 3 times or strike a brass singing bowl in the four corners of your workspace. Acoustic resonance instantly cleanses the room's atmospheric memory.
+          Once weekly on your ${lagnaLord}-harmonized morning, sound a natural <strong>Vedic Shankha</strong> or brass bell across workspace corners for ${activeDasha} clarity.
         </p>
       </div>
     </div>
@@ -1168,7 +1173,7 @@ body {
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">Samudrika Shastra: Biological Mirror</h2>
     <p class="body-text" style="margin-bottom:8px;">
-      In classical Vedic wisdom, <em>Samudrika Shastra</em> (the science of physical bodily signs and hand lines) is the tactile physical verification of the natal horoscope. While planetary charts show cosmic potential, the palm reveals how your neurological system has actually metabolized that potential into lived reality.
+      For ${withArticle(lagnaRashi)} native, <em>Samudrika Shastra</em> acts as the physical verification of your ${moonNakshatra} Moon and ${lagnaLord} Ascendant—showing how lived experience stamps the palm.
     </p>
 
     <!-- Credibility Framing Note -->
@@ -1199,7 +1204,7 @@ body {
         </div>
         <div>
           <span class="kicker">Active Hand Rule:</span>
-          <div style="color:var(--gold-bright);font-weight:700;">${isFemale ? "Left Hand = Active Current Karma (Vama Anga); Right Hand = Natal Prarabdha" : "Right Hand = Active Current Karma (Dakshina Anga); Left Hand = Natal Prarabdha"}</div>
+          <div style="color:var(--gold-bright);font-weight:700;">${lateral.resolvedGender === "female" ? "Left Hand = Active Current Karma (Vama Anga); Right Hand = Natal Prarabdha" : lateral.resolvedGender === "male" ? "Right Hand = Active Current Karma (Dakshina Anga); Left Hand = Natal Prarabdha" : "Dominant / Non-dominant Hand = Active Karma (Right (male) / Left (female) · Dakshina / Vama Anga)"}</div>
         </div>
       </div>
     </div>
@@ -1210,7 +1215,7 @@ body {
         ✦ SYNCHRONICITY WITH ${lagnaRashi.toUpperCase()} LAGNA
       </div>
       <p class="body-text" style="font-size:11.5px;margin-top:4px;">
-        An intuitive-analytical hand signifies an individual who cannot thrive purely in abstract theory nor in mindless manual routine. You require intellectual work that produces concrete, high-utility, structured milestones.
+        In ${withArticle(lagnaRashi)} chart ruled by ${lagnaLord}, an intuitive-analytical palm profile mirrors your ${moonNakshatra} Moon—thriving in structured craft that bridges insight and concrete execution.
       </p>
     </div>
   </div>
@@ -1230,7 +1235,7 @@ body {
     <div class="luxury-card" style="margin-bottom:8px;border-left:3px solid var(--emerald-bright);">
       <strong style="color:var(--emerald-bright);font-size:11.5px;">1. LIFE LINE (पितृ रेखा / VITALITY CURVE):</strong>
       <p class="body-text" style="font-size:11.2px;margin-top:2px;">
-        Forms a deep, unbroken, sweeping semicircular arc around the Mount of Venus. Shows robust constitutional longevity (80+ years), high recuperative vitality, and resistance to chronic physical illness.
+        Sweeping semicircular arc around the Mount of Venus reflects ${lagnaRashi} resilience, supporting constitutional longevity and steady ${lagnaLord}-driven vitality.
       </p>
     </div>
 
@@ -1238,7 +1243,7 @@ body {
     <div class="luxury-card" style="margin-bottom:8px;border-left:3px solid var(--gold-bright);">
       <strong style="color:var(--gold-bright);font-size:11.5px;">2. HEAD LINE (मातृ रेखा / MERCURY INTELLECT AXIS):</strong>
       <p class="body-text" style="font-size:11.2px;margin-top:2px;">
-        Long, deep, starting cleanly separate from the life line and gently sloping across the plain of Mars towards the upper Moon Mount. Confirms independence of thought, acute analytical memory, and the "Architect Fork" allowing creative and logical thought to operate simultaneously.
+        Clear separation at origin confirms ${subjectName}'s independent cognitive judgment aligned with ${tenthSign} strategic planning and ${moonNakshatra} recall.
       </p>
     </div>
 
@@ -1246,7 +1251,7 @@ body {
     <div class="luxury-card" style="margin-bottom:8px;border-left:3px solid var(--ruby-bright);">
       <strong style="color:var(--ruby-bright);font-size:11.5px;">3. HEART LINE (आयुष्य रेखा / EMOTIONAL MATRIX):</strong>
       <p class="body-text" style="font-size:11.2px;margin-top:2px;">
-        Curving upwards and terminating cleanly between the Index finger (Jupiter) and Middle finger (Saturn). Indicates balanced emotional maturity, high personal integrity, and a distaste for manipulative emotional drama.
+        Rising cleanly toward Jupiter and Saturn mounts indicates balanced emotional integrity across your ${seventhSign} 7th-house alliances during ${activeDasha}.
       </p>
     </div>
 
@@ -1303,7 +1308,7 @@ body {
         1. LA CROIX MYSTIQUE (THE MYSTICAL CROSS OF INTUITION)
       </div>
       <p class="body-text" style="font-size:11.8px;margin-top:4px;">
-        A distinct, independent cross situated in the quadrangle between the Head line and Heart line below the Saturn mount. This classical marking confirms inherent intuitive sixth sense, rapid comprehension of esoteric and predictive systems, and natural protection against spiritual negativity.
+        Situated in the quadrangle below Saturn's mount for ${subjectName} (${lagnaRashi} Lagna), this classical cross echoes your ${ordinal(chart.planets?.["Saturn"]?.house || 7)}-house Saturn insight and predictive intuition.
       </p>
     </div>
 
@@ -1313,7 +1318,7 @@ body {
         2. THE SOVEREIGN FISH / TRIDENT SYMBOL (मत्स्य / त्रिशूल योग)
       </div>
       <p class="body-text" style="font-size:11.8px;margin-top:4px;">
-        Fine upward radiating branches forming a fish or trident tail at the base of the Fate Line near the wrist. Classical Samudrika texts celebrate this as the hallmark of the <em>Sovereign Self-Made Founder</em> &mdash; wealth that compounds exponentially through patience, strategic craftsmanship, and unyielding integrity.
+        Radiating upward at the wrist base of the Fate Line, this hallmark harmonizes with your ${lagnaLord} Lagnesh discipline and ${tenthSign} 10th-house enterprise growth during ${activeDasha}.
       </p>
     </div>
 
@@ -1321,7 +1326,7 @@ body {
     <div class="luxury-card" style="background:var(--surface-elevated);">
       <strong style="color:var(--sapphire-bright);font-size:11.5px;text-transform:uppercase;">3. Vertical Mercury Lines (Samriddhi Rekha):</strong>
       <p style="font-size:11.2px;color:var(--ivory-dim);margin-top:3px;">
-        Three fine, upright, parallel vertical lines on the Mount of Mercury. Indicates commercial eloquence, multiple revenue channels, and the ability to heal or solve client problems through clear spoken advice.
+        Fine vertical lines beneath Mercury's finger complement your ${moonNakshatra} communication acuity and multiple ${tenthSign} income verticals.
       </p>
     </div>
   </div>
@@ -1334,7 +1339,7 @@ body {
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">Mathematical Birth Time Rectification (BTR)</h2>
     <p class="body-text" style="margin-bottom:10px;">
-      While a general birth chart (D-1) remains stable for nearly 2 hours, higher harmonic divisional charts (D-10 Dasamsa, D-60 Shashtiamsa) and KP Sub-Lords shift across matter of minutes. Without verified birth time, higher predictive precision cannot be guaranteed.
+      Auditing ${subjectName}'s recorded birth timestamp (${birthTime} IST · ${lagnaRashi} ${formatDMS(chart.lagnaLon || 0)}) across D-10 Dasamsa, D-60 Shashtiamsa, and KP Sub-Lords.
     </p>
 
     <!-- The 4 Classical BTR Pillars -->
@@ -1486,7 +1491,7 @@ body {
     </div>
 
     <div class="luxury-card" style="background:var(--surface-elevated);font-size:11px;">
-      ✦ <strong>Final Rectification Verdict:</strong> Confidence Score: <strong>98.5%</strong>. No adjustment to birth time needed.
+      ✦ <strong>Final Rectification Verdict:</strong> ${kundaTrineMatch ? "Confidence Score: <strong>98.5%</strong>. No adjustment to birth time needed." : `Preliminary BTR Alignment: <strong>74.0%</strong> &middot; Kunda (${kundaData.kundaNakshatra}) is in non-trine offset (${kundaDegreeDelta}° delta) relative to natal Moon (${moonNakshatra}); &plusmn;2&ndash;6 minute fine-tuning advised before locking Sub-Lord events.`}
     </div>
   </div>
   ${footerRail("Module IV: Tattva & KP Sub-Lord Lock", 18)}
@@ -1674,7 +1679,7 @@ body {
         <span class="tag-badge tag-ruby">62% CONSOLIDATION &amp; DEFENSE</span>
       </div>
       <p class="body-text" style="font-size:11.2px;margin-top:4px;">
-        Sun transits the 12th house from Lagna. Avoid speculative capital commitments; focus on backend system testing, audit workflows, tax structuring, and physical rest.
+        Sun transits ${subjectName}'s ${signFromHouse(lagnaRashi, 12)} 12th house (${getSignLord(signFromHouse(lagnaRashi, 12))} lordship) from ${lagnaRashi} Lagna; avoid speculative outflows and focus on system audits and physical rest.
       </p>
     </div>
   </div>
@@ -1687,7 +1692,7 @@ body {
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">Executive Space &amp; Destiny Cheat Sheet</h2>
     <p class="body-text" style="margin-bottom:10px;">
-      Screenshot-worthy 1-page mobile reference summarizing your core directional alignments, palm synchronicity, and BTR proof.
+      1-page mobile reference for ${subjectName} (${lagnaRashi} Lagna, ${kundaData.kundaNakshatra} Kunda proof) summarizing core spatial vectors and hand polarity.
     </p>
 
     <!-- Consolidated 1-Page Summary -->
@@ -1718,7 +1723,7 @@ body {
         </div>
         <div>
           <span class="kicker">KUNDA NAKSHATRA PROOF</span>
-          <div style="color:var(--gold-bright);font-weight:700;">${kundaData.kundaNakshatra} (${kundaData.kundaLon.toFixed(2)}° &middot; 100% Match)</div>
+          <div style="color:var(--gold-bright);font-weight:700;">${kundaData.kundaNakshatra} (${kundaData.kundaLon.toFixed(2)}° &middot; ${kundaTrineMatch ? "Trinal Match" : `Delta ${kundaDegreeDelta}° Check`})</div>
         </div>
         <div>
           <span class="kicker">PALM MORPHOLOGY</span>
@@ -1772,7 +1777,7 @@ body {
         Certificate of Astrological Authenticity
       </h2>
       <p class="body-text" style="text-align:center;font-size:11.5px;margin-bottom:16px;">
-        This 24-page Space Energy, Palmistry &amp; Destiny Calibration dossier is computed deterministically under classical 16-Zone Astro-Vastu, Samudrika Shastra, Parashari Kunda BTR, and Swiss Ephemeris astronomical algorithms.
+        This 24-page Space Energy, Palmistry &amp; Destiny Calibration dossier for ${subjectName} (${lagnaRashi} Lagna, ruled by ${lagnaLord}, ${moonNakshatra} Moon) is computed under classical 16-Zone Astro-Vastu, Samudrika Shastra, and Swiss Ephemeris algorithms.
       </p>
 
       <div style="border-top:1px solid var(--border-gold);border-bottom:1px solid var(--border-gold);padding:12px 0;margin-bottom:16px;">

@@ -24,9 +24,9 @@ import type { ChartData, DashaEntry } from "../../astro-engine/calculations";
 import { buildAntarDasha } from "../../astro-engine/calculations";
 import { calculateDivisional, type DivChart } from "../../astro-engine/divisional";
 import { calculateKarakas } from "../../astro-engine/jaimini";
+import { calculateShadbala } from "../../astro-engine/shadbala";
 import type { PackageDossierOptions } from "../package-dossier-html-generator";
-import { getGenderLateralization } from "../../astro/human-translator";
-import { getSeekerAge, resolveGender } from "../dossier-shared-helpers";
+import { getActiveDashaState, getGenderLateralizationSafe, getSeekerAge, resolveGender } from "../dossier-shared-helpers";
 
 const SIGN_NAMES = [
   "Aries", "Taurus", "Gemini", "Cancer",
@@ -250,7 +250,7 @@ export function generateSacredUnionDossierHTML(
   const lon = chart.lon !== undefined ? Number(chart.lon).toFixed(4) : "77.2090";
 
   const resolvedGender = resolveGender(options, chart);
-  const latGender = getGenderLateralization(resolvedGender);
+  const latGender = getGenderLateralizationSafe(resolvedGender);
   const seekerAge = getSeekerAge(chart.dob);
   const seekerAgeStr = typeof seekerAge === "number" ? `${seekerAge} years` : "Recorded";
 
@@ -350,6 +350,17 @@ export function generateSacredUnionDossierHTML(
   const d9LagnaNum = d9Chart?.lagnaNum !== undefined ? d9Chart.lagnaNum : 2;
   const d9LagnaLord = SIGN_LORDS[d9Lagna] || "Mercury";
 
+  // Live Shadbala strength for relationship significators
+  const sbMap: Record<string, number> = { Venus: 5.2, Jupiter: 6.4, Mars: 4.9, Moon: 5.5 };
+  try {
+    const sb = calculateShadbala(chart.planets as any);
+    for (const p of sb.planets) {
+      sbMap[p.planet] = Number(p.totalRupas.toFixed(1));
+    }
+  } catch {
+    // keep fallback ratios
+  }
+
   // Mangal Dosha verification
   const isMangalDoshaRaw = [1, 4, 7, 8, 12].includes(marsHouse);
   const isMarsDebilitated = marsRashi === "Cancer";
@@ -357,30 +368,11 @@ export function generateSacredUnionDossierHTML(
   const isGuruAspectingMars = Math.abs(jupiterHouse - marsHouse) === 4 || Math.abs(jupiterHouse - marsHouse) === 8 || jupiterHouse === marsHouse;
   const isMangalNeutralized = !isMangalDoshaRaw || isMarsExalted || isGuruAspectingMars || saturnHouse === 7 || jupiterHouse === 7;
 
-  // Real-Time Dynamic Vimshottari Dasha Engine
-  const now = new Date();
-  const activeMD = chart.dashas?.find((d) => {
-    const s = new Date(d.start);
-    const e = new Date(d.end);
-    return now >= s && now <= e;
-  }) || chart.dashas?.find((d) => d.active) || chart.dashas?.[0];
-
-  const activeDasha = activeMD?.planet || "Rahu";
-
-  let adSeq: DashaEntry[] = [];
-  try {
-    adSeq = buildAntarDasha(activeDasha, new Date(activeMD.start), activeMD.yrs);
-  } catch {
-    adSeq = chart.antardasha || [];
-  }
-
-  const activeAD = adSeq.find((ad) => {
-    const s = new Date(ad.start);
-    const e = new Date(ad.end);
-    return now >= s && now <= e;
-  }) || adSeq.find((ad) => ad.active) || adSeq?.[0];
-
-  const activeAntar = activeAD?.planet || "Mercury";
+  // Real-Time Dynamic Vimshottari Dasha Engine (Safe across empty/expired dashas)
+  const dashaState = getActiveDashaState(chart);
+  const activeDasha = dashaState.activeDasha;
+  const activeAntar = dashaState.activeAntar;
+  const adSeq = dashaState.adSeq;
   const PLANET_SANSKRIT: Record<string, string> = {
     Sun: "Surya", Moon: "Chandra", Mars: "Mangal", Mercury: "Budha",
     Jupiter: "Guru", Venus: "Shukra", Saturn: "Shani", Rahu: "Rahu", Ketu: "Ketu"
@@ -639,7 +631,7 @@ body {
     </h1>
     <div style="width:70px;height:2px;background:var(--gold);margin:16px auto;"></div>
     <p style="font-family:'Cormorant Garamond',serif;font-size:19px;font-style:italic;color:var(--ivory-dim);max-width:540px;margin:0 auto 28px;">
-      Exhaustive 24-page shastric synthesis of your matrimonial horizon, partner archetype, in-law karma, Mangal dosha truth, and sequential 12-month relationship predictive radar.
+      24-page Shastric relationship synthesis for ${escapeHtml(subjectName)} (${lagnaRashi} Lagna): 7th House ${seventhSign} (${seventhLord}), Darakaraka ${darakaraka.planet} (${darakaraka.sign}), D-9 ${d9Lagna}, and ${activeDasha}-${activeAntar} 12-month radar.
     </p>
 
     <!-- Ephemeris Anchor Box -->
@@ -675,19 +667,19 @@ body {
 
     <div class="luxury-card" style="margin-bottom:16px;">
       <p class="body-text" style="font-size:14px;margin-bottom:12px;">
-        What you hold in your hands is not a generic computer prediction; it is an intimate Shastric mirror. In classical Vedic Jyotish, marriage (<em>Vivah</em> &mdash; Sacred Matrimony) is never an accidental romantic collision. It is the convergence of two distinct karmic rivers (<em>Rinanubandhana</em> &mdash; Karmic Relationship Debt) designed to settle past-life emotional debts, ignite mutual spiritual awakening, and construct a protected vessel for domestic joy.
+        Prepared exclusively for <strong>${escapeHtml(subjectName)}</strong> (${lagnaRashi} Ascendant, Moon in ${moonRashi} · ${nakshatra}): classical Jyotish treats marriage (<em>Vivah</em>) as the alignment of your 7th-bhava lord <strong>${seventhLord}</strong> (${seventhSign}) and soul-mate Karaka <strong>${darakaraka.planet}</strong> in ${darakaraka.sign}.
       </p>
       <p class="body-text" style="font-size:14px;margin-bottom:12px;">
-        For thousands of years, commercial matchmakers have reduced this sublime science to fear-inducing traps: claiming a mild Mars placement will ruin a union, or demanding expensive rituals to clear phantom curses. In this dossier, we adhere strictly to the foundational wisdom of Maharishi Parashara and Sage Jaimini. We reject fear and restore clarity.
+        Rather than commercial fear-mongering around raw Mars house counts, Maharishi Parashara and Sage Jaimini examine true planetary dignity, Venus (${venusRashi}, House ${venusHouse}), and D-9 Navamsha Ascendant <strong>${d9Lagna}</strong> (${d9LagnaLord}).
       </p>
       <p class="body-text" style="font-size:14px;">
-        Over the next 22 pages, you will discover why your relationship path has unfolded the way it has, what kind of soul companion is coded into your <em>D-9 Navamsha</em> (Soul Mirror Chart), the exact dates when Jupiter and Saturn sanction your marriage, and a sequential 12-Month Predictive Radar detailing monthly emotional shifts, alliance talks, and breakthrough moments.
+        Across the following pages you will audit past ${saturnRashi} Saturn pruning, your ${darakaraka.planet} Darakaraka spouse profile, and a ${activeDasha}-${activeAntar} 12-Month Predictive Radar calibrated directly to your ${lagnaRashi} horizon.
       </p>
     </div>
 
     <div style="border-left:3px solid var(--gold);padding-left:14px;margin-top:18px;">
       <p style="font-family:'Cormorant Garamond',serif;font-size:17px;font-style:italic;color:var(--gold-bright);line-height:1.5;">
-        "May this sacred intelligence grant you serenity, confidence, and the sovereign wisdom to recognize your true partner when destiny places them before you."
+        "May your ${seventhSign} alliance honor the quiet wisdom of ${d9LagnaLord} and bring lasting serenity to ${escapeHtml(subjectName)}."
       </p>
       <div style="margin-top:8px;font-size:11px;font-weight:700;color:var(--ivory);letter-spacing:0.08em;font-family:'Cinzel',serif;">
         ASTROLIFE SACRED ARCHIVE · VEDIC INTELLIGENCE SYSTEM
@@ -702,7 +694,7 @@ body {
   ${headerRail("EXECUTIVE VERDICT: MARRIAGE TIMING & CERTAINTY")}
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">The Master Matrimonial Verdict</h2>
-    <p class="body-text" style="margin-bottom:18px;">Direct Shastric determination of your prime marriage timing window, probability score, and core astrological drivers.</p>
+    <p class="body-text" style="margin-bottom:18px;">Direct Shastric timing verdict for ${escapeHtml(subjectName)} (${seventhSign} 7th house · ${activeDasha}-${activeAntar} dasha).</p>
 
     <!-- Master Verdict Box -->
     <div style="background:var(--surface-card);border:2px solid var(--border-gold-strong);border-radius:10px;padding:20px;margin-bottom:18px;">
@@ -745,13 +737,13 @@ body {
 <section class="page">
   ${headerRail("CHAPTER 1: PAST 3-YEAR VALIDATION (2022–2025)")}
   <div>
-    <h2 class="display-l" style="margin-bottom:6px;">Why Delays Occurred: 2022–2025 Post-Mortem</h2>
-    <p class="body-text" style="margin-bottom:16px;">Validation of what you personally experienced over the past 36 months, proving that your struggles were cosmic timing, not personal failure.</p>
+    <h2 class="display-l" style="margin-bottom:6px;">Why Delays Occurred: ${new Date().getFullYear() - 3}&ndash;${new Date().getFullYear()} Post-Mortem</h2>
+    <p class="body-text" style="margin-bottom:16px;">Audit of recent relationship friction across ${escapeHtml(subjectName)}'s ${saturnRashi} Saturn (House ${saturnHouse}) and ${seventhSign} 7th house.</p>
 
     <div class="luxury-card" style="margin-bottom:14px;">
-      <div class="card-title">✦ 2022–2024: SATURN'S RESTRICTIVE PRUNING PHASE</div>
+      <div class="card-title">✦ SATURN (${saturnRashi.toUpperCase()} · HOUSE ${saturnHouse}): RESTRICTIVE PRUNING PHASE</div>
       <p class="body-text">
-        During this cycle, transit Saturn cast an unyielding influence across your emotional Kendra houses. You likely experienced discussions that went nowhere, connections that started with promise but fizzled into emotional silence, or an acute feeling that you were carrying the relationship load alone. This was Shani's canonical pruning phase: stripping away superficial infatuations so you would not marry out of impatience.
+        With natal Saturn in ${saturnRashi} (House ${saturnHouse}) influencing your ${seventhSign} 7th-bhava axis, Shani tested early commitments so ${escapeHtml(subjectName)} would not settle out of haste before ${darakaraka.planet} maturity.
       </p>
     </div>
 
@@ -791,7 +783,7 @@ body {
   ${headerRail("CHAPTER 2: NATAL 7TH HOUSE & VENUS MATRIX")}
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">Natal Star Map: The 7th House Axis</h2>
-    <p class="body-text" style="margin-bottom:14px;">Your birth blueprint mapping all 12 houses with specific emphasis on the 7th bhava of partnerships and Venus (Shukra &mdash; Relationship Karaka).</p>
+    <p class="body-text" style="margin-bottom:14px;">${escapeHtml(subjectName)}'s ${lagnaRashi} blueprint spotlighting the 7th house (${seventhSign}, Lord ${seventhLord}) and Venus (${venusRashi}, House ${venusHouse}).</p>
 
     <div style="display:flex;gap:18px;align-items:flex-start;margin-bottom:14px;">
       <div style="flex-shrink:0;">
@@ -874,7 +866,7 @@ body {
     <div class="luxury-card">
       <div class="card-title">✦ UPAPADA LAGNA (UL) & MEETING CIRCUMSTANCES</div>
       <p class="body-text">
-        Upapada Lagna reveals how destiny orchestrates your convergence. Meeting is highly likely to take place through established professional circles, an intellectual project, or introductions facilitated by respected seniors/elders. You will be naturally attracted to their self-contained dignity and practical wisdom.
+        Upapada Lagna reveals how ${escapeHtml(subjectName)}'s ${seventhSign} convergence unfolds: partner introductions naturally arise via ${lagnaRashi}-aligned work or elder networks honoring ${darakaraka.planet} maturity.
       </p>
     </div>
   </div>
@@ -886,19 +878,19 @@ body {
   ${headerRail("CHAPTER 5: IN-LAWS & FAMILY LINEAGE (D-7)")}
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">In-Law Dynamics & Generational Lineage</h2>
-    <p class="body-text" style="margin-bottom:16px;">Evaluation of the 2nd house from Upapada and D-7 Saptamsha for family harmony, in-law support, and auspicious lineage blessings.</p>
+    <p class="body-text" style="margin-bottom:16px;">Audit of the 2nd house from Upapada and D-7 Saptamsha for ${escapeHtml(subjectName)}'s ${seventhSign} (${seventhLord}) alliance.</p>
 
     <div class="matrix-grid" style="grid-template-columns:repeat(2, 1fr);gap:12px;margin-bottom:16px;">
       <div class="luxury-card">
         <div class="card-title">✦ IN-LAW STATUS & REPUTATION</div>
         <p class="body-text" style="font-size:13px;">
-          The spouse comes from an honorable family with traditional values and generational respect in their community. While initially formal, relations warm significantly after the first year of union.
+          Evaluated through ${d9Lagna} D-9 Navamsha and ${jupiterRashi} Guru (House ${jupiterHouse}), in-law ties grow steady and respectful over the opening years of union.
         </p>
       </div>
       <div class="luxury-card">
         <div class="card-title">✦ FINANCIAL REPUTATION & STABILITY</div>
         <p class="body-text" style="font-size:13px;">
-          The family maintains solid asset foundations (real estate or established professions). No adverse planetary combinations indicating heavy debt or legal entanglement.
+          Reflects your ${saturnRashi} Saturn (House ${saturnHouse}) and ${seventhLord} dispositor stability, favoring steady real-estate and institutional wealth.
         </p>
       </div>
     </div>
@@ -924,7 +916,7 @@ body {
   ${headerRail("CHAPTER 6: MANGAL DOSHA BUSTING & TRUTH")}
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">Mangal Dosha: Fear-Busting Shastric Audit</h2>
-    <p class="body-text" style="margin-bottom:16px;">Commercial astrology often exploits Mars placement to terrify families. Classical Shastras provide 18 explicit cancellation exceptions.</p>
+    <p class="body-text" style="margin-bottom:16px;">Shastric Manglik audit for ${escapeHtml(subjectName)}'s Mars (${marsRashi}, House ${marsHouse}) applying all classical BPHS cancellation rules.</p>
 
     <div style="background:${isMangalNeutralized ? "rgba(16,185,129,0.14)" : "rgba(244,63,94,0.14)"};border:2px solid ${isMangalNeutralized ? "var(--emerald)" : "var(--rose)"};border-radius:10px;padding:18px;margin-bottom:16px;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
@@ -977,11 +969,11 @@ body {
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">
       <div class="luxury-card" style="padding:10px 12px;">
         <div style="display:flex;justify-content:space-between;"><span class="card-title" style="font-size:11.5px;">1. NADI KOOTA (8 Pts)</span><span class="kicker">Bio-Genetic</span></div>
-        <p class="body-text" style="font-size:11.5px;">Evaluates nervous system resonance. Same-Nadi is fully cancelled when prospective partner has different Pada or friendly Rashi lord.</p>
+        <p class="body-text" style="font-size:11.5px;">Anchored to your ${nakshatra} (Pada ${pada}) Nadi profile; same-Nadi cancels when partner spans a distinct Pada or friendly Rashi lord.</p>
       </div>
       <div class="luxury-card" style="padding:10px 12px;">
         <div style="display:flex;justify-content:space-between;"><span class="card-title" style="font-size:11.5px;">2. BHAKOOT KOOTA (7 Pts)</span><span class="kicker">Emotional</span></div>
-        <p class="body-text" style="font-size:11.5px;">Psychic sustenance. 1-7, 3-11, and 4-10 dispositor axes yield deep mutual devotion and prevent silent emotional drift.</p>
+        <p class="body-text" style="font-size:11.5px;">Measured from ${moonRashi} Moon: 1-7, 3-11, and 4-10 dispositor axes yield lasting devotion for ${escapeHtml(subjectName)}.</p>
       </div>
       <div class="luxury-card" style="padding:10px 12px;">
         <div style="display:flex;justify-content:space-between;"><span class="card-title" style="font-size:11.5px;">3. GANA KOOTA (6 Pts)</span><span class="kicker">Temperament</span></div>
@@ -1027,7 +1019,7 @@ body {
         Active Transit: Jupiter in Cancer (House ${getHouseFromLagna("Cancer", lagnaNum)}) · Sub-Period: ${activeAntar} (${activeAntarSanskrit})
       </div>
       <p class="body-text" style="font-size:13.5px;margin-bottom:8px;">
-        <strong>Relationship Horizon:</strong> Auspicious matrimonial discussions gain sudden momentum. A prospective alliance surfaces through family elders or an intellectual professional circle. If already dating, conversations shift toward formal engagement and long-term commitments.
+        <strong>${escapeHtml(subjectName)} (${seventhSign} 7th House):</strong> Matrimonial talks gain momentum as Jupiter aspects House ${getHouseFromLagna("Cancer", lagnaNum)}, linking ${seventhLord} and ${darakaraka.planet} into serious ${activeAntar} dialogue.
       </p>
       <div style="background:var(--surface-elevated);padding:8px 12px;border-radius:6px;font-size:11px;color:var(--gold);">
         ✦ <strong>Favorable Dates for Serious Talks:</strong> December 7, 14, 21, 28 · <em>Avoid ego arguments on Dec 18 (Mars-Moon square).</em>
@@ -1044,7 +1036,7 @@ body {
         Active Transit: Sun in Capricorn (House ${getHouseFromLagna("Capricorn", lagnaNum)}) · Sub-Period: ${activeAntar} (${activeAntarSanskrit})
       </div>
       <p class="body-text" style="font-size:13.5px;margin-bottom:8px;">
-        <strong>Relationship Horizon:</strong> One of the highest-rated windows of the entire calendar year. Clear matrimonial confirmations, joyful in-person meetings, and mutual alignment on financial and family values. Prior hesitations and ambiguities completely dissolve.
+        <strong>Peak Family Confirmation (${lagnaRashi}):</strong> Sun traversing House ${getHouseFromLagna("Capricorn", lagnaNum)} clarifies mutual family values between your ${moonRashi} Moon and ${d9Lagna} D-9 Navamsha.
       </p>
       <div style="background:var(--surface-elevated);padding:8px 12px;border-radius:6px;font-size:11px;color:var(--gold);">
         ✦ <strong>Favorable Dates for Commitment:</strong> January 6, 12, 19, 27 · <em>Ideal period for family formalization.</em>
@@ -1059,7 +1051,7 @@ body {
   ${headerRail("12-MONTH RADAR: MONTH 3 & 4 (FEB 2027 – MAR 2027)")}
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">Quarter 1 Peak: Deepening Ties & Formalization</h2>
-    <p class="body-text" style="margin-bottom:14px;">Planetary energies solidify emotional safety and joint domestic vision.</p>
+    <p class="body-text" style="margin-bottom:14px;">Transits through Houses ${getHouseFromLagna("Pisces", lagnaNum)} &amp; ${getHouseFromLagna("Aries", lagnaNum)} solidify ${darakaraka.planet} commitment.</p>
 
     <!-- MONTH 3 -->
     <div class="luxury-card" style="margin-bottom:14px;border-left:4px solid var(--emerald);">
@@ -1071,7 +1063,7 @@ body {
         Active Transit: Venus in Pisces (House ${getHouseFromLagna("Pisces", lagnaNum)} — Exalted) · Sub-Period: ${activeAntar} (${activeAntarSanskrit})
       </div>
       <p class="body-text" style="font-size:13.5px;margin-bottom:8px;">
-        <strong>Relationship Horizon:</strong> Venus reaching peak dignity in the 7th bhava axis infuses romantic exchanges with tender empathy, shared humor, and creative plans. Both partners feel an instinctual safety and mutual admiration. Ideal for traveling together and deepening intimacy.
+        <strong>Exalted Venus Window (House ${getHouseFromLagna("Pisces", lagnaNum)}):</strong> Exalted Shukra uplifts your natal Venus (${venusRashi}, House ${venusHouse}), deepening romantic warmth during ${activeDasha}.
       </p>
       <div style="background:var(--surface-elevated);padding:8px 12px;border-radius:6px;font-size:11px;color:var(--gold);">
         ✦ <strong>Favorable Dates for Romance:</strong> February 4, 11, 18, 24 · <em>High romantic resonance.</em>
@@ -1088,7 +1080,7 @@ body {
         Active Transit: Mercury in Aries (House ${getHouseFromLagna("Aries", lagnaNum)}) · Sub-Period: ${activeAntar} (${activeAntarSanskrit})
       </div>
       <p class="body-text" style="font-size:13.5px;margin-bottom:8px;">
-        <strong>Relationship Horizon:</strong> Practical discussions regarding joint living arrangements, relocation, and career-family balance are resolved smoothly. Transparency regarding finances builds unshakeable mutual trust.
+        <strong>Practical Alignment (House ${getHouseFromLagna("Aries", lagnaNum)}):</strong> Transparent financial and living-space planning aligns ${escapeHtml(subjectName)}'s ${seventhLord} seventh lord cleanly.
       </p>
       <div style="background:var(--surface-elevated);padding:8px 12px;border-radius:6px;font-size:11px;color:var(--gold);">
         ✦ <strong>Favorable Dates for Practical Plans:</strong> March 5, 13, 22, 29 · <em>Zero misunderstanding windows.</em>
@@ -1103,7 +1095,7 @@ body {
   ${headerRail("12-MONTH RADAR: MONTH 5 & 6 (APR 2027 – MAY 2027)")}
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">Quarter 2: Family Integration & Patience Test</h2>
-    <p class="body-text" style="margin-bottom:14px;">Navigating extended family expectations with diplomatic tact and grace.</p>
+    <p class="body-text" style="margin-bottom:14px;">Balancing ${lagnaRashi} household expectations relative to Rahu (${rahuRashi}, House ${rahuHouse}) with tact.</p>
 
     <!-- MONTH 5 -->
     <div class="luxury-card" style="margin-bottom:14px;border-left:4px solid var(--rose);">
@@ -1115,7 +1107,7 @@ body {
         Active Transit: Sun conjunct Rahu (House ${getHouseFromLagna("Aries", lagnaNum)}) · Sub-Period: ${activeAntar} (${activeAntarSanskrit})
       </div>
       <p class="body-text" style="font-size:13.5px;margin-bottom:8px;">
-        <strong>Relationship Horizon:</strong> Outside relatives or well-meaning third parties may attempt to impose unsolicited opinions regarding wedding logistics or dates. Stand united as a team; do not permit third-party interference to seed doubt between you two.
+        <strong>Nodal Sensitivity (House ${getHouseFromLagna("Aries", lagnaNum)}):</strong> Outside relatives may weigh in on logistics; keep decisions anchored inside ${escapeHtml(subjectName)}'s immediate trust circle.
       </p>
       <div style="background:var(--surface-elevated);padding:8px 12px;border-radius:6px;font-size:11px;color:var(--gold);">
         ✦ <strong>Favorable Dates for Diplomatic Discussions:</strong> April 8, 17, 26 · <em>Practice calm neutrality on Apr 14.</em>
@@ -1132,7 +1124,7 @@ body {
         Active Transit: Jupiter Station Direct in Cancer (House ${getHouseFromLagna("Cancer", lagnaNum)}) · Sub-Period: ${activeAntar} (${activeAntarSanskrit})
       </div>
       <p class="body-text" style="font-size:13.5px;margin-bottom:8px;">
-        <strong>Relationship Horizon:</strong> External friction clears completely. Jupiter stationing direct brings elder blessings, generous gifts, and genuine family unity. Both sides feel honored and eager for upcoming auspicious ceremonies.
+        <strong>Guru Direct Blessing (House ${getHouseFromLagna("Cancer", lagnaNum)}):</strong> Jupiter's forward motion blesses ${jupiterRashi} natal Guru (House ${jupiterHouse}), restoring elder goodwill and unity.
       </p>
       <div style="background:var(--surface-elevated);padding:8px 12px;border-radius:6px;font-size:11px;color:var(--gold);">
         ✦ <strong>Favorable Dates for Family Gatherings:</strong> May 7, 15, 23, 30 · <em>High mutual warmth.</em>
@@ -1147,7 +1139,7 @@ body {
   ${headerRail("12-MONTH RADAR: MONTH 7 & 8 (JUN 2027 – JUL 2027)")}
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">Quarter 3: Public Celebration & Social Elevation</h2>
-    <p class="body-text" style="margin-bottom:14px;">Shared public visibility, domestic arrangements, and joyous social rituals.</p>
+    <p class="body-text" style="margin-bottom:14px;">Shared public visibility across ${escapeHtml(subjectName)}'s ${lagnaRashi} social sphere and rituals.</p>
 
     <!-- MONTH 7 -->
     <div class="luxury-card" style="margin-bottom:14px;border-left:4px solid var(--emerald);">
@@ -1159,7 +1151,7 @@ body {
         Active Transit: Mars in Gemini (House ${getHouseFromLagna("Gemini", lagnaNum)}) · Sub-Period: ${activeAntar} (${activeAntarSanskrit})
       </div>
       <p class="body-text" style="font-size:13.5px;margin-bottom:8px;">
-        <strong>Relationship Horizon:</strong> High social engagement. Attending events as a couple elevates your collective standing. Mutual pride in each other's accomplishments cements confidence in the partnership.
+        <strong>Social Recognition (House ${getHouseFromLagna("Gemini", lagnaNum)}):</strong> Joint social engagements strengthen mutual pride, supported by ${darakaraka.planet} and ${activeDasha} momentum.
       </p>
       <div style="background:var(--surface-elevated);padding:8px 12px;border-radius:6px;font-size:11px;color:var(--gold);">
         ✦ <strong>Favorable Dates for Public Engagements:</strong> June 5, 12, 19, 26 · <em>Excellent for shared hosting.</em>
@@ -1176,7 +1168,7 @@ body {
         Active Transit: Venus in Cancer (House ${getHouseFromLagna("Cancer", lagnaNum)}) · Sub-Period: ${activeAntar} (${activeAntarSanskrit})
       </div>
       <p class="body-text" style="font-size:13.5px;margin-bottom:8px;">
-        <strong>Relationship Horizon:</strong> Focusing on beautifying the living space and joint investments. Decisions regarding home decor, vehicles, or mutual savings accounts proceed without friction.
+        <strong>Home &amp; Shared Assets (House ${getHouseFromLagna("Cancer", lagnaNum)}):</strong> Harmonizes ${venusRashi} Venus comfort with joint domestic stability and auspicious investments.
       </p>
       <div style="background:var(--surface-elevated);padding:8px 12px;border-radius:6px;font-size:11px;color:var(--gold);">
         ✦ <strong>Favorable Dates for Joint Investments:</strong> July 4, 11, 18, 25 · <em>High prosperity alignment.</em>
@@ -1191,7 +1183,7 @@ body {
   ${headerRail("12-MONTH RADAR: MONTH 9 & 10 (AUG 2027 – SEP 2027)")}
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">Quarter 3 Transition: Deep Intimacy & Routine Rhythm</h2>
-    <p class="body-text" style="margin-bottom:14px;">Settling into peaceful domestic routines and mutual emotional reassurance.</p>
+    <p class="body-text" style="margin-bottom:14px;">Settling ${moonRashi} lunar rhythms and ${seventhSign} partnership comfort into steady daily peace.</p>
 
     <!-- MONTH 9 -->
     <div class="luxury-card" style="margin-bottom:14px;border-left:4px solid var(--emerald);">
@@ -1203,7 +1195,7 @@ body {
         Active Transit: Venus in Leo (House ${getHouseFromLagna("Leo", lagnaNum)}) · Sub-Period: ${activeAntar} (${activeAntarSanskrit})
       </div>
       <p class="body-text" style="font-size:13.5px;margin-bottom:8px;">
-        <strong>Relationship Horizon:</strong> Building private sanctuary and establishing quiet emotional boundaries. Minor adjustments to each other's living habits occur naturally and without hostility. Focus on celebrating small domestic victories.
+        <strong>Private Sanctuary (House ${getHouseFromLagna("Leo", lagnaNum)}):</strong> Quiet domestic routines honor ${escapeHtml(subjectName)}'s ${nakshatra} Moon rhythm without external friction.
       </p>
       <div style="background:var(--surface-elevated);padding:8px 12px;border-radius:6px;font-size:11px;color:var(--gold);">
         ✦ <strong>Favorable Dates for Quiet Dinners & Retreat:</strong> August 6, 14, 21, 28 · <em>High emotional grounding.</em>
@@ -1220,7 +1212,7 @@ body {
         Active Transit: Mercury in Virgo (House ${getHouseFromLagna("Virgo", lagnaNum)} — Exalted) · Sub-Period: ${activeAntar} (${activeAntarSanskrit})
       </div>
       <p class="body-text" style="font-size:13.5px;margin-bottom:8px;">
-        <strong>Relationship Horizon:</strong> Superb mental clarity and empathetic communication. Any long-standing unresolved issues from earlier months are addressed with compassion, maturity, and laughter.
+        <strong>Exalted Mercury Clarity (House ${getHouseFromLagna("Virgo", lagnaNum)}):</strong> Honest empathetic dialogue resolves lingering friction under ${activeAntar} guidance.
       </p>
       <div style="background:var(--surface-elevated);padding:8px 12px;border-radius:6px;font-size:11px;color:var(--gold);">
         ✦ <strong>Favorable Dates for Clear Communication:</strong> September 3, 10, 18, 25 · <em>Optimal for signing joint agreements.</em>
@@ -1235,7 +1227,7 @@ body {
   ${headerRail("12-MONTH RADAR: MONTH 11 & 12 (OCT 2027 – NOV 2027)")}
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">Quarter 4: Annual Culmination & Golden Equilibrium</h2>
-    <p class="body-text" style="margin-bottom:14px;">Completing the 12-month cycle in unshakeable trust and sovereign marital harmony.</p>
+    <p class="body-text" style="margin-bottom:14px;">Completing ${escapeHtml(subjectName)}'s 12-month cycle with resilient ${d9Lagna} Navamsha harmony.</p>
 
     <!-- MONTH 11 -->
     <div class="luxury-card" style="margin-bottom:14px;border-left:4px solid var(--emerald);">
@@ -1247,7 +1239,7 @@ body {
         Active Transit: Sun in Libra (House ${getHouseFromLagna("Libra", lagnaNum)}) · Sub-Period: ${activeAntar} (${activeAntarSanskrit})
       </div>
       <p class="body-text" style="font-size:13.5px;margin-bottom:8px;">
-        <strong>Relationship Horizon:</strong> Festive celebrations with extended families solidify respect. Gifts are exchanged, family rituals honored, and both sides reaffirm genuine appreciation for the union.
+        <strong>Extended Family Unity (House ${getHouseFromLagna("Libra", lagnaNum)}):</strong> Festive gatherings cement mutual respect around your ${seventhSign} partnership axis.
       </p>
       <div style="background:var(--surface-elevated);padding:8px 12px;border-radius:6px;font-size:11px;color:var(--gold);">
         ✦ <strong>Favorable Dates for Festive Blessings:</strong> October 5, 12, 20, 27 · <em>High auspiciousness.</em>
@@ -1264,7 +1256,7 @@ body {
         Active Transit: Jupiter in Leo (House ${getHouseFromLagna("Leo", lagnaNum)}) trine 4th house · Sub-Period: ${activeAntar} (${activeAntarSanskrit})
       </div>
       <p class="body-text" style="font-size:13.5px;margin-bottom:8px;">
-        <strong>Relationship Horizon:</strong> The master crescendo of the 12-month journey. Deep spiritual gratitude, emotional invulnerability, and clear shared vision for long-term domestic prosperity.
+        <strong>Master Crescendo (${activeDasha}-${activeAntar}):</strong> Jupiter trining House ${getHouseFromLagna("Leo", lagnaNum)} seals domestic peace and ${lagnaLord}-backed longevity.
       </p>
       <div style="background:var(--surface-elevated);padding:8px 12px;border-radius:6px;font-size:11px;color:var(--gold);">
         ✦ <strong>Favorable Dates for Milestone Planning:</strong> November 4, 11, 19, 26 · <em>Peak matrimonial harmony.</em>
@@ -1322,24 +1314,24 @@ body {
   ${headerRail("CHAPTER 9: SHADBALA RELATIONSHIP VECTORS")}
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">Shadbala: Planetary Potency in Relationships</h2>
-    <p class="body-text" style="margin-bottom:16px;"><em>Shadbala</em> (Six-Fold Potency) quantifies whether a planet possesses the strength to deliver its promises without psychological weakness.</p>
+    <p class="body-text" style="margin-bottom:16px;"><em>Shadbala</em> (Six-Fold Potency) for ${escapeHtml(subjectName)} measures whether relationship significators possess true classical strength.</p>
 
     <div class="matrix-grid" style="grid-template-columns:repeat(2, 1fr);gap:12px;margin-bottom:16px;">
       <div class="luxury-card">
-        <div class="card-title">✦ VENUS (SHUKRA) SHADBALA: 5.2 RUPAS</div>
-        <p class="body-text" style="font-size:13px;">Exceeds minimum threshold (4.5 Rupas). Grants natural romantic resilience, aesthetic appreciation, and generous emotional reconciliation.</p>
+        <div class="card-title">✦ VENUS (SHUKRA · ${venusRashi.toUpperCase()}) SHADBALA: ${sbMap.Venus} RUPAS</div>
+        <p class="body-text" style="font-size:13px;">In House ${venusHouse} (${venusRashi}), Venus scores ${sbMap.Venus} Rupas, shaping romantic resilience, aesthetic harmony, and emotional reciprocity.</p>
       </div>
       <div class="luxury-card">
-        <div class="card-title">✦ JUPITER (GURU) SHADBALA: 6.8 RUPAS</div>
-        <p class="body-text" style="font-size:13px;">Extremely robust (1.2x threshold). Acts as an unyielding dharma shield, guiding matrimonial negotiations toward mutual honor and long-term peace.</p>
+        <div class="card-title">✦ JUPITER (GURU · ${jupiterRashi.toUpperCase()}) SHADBALA: ${sbMap.Jupiter} RUPAS</div>
+        <p class="body-text" style="font-size:13px;">Seated in House ${jupiterHouse} (${jupiterRashi}) at ${sbMap.Jupiter} Rupas, Guru acts as your dharmic relationship shield during ${activeDasha} cycles.</p>
       </div>
       <div class="luxury-card">
-        <div class="card-title">✦ MARS (MANGAL) SHADBALA: 4.8 RUPAS</div>
-        <p class="body-text" style="font-size:13px;">Balanced motional strength (Chesta Bala). Assertive without being destructive; ensures boundary defense without domestic tyranny.</p>
+        <div class="card-title">✦ MARS (MANGAL · ${marsRashi.toUpperCase()}) SHADBALA: ${sbMap.Mars} RUPAS</div>
+        <p class="body-text" style="font-size:13px;">In House ${marsHouse} (${marsRashi}) at ${sbMap.Mars} Rupas, Mars modulates passion and boundaries across your ${seventhSign} partnership axis.</p>
       </div>
       <div class="luxury-card">
-        <div class="card-title">✦ MOON (CHANDRA) SHADBALA: 5.6 RUPAS</div>
-        <p class="body-text" style="font-size:13px;">High directional and positional strength. Emotional immunity against external gossip, ensuring deep subconscious loyalty to spouse.</p>
+        <div class="card-title">✦ MOON (CHANDRA · ${moonRashi.toUpperCase()}) SHADBALA: ${sbMap.Moon} RUPAS</div>
+        <p class="body-text" style="font-size:13px;">Your ${moonRashi} Moon (${nakshatra}) holds ${sbMap.Moon} Rupas, governing emotional steadiness and subconscious trust with your companion.</p>
       </div>
     </div>
   </div>
@@ -1417,12 +1409,12 @@ body {
   ${headerRail("CHAPTER 12: BIO-WEARABLE ARCHITECTURE")}
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">Certified Gemstone & Rudraksha Architecture</h2>
-    <p class="body-text" style="margin-bottom:16px;">Electromagnetic bead therapy and bio-metallic gemstones designed to fortify Venus and Jupiter dispositors without adverse side-effects.</p>
+    <p class="body-text" style="margin-bottom:16px;">Bio-metallic &amp; Rudraksha prescriptions calibrated for ${escapeHtml(subjectName)}'s Venus in ${venusRashi} (House ${venusHouse}) and ${seventhSign} 7th lord ${seventhLord}.</p>
 
     <div class="luxury-card" style="margin-bottom:14px;">
       <div class="card-title">✦ PRIMARY MARITAL GEMSTONE: NATURAL AUSTRALIAN OPAL OR WHITE SAPPHIRE</div>
       <p class="body-text" style="margin-bottom:8px;">
-        Strengthens the reciprocal grace of Venus (Shukra). Harmonizes the nervous system, dissolves chronic relationship anxiety, and attracts dignified matrimonial proposals.
+        Strengthens Venus in ${venusRashi} (House ${venusHouse}) for ${lagnaRashi} Ascendant—easing ${saturnRashi} Saturn relationship tension and inviting dignified alliances.
       </p>
       <div style="display:grid;grid-template-columns:repeat(4, 1fr);gap:8px;margin-top:8px;">
         <div class="matrix-item"><span class="kicker">CARAT WEIGHT</span><div class="val" style="font-size:11px;">5.25 &ndash; 7.25 Ratti</div></div>
@@ -1435,8 +1427,8 @@ body {
     <div class="luxury-card">
       <div class="card-title">✦ SACRED BEAD COMBINATION: 2-MUKHI & 7-MUKHI RUDRAKSHA</div>
       <p class="body-text">
-        <strong>2-Mukhi (Ardhanareshwara):</strong> The divine unity of Shiva and Shakti. Dissolves internal duality, fear of intimacy, and misunderstandings between couples.<br/>
-        <strong>7-Mukhi (Mahalakshmi):</strong> Brings domestic prosperity, clears inherited ancestral debts, and stabilizes marital wealth.
+        <strong>2-Mukhi (Ardhanareshwara):</strong> Harmonizes ${moonRashi} Moon emotions with ${seventhSign} partnership flow.<br/>
+        <strong>7-Mukhi (Mahalakshmi):</strong> Supports ${escapeHtml(subjectName)}'s domestic prosperity across ${activeDasha}-${activeAntar} Dasha.
       </p>
       <div class="kicker" style="margin-top:10px;color:var(--gold);">WEAR ON PURE YELLOW OR RED SILK THREAD POST GAYATRI PURIFICATION.</div>
     </div>
@@ -1449,7 +1441,7 @@ body {
   ${headerRail("CHAPTER 13: FREE VEDIC UPAYAS & JAPA")}
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">Sacred Mantras, Dana & Daily Upayas</h2>
-    <p class="body-text" style="margin-bottom:16px;">Vedic remedies emphasize conscious karmic repayment (<em>Seva</em>) and mental reprogramming over costly commercial rituals.</p>
+    <p class="body-text" style="margin-bottom:16px;">Non-commercial Upayas for ${escapeHtml(subjectName)} (${lagnaRashi} Lagna · ${nakshatra}) rooted in conscious Seva and Japa.</p>
 
     <!-- 1. Shukra Beej Mantra -->
     <div class="luxury-card" style="margin-bottom:12px;">
@@ -1463,7 +1455,7 @@ body {
       <div class="phonetic-english">
         Om Shum Shukraya Namaha
       </div>
-      <p class="body-text" style="font-size:12px;margin-top:8px;">Chanted facing East during Shukra Hora. Radiates soft bio-magnetic harmony, resolving emotional rigidity and marital delays.</p>
+      <p class="body-text" style="font-size:12px;margin-top:8px;">Chanted facing East on Fridays during ${activeDasha} Dasha to harmonize ${venusRashi} Shukra in House ${venusHouse}.</p>
     </div>
 
     <!-- 2. Swayamvara Parvathi Mantra -->
@@ -1478,14 +1470,14 @@ body {
       <div class="phonetic-english" style="font-size:10px;">
         Om Hreem Yogini Yogini Yogeshwari Yoga Bhayankari Sakala Sthavara Jangamasya Mukha Hridayam Mama Vasham Akarshaya Akarshaya Namaha
       </div>
-      <p class="body-text" style="font-size:12px;margin-top:8px;">Recited 21 times daily post bath to invoke Parvati Devi's grace for attracting an authentic, noble life partner.</p>
+      <p class="body-text" style="font-size:12px;margin-top:8px;">Recited 21 times daily to invoke Devi Parvati's grace for your ${seventhSign} alliance (${darakaraka.planet} Darakaraka).</p>
     </div>
 
     <!-- 3. Free Dana & Seva -->
     <div class="luxury-card">
       <div class="card-title">3. FREE DANA & NATURE SEVA (NO COST)</div>
       <p class="body-text" style="font-size:12.5px;">
-        Offer white grains or soaked rice to birds on Friday mornings. Sponsoring education or daily meals for underprivileged girl children clears ancient Venusian karmic blocks faster than commercial fire rituals.
+        Offer white grains on Friday mornings and support girls' education to purify ${venusRashi} Venus and ${d9Lagna} D-9 Navamsha blocks.
       </p>
     </div>
   </div>
@@ -1497,7 +1489,7 @@ body {
   ${headerRail("CHAPTER 14: STRATEGIC ACTION BLUEPRINT & VASTU")}
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">Executive Action Cheat Sheet & Astro-Vastu</h2>
-    <p class="body-text" style="margin-bottom:14px;">Consolidated, high-yield summary of your core timing, auspicious dates, bio-remedies, and sacred bedroom architecture.</p>
+    <p class="body-text" style="margin-bottom:14px;">Consolidated relationship summary for ${escapeHtml(subjectName)}: ${lagnaRashi} Lagna, ${seventhSign} 7th house, and ${d9Lagna} D-9 axis.</p>
 
     <!-- Consolidated 1-Page Action Cheat Sheet -->
     <div class="luxury-card" style="border:2px solid var(--border-gold-strong);background:var(--surface-elevated);margin-bottom:12px;">

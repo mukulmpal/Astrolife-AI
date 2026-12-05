@@ -30,12 +30,11 @@ import { calculateAshtakavarga } from "../../astro-engine/ashtakavarga";
 import { calculateShadbala } from "../../astro-engine/shadbala";
 import { detectYogas } from "../../astro-engine/yogas";
 import type { PackageDossierOptions } from "../package-dossier-html-generator";
-import { getPlanetLon, getSeekerAge, resolveGender } from "../dossier-shared-helpers";
+import { getActiveDashaState, getGenderLateralizationSafe, getPlanetLon, getSeekerAge, resolveGender } from "../dossier-shared-helpers";
 import {
   ALL_RASHIS,
   ALL_NAKSHATRAS,
   RASHI_LORDS,
-  getGenderLateralization,
   getDynamicGemstonePrescription,
   getSignLord,
   houseFromLagna,
@@ -303,36 +302,18 @@ export function generateRajaYogaWealthDossierHTML(
   const pada = moonP?.pada || 1;
 
   const resolvedGender = resolveGender(options, chart);
-  const subjectGender = (resolvedGender || "male").toLowerCase();
-  const lat = getGenderLateralization(resolvedGender);
-  const gemPrescription = getDynamicGemstonePrescription(lagnaRashi, subjectGender);
+  const subjectGender = resolvedGender || "neutral";
+  const lat = getGenderLateralizationSafe(resolvedGender);
+  const gemPrescription = getDynamicGemstonePrescription(lagnaRashi, resolvedGender);
   const seekerAge = getSeekerAge(chart.dob);
   const seekerAgeStr = typeof seekerAge === "number" ? `${seekerAge} years` : "Recorded";
 
-  // Real-Time Dynamic Vimshottari Dasha Engine
-  const now = new Date();
-  const activeMD = chart.dashas?.find((d) => {
-    const s = new Date(d.start);
-    const e = new Date(d.end);
-    return now >= s && now <= e;
-  }) || chart.dashas?.find((d) => d.active) || chart.dashas?.[0];
-
-  const activeDasha = activeMD?.planet || "Rahu";
-
-  let adSeq: DashaEntry[] = [];
-  try {
-    adSeq = buildAntarDasha(activeDasha, new Date(activeMD.start), activeMD.yrs);
-  } catch {
-    adSeq = chart.antardasha || [];
-  }
-
-  const activeAD = adSeq.find((ad) => {
-    const s = new Date(ad.start);
-    const e = new Date(ad.end);
-    return now >= s && now <= e;
-  }) || adSeq.find((ad) => ad.active) || adSeq?.[0];
-
-  const activeAntar = activeAD?.planet || "Mercury";
+  // Real-Time Dynamic Vimshottari Dasha Engine (Safe across empty/expired dashas)
+  const dashaState = getActiveDashaState(chart);
+  const activeDasha = dashaState.activeDasha;
+  const activeAntar = dashaState.activeAntar;
+  const activeAD = dashaState.activeAD;
+  const adSeq = dashaState.adSeq;
 
   // Jaimini Karakas calculation
   let charaKarakas: ReturnType<typeof calculateKarakas> = [];
@@ -965,7 +946,7 @@ body {
         </div>
         <div class="matrix-item">
           <span class="kicker">SARVASHTAKAVARGA (SAV 11TH HOUSE)</span>
-          <div class="val" style="color:var(--gold-bright);">${savH11} Bindus (Realized Gains · Net +${netWealthRetention} Surplus)</div>
+          <div class="val" style="color:var(--gold-bright);">${savH11} Bindus (Realized Gains · ${netWealthRetention >= 0 ? `Net +${netWealthRetention} Surplus` : `${Math.abs(netWealthRetention)} Bindu Deficit (${netWealthRetention})`})</div>
         </div>
         <div class="matrix-item">
           <span class="kicker">CURRENT OPERATING DASHA</span>
@@ -1001,7 +982,7 @@ body {
       </div>
       <div class="metric-box">
         <div class="label">SAV RETENTION SURPLUS</div>
-        <div class="val" style="color:var(--emerald-bright);">+${netWealthRetention} Bindus</div>
+        <div class="val" style="color:var(--emerald-bright);">${retentionLabel} Bindus</div>
       </div>
       <div class="metric-box">
         <div class="label">AMK MONETIZATION</div>
@@ -1053,25 +1034,25 @@ body {
   ${headerRail("CHAPTER 1: PAST FINANCIAL VALIDATION")}
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">Past Financial &amp; Career Validation</h2>
-    <p class="body-text" style="margin-bottom:12px;">Validating your lived reality through exact Vimshottari Dasha mechanics and planetary transits.</p>
+    <p class="body-text" style="margin-bottom:12px;">Validating ${subjectName}'s financial chronology through ${lagnaRashi} Lagna (${lagnaLord} Lagnesh) and ${activeDasha}-${activeAntar} Vimshottari shifts.</p>
 
     <div class="luxury-card" style="margin-bottom:10px;">
       <div class="card-title">
-        <span>✦ 2022 &ndash; 2024: STRUCTURAL FOUNDATION &amp; RESTRUCTURING</span>
+        <span>✦ PRIOR CONSOLIDATION WINDOW (${dashaState.mdStartYear}&ndash;${dashaState.mdStartYear + 2}): STRUCTURAL FOUNDATION</span>
         <span class="tag-badge tag-gold">KARMIC CRUCIBLE</span>
       </div>
       <p class="body-text">
-        During this foundational phase, Indu Lagna lord <strong>${induLord}</strong> (placed in ${induLordPd?.sign || induSign}, ${ordinal(induLordPd?.house || induH)} house) demanded disciplined patience and structural pruning. You were pushed to eliminate low-leverage commitments and build durable core systems.
+        During early chapters of your ${activeDasha} cycle, Indu Lagna lord <strong>${induLord}</strong> (placed in ${induLordPd?.sign || induSign}, ${ordinal(induLordPd?.house || induH)} house) demanded disciplined patience for ${lagnaRashi} Ascendant, stripping away low-leverage commitments so durable assets could form.
       </p>
     </div>
 
     <div class="luxury-card" style="margin-bottom:10px;">
       <div class="card-title">
-        <span>✦ 2024 &ndash; EARLY 2025: STRATEGIC PIVOT &amp; CONSOLIDATION</span>
+        <span>✦ RECENT TRANSITION (${new Date().getFullYear() - 1}&ndash;${new Date().getFullYear()}): STRATEGIC CONSOLIDATION</span>
         <span class="tag-badge tag-emerald">TRANSITION MASTERY</span>
       </div>
       <p class="body-text">
-        As planetary periods shifted, a decisive strategic pivot occurred toward independent authority and specialized skill equity. Investments in core capabilities cleared prior bottlenecks for scalable growth.
+        As transit Jupiter and Saturn re-angled relative to your natal ${moonRashi} Moon (${nakshatra}) and 10th lord ${hLords[10]}, ${subjectName}'s focus pivoted toward independent ${hLords[10]}-driven authority and specialized equity accumulation.
       </p>
     </div>
 
@@ -1081,7 +1062,7 @@ body {
         <span class="tag-badge tag-emerald">ACTIVE WEALTH HARVEST</span>
       </div>
       <p class="body-text">
-        Operating under <strong>${activeDasha} &ndash; ${activeAntar}</strong> alongside Amatyakaraka <strong>${amatyakaraka.planet}</strong> in ${amatyakaraka.sign} (${ordinal(amkH)} house), your disciplined foundations convert into measurable commercial authority and scalable income streams.
+        Operating under <strong>${activeDasha} &ndash; ${activeAntar}</strong> alongside Amatyakaraka <strong>${amatyakaraka.planet}</strong> in ${amatyakaraka.sign} (${ordinal(amkH)} house), your ${savH11}-bindu Labha Bhava converts specialized expertise into compounding cashflow.
       </p>
     </div>
   </div>
@@ -1252,10 +1233,17 @@ ${d1TableRowsHtml}
       <div class="luxury-card" style="margin-bottom:0;">
         <div class="card-title" style="color:var(--emerald-bright);">✦ CHANDRA HORA (CANCER · LIQUID FLOW)</div>
         <p class="body-text" style="margin-bottom:6px;">
-          <strong>Occupants: Jupiter (Exalted!), Moon (Own!), Saturn, Mars, Sun</strong>
+          <strong>Occupants: ${(() => {
+            const chandra = d2Chart?.planets?.filter((p) => p.sign === "Cancer").map((p) => p.planet) || [];
+            if (chandra.length > 0) return chandra.join(", ");
+            const even = Object.entries(chart.planets || {})
+              .filter(([, pd]) => pd && (SIGN_NAMES.indexOf(pd.sign || "") + 1) % 2 === 0)
+              .map(([pn]) => pn);
+            return even.length ? even.join(", ") : "Unoccupied (Governed by Moon in " + moonRashi + ")";
+          })()}</strong>
         </p>
         <p class="body-text">
-          Chandra Hora governs capital preservation, real estate, liquid bank reserves, and compound interest. With Jupiter exalted and Moon in its own sign in Chandra Hora, your chart possesses exceptional financial defense mechanisms. Money once accumulated is protected against speculative waste.
+          Chandra Hora governs capital preservation, real estate, and liquid reserves for ${subjectName}. Anchored by Moon in ${moonRashi} (${ordinal(moonP?.house || 1)} house) and 4th lord ${hLords[4]} (${hSigns[4]}), savings compound cleanly when protected from emotional speculation.
         </p>
       </div>
     </div>
@@ -1263,7 +1251,7 @@ ${d1TableRowsHtml}
     <div class="luxury-card">
       <div class="card-title">✦ THE CASHFLOW DUALITY BLUEPRINT</div>
       <p class="body-text">
-        <strong>The Golden Formula:</strong> Generate through Surya Hora (intellectual property, executive advisory, core craft), and store through Chandra Hora (precious metals, blue-chip assets, debt-free real estate). This dual harmony prevents feast-or-famine cycles.
+        <strong>${subjectName}'s Golden Formula:</strong> Generate active cashflow via Surya Hora (${hSigns[10]} 10th-house ${hLords[10]} authority) and preserve equity inside Chandra Hora (${hSigns[2]} 2nd-house ${hLords[2]} reserves, ${savH2} SAV bindus).
       </p>
     </div>
   </div>
@@ -1283,7 +1271,7 @@ ${d1TableRowsHtml}
         In Jaimini Shastra, the <em>Amatyakaraka</em> (planet with the second highest degree) represents the primary vehicle of vocation, professional standing, and cashflow creation. Your AmK is <strong>${amatyakaraka.planet}</strong> in ${amatyakaraka.sign} (${ordinal(amkH)} house).
       </p>
       <p class="body-text">
-        Your commercial edge activates when you translate specialized mastery into structured, high-leverage offerings—operating as an independent strategist, founder, or trusted executive advisor.
+        For ${withArticle(lagnaRashi)} native, ${amatyakaraka.planet} in ${amatyakaraka.sign} activates peak commercial edge when translated into structured ${hSigns[10]}-ruled enterprise under ${activeDasha} Mahadasha.
       </p>
     </div>
 
@@ -1377,51 +1365,35 @@ ${d1TableRowsHtml}
   ${headerRail("CHAPTER 8: THE RAJA YOGA LEDGER")}
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">Confirmed Classical Raja Yogas</h2>
-    <p class="body-text" style="margin-bottom:10px;">Deterministic verification of primary power yogas confirmed present in your birth chart.</p>
+    <p class="body-text" style="margin-bottom:10px;">Deterministic verification of primary power yogas confirmed in ${subjectName}'s ${lagnaRashi} birth chart.</p>
 
+    ${(() => {
+      const top4 = presentYogas.slice(0, 4);
+      if (top4.length > 0) {
+        return top4.map((y, idx) => `
     <div class="luxury-card" style="margin-bottom:8px;">
       <div class="card-title">
-        <span>1. GAJAKESARI YOGA (SCORE: 90 / 100 · RARE)</span>
-        <span class="tag-badge tag-emerald">IMPERIAL STATURE</span>
+        <span>${idx + 1}. ${escapeHtml(y.name.toUpperCase())} (SCORE: ${y.score} / 100${y.rare ? " · RARE" : ""})</span>
+        <span class="tag-badge ${idx === 0 ? "tag-emerald" : "tag-gold"}">${escapeHtml(y.category.toUpperCase())}</span>
       </div>
       <p class="body-text" style="font-size:11.5px;">
-        <strong>Mechanism:</strong> Jupiter in Scorpio occupying the 4th Kendra from the natal Moon in Leo.<br/>
-        <strong>Manifestation:</strong> Unshakeable social respect, intellectual integrity, protection from public scandal, and natural elevation into advisory authority.
+        <strong>Mechanism (${lagnaRashi} Chart · ${y.planets.length ? y.planets.join(", ") : lagnaLord}):</strong> ${escapeHtml(y.description)}<br/>
+        <strong>Manifestation for ${subjectName}:</strong> ${escapeHtml(y.impact)}
       </p>
-    </div>
-
+    </div>`).join("\n");
+      }
+      return `
     <div class="luxury-card" style="margin-bottom:8px;">
       <div class="card-title">
-        <span>2. MAHA PARIVARTANA RAJA YOGA (SCORE: 76 / 100)</span>
-        <span class="tag-badge tag-gold">FORTUNE EXCHANGE</span>
+        <span>1. LAGNESH ${lagnaLord.toUpperCase()} &amp; DHANA-BHAVA ${hLords[2].toUpperCase()} ALLIANCE</span>
+        <span class="tag-badge tag-emerald">FOUNDATIONAL STRENGTH</span>
       </div>
       <p class="body-text" style="font-size:11.5px;">
-        <strong>Mechanism:</strong> 9th lord of fortune (Venus) in 10th house, while 10th lord of career (Mercury) is in 9th house.<br/>
-        <strong>Manifestation:</strong> The supreme Parashari combination connecting righteousness and professional authority. Guarantees sudden breakthroughs during Mercury and Venus sub-periods.
+        <strong>Mechanism:</strong> Lagna lord ${lagnaLord} (${ordinal(chart.planets?.[lagnaLord]?.house || 1)} house) coordinates with 2nd lord ${hLords[2]} and 11th lord ${hLords[11]} (${savH11} SAV bindus).<br/>
+        <strong>Manifestation for ${subjectName}:</strong> Steady self-earned capital growth activated through ${activeDasha} Mahadasha discipline.
       </p>
-    </div>
-
-    <div class="luxury-card" style="margin-bottom:8px;">
-      <div class="card-title">
-        <span>3. SUN IN 10TH BHAVA (DIGBALA RAJA YOGA · SCORE: 80 / 100)</span>
-        <span class="tag-badge tag-gold">DIRECTIONAL SUPREMACY</span>
-      </div>
-      <p class="body-text" style="font-size:11.5px;">
-        <strong>Mechanism:</strong> The Sun placed directly in the 10th house of governance and public status.<br/>
-        <strong>Manifestation:</strong> Natural executive presence. Immunity to career irrelevance. You command rooms effortlessly and thrive in leadership roles.
-      </p>
-    </div>
-
-    <div class="luxury-card" style="margin-bottom:8px;">
-      <div class="card-title">
-        <span>4. SIMHASANA YOGA &amp; KAHALA YOGA (COMBINED SCORE: 76 / 100)</span>
-        <span class="tag-badge tag-gold">EXECUTIVE COMMAND</span>
-      </div>
-      <p class="body-text" style="font-size:11.5px;">
-        <strong>Mechanism:</strong> Benefic strength concentrated across Kendra houses linked with Lagna lord.<br/>
-        <strong>Manifestation:</strong> Ability to manage large teams, command organizational loyalty, and hold executive titles without being micromanaged.
-      </p>
-    </div>
+    </div>`;
+    })()}
   </div>
   ${footerRail("Raja Yoga Ledger", 10)}
 </section>
@@ -1546,7 +1518,7 @@ ${d1TableRowsHtml}
       </div>
       <div class="metric-box">
         <div class="label">NET WEALTH SURPLUS</div>
-        <div class="val" style="color:var(--gold-bright);">+${netWealthRetention} Surplus</div>
+        <div class="val" style="color:var(--gold-bright);">${netWealthRetention >= 0 ? `+${netWealthRetention} Surplus` : `${Math.abs(netWealthRetention)} Bindu Deficit (${netWealthRetention})`}</div>
       </div>
     </div>
 
@@ -1690,31 +1662,31 @@ ${shadbalaRowsHtml}
 
     <div class="luxury-card" style="margin-bottom:8px;">
       <div class="card-title">
-        <span>✦ UPCOMING: RAHU &ndash; KETU (NOV 2027 &ndash; DEC 2028)</span>
+        <span>✦ SUB-CYCLE CONSOLIDATION: ${activeDasha.toUpperCase()} &ndash; ${(adSeq[1]?.planet || "NEXT").toUpperCase()}</span>
         <span class="tag-badge tag-amber">PORTFOLIO CONSOLIDATION</span>
       </div>
       <p class="body-text" style="font-size:11.8px;">
-        A 13-month phase of internal auditing, debt elimination, and pruning unproductive partnerships. Avoid major risky loans during this period; focus on refining internal operating efficiencies.
+        Internal auditing phase for ${subjectName}: prune unproductive ${hSigns[6]} 6th-house liabilities, refine cashflow buffers around ${hLords[11]} (${hSigns[11]}), and avoid impulsive leverage.
       </p>
     </div>
 
     <div class="luxury-card" style="margin-bottom:8px;">
       <div class="card-title">
-        <span>✦ UPCOMING: RAHU &ndash; VENUS (DEC 2028 &ndash; DEC 2031)</span>
-        <span class="tag-badge tag-emerald">PEAK LUXURY &amp; ACCUMULATION</span>
+        <span>✦ BENEFIC SUB-EXPANSION: ${activeDasha.toUpperCase()} &ndash; ${hLords[9].toUpperCase()} (9TH BHAGYA LORD)</span>
+        <span class="tag-badge tag-emerald">PEAK ASSET ACCUMULATION</span>
       </div>
       <p class="body-text" style="font-size:11.8px;">
-        A 36-month golden era. Venus governs your 2nd house of treasury and sits in the 10th house of career. Real estate purchases, sovereign lifestyle upgrades, high-margin product scale, and generational wealth compounding.
+        Anchored by 2nd lord <strong>${hLords[2]}</strong> (${hSigns[2]}) and 9th lord <strong>${hLords[9]}</strong> (${hSigns[9]}), this chapter favors ${lagnaRashi} asset compounding, real estate reserves, and intellectual property scale.
       </p>
     </div>
 
     <div class="luxury-card">
       <div class="card-title">
-        <span>✦ LONG RANGE: JUPITER MAHADASHA (2035 &ndash; 2051)</span>
-        <span class="tag-badge tag-gold">INSTITUTIONAL PATRIARCH</span>
+        <span>✦ LONG-RANGE MATURITY: BEYOND ${dashaState.mdEndYear}</span>
+        <span class="tag-badge tag-gold">INSTITUTIONAL STEWARDSHIP</span>
       </div>
       <p class="body-text" style="font-size:11.8px;">
-        Transition from active builder to senior institutional advisor, board director, and respected investor. Wealth flows through equity dividends and trusted stewardship.
+        Following ${dashaState.mdEndYear}, ${subjectName} transitions from hands-on operator to senior steward backed by ${amatyakaraka.planet} (${amatyakaraka.sign}) and ${induSign} Indu Lagna durability.
       </p>
     </div>
   </div>
@@ -1993,17 +1965,17 @@ ${shadbalaRowsHtml}
   ${headerRail("CHAPTER 17: SACRED WEALTH MANTRAS")}
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">Sacred Wealth Mantras &amp; Free Seva</h2>
-    <p class="body-text" style="margin-bottom:10px;">Vedic bio-magnetic resonance formulas formatted in Devanagari, IAST, and Phonetic English.</p>
+    <p class="body-text" style="margin-bottom:10px;">Vedic bio-magnetic resonance formulas tailored for ${subjectName}'s ${hSigns[2]} Dhana (${hLords[2]}) and ${hSigns[9]} Bhagya (${hLords[9]}) axis.</p>
 
     <div class="luxury-card" style="margin-bottom:10px;">
       <div class="card-title" style="color:var(--gold-bright);">1. MAHALAKSHMI DHANA BEEJ MANTRA · 108&times; FRIDAY DAWN</div>
       <div class="mantra-block">
         <div class="mantra-devanagari">ॐ श्रीं ह्रीं क्लीं त्रिभुवन महालक्ष्म्यै अस्मांक दारिद्र्य नाशय प्रचुर धन देहि देहि क्लीं ह्रीं श्रीं ॐ ॥</div>
         <div class="mantra-iast">Oṁ Śrīṁ Hrīṁ Klīṁ Tribhuvana Mahālakṣmyai Asmākaṁ Dāridrya Nāśaya Pracura Dhana Dehi Dehi Klīṁ Hrīṁ Śrīṁ Oṁ ॥</div>
-        <div class="mantra-phonetic">Om Shreem Hreem Kleem Tribhuvana Mahalakshmyai Asmakam Daridrya Nashaya Prachura Dhana Dehi Dehi Kleem Hreem Shreem Om</div>
+        <div class="phonetic-english">Om Shreem Hreem Kleem Tribhuvana Mahalakshmyai Asmakam Daridrya Nashaya Prachura Dhana Dehi Dehi Kleem Hreem Shreem Om</div>
       </div>
       <p class="body-text" style="font-size:11.5px;">
-        Chanted facing East during Shukra Hora. Directly connects the 9th house of fortune (Venus) with your liquid treasury, dissolving ancestral karmic debts and expanding financial capacity.
+        Chanted facing East during Shukra Hora to harmonize your ${hSigns[9]} 9th lord <strong>${hLords[9]}</strong> with your ${hSigns[2]} treasury (${hLords[2]}), dissolving karmic cashflow friction during ${activeDasha} Dasha.
       </p>
     </div>
 
@@ -2012,17 +1984,17 @@ ${shadbalaRowsHtml}
       <div class="mantra-block">
         <div class="mantra-devanagari">ॐ यक्षाय कुबेराय वैश्रवणाय धनधान्याधिपतये धनधान्यसमृद्धिं मे देहि दापय स्वाहा ॥</div>
         <div class="mantra-iast">Oṁ Yakṣāya Kuberāya Vaiśravaṇāya Dhanadhānyādhipataye Dhanadhānyasamṛddhiṁ Me Dehi Dāpaya Svāhā ॥</div>
-        <div class="mantra-phonetic">Om Yakshaya Kuberaya Vaishravanaya Dhanadhanyadhipataye Dhanadhanyasamriddhim Me Dehi Dapaya Swaha</div>
+        <div class="phonetic-english">Om Yakshaya Kuberaya Vaishravanaya Dhanadhanyadhipataye Dhanadhanyasamriddhim Me Dehi Dapaya Swaha</div>
       </div>
       <p class="body-text" style="font-size:11.5px;">
-        Energizes the North Zone of your workspace. Establishes mental order, attracts lucrative high-ticket contracts, and seals unauthorized wealth leakages.
+        Energizes the North Zone of ${subjectName}'s workspace around your ${savH11}-bindu ${hSigns[11]} Labha Bhava, protecting liquidity and sealing unauthorized leakages.
       </p>
     </div>
 
     <div class="luxury-card">
       <div class="card-title">3. FREE DANA &amp; NATURE SEVA (ZERO COST)</div>
       <p class="body-text">
-        <strong>${lagnaLord} Seva:</strong> Offer green fodder or fresh food to cows and support educational materials for underprivileged students. Humble, consistent generosity clears commercial bottlenecks faster than expensive rituals.
+        <strong>${lagnaLord} Seva (${lagnaRashi} Lagnesh):</strong> ${lagnaLord === "Mercury" ? "Offer fresh green vegetables or fodder to cattle and support educational notebooks" : lagnaLord === "Saturn" ? "Serve cooked warm meals or black sesame to laborers on Saturdays" : lagnaLord === "Jupiter" ? "Donate yellow chana dal, books, or saffron-spiced prasad on Thursdays" : lagnaLord === "Mars" ? "Share sweet pomegranate or red lentils with workers on Tuesdays" : "Offer wholesome grains and support children's education consistently"}.
       </p>
     </div>
   </div>
@@ -2034,7 +2006,7 @@ ${shadbalaRowsHtml}
   ${headerRail("CHAPTER 18: ACTION CHEAT SHEET & VASTU")}
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">Executive Action Cheat Sheet &amp; Astro-Vastu</h2>
-    <p class="body-text" style="margin-bottom:10px;">Screenshot-worthy summary of your core wealth windows, bio-catalysts, and Kuber spatial alignment.</p>
+    <p class="body-text" style="margin-bottom:10px;">Consolidated wealth summary for ${subjectName} (${lagnaRashi} Lagna · ${activeDasha}-${activeAntar} period · ${savH11} Labha Bindus).</p>
 
     <!-- Consolidated 1-Page Action Cheat Sheet -->
     <div class="luxury-card" style="border:2px solid var(--border-gold-strong);background:var(--surface-elevated);margin-bottom:10px;">
@@ -2062,7 +2034,7 @@ ${shadbalaRowsHtml}
         </div>
         <div>
           <span class="kicker">SAV LABHA RETENTION</span>
-          <div style="color:var(--gold-bright);font-weight:700;">${savH11} Points (11th H) vs ${savH12} Points (12th H) · Net +${netWealthRetention} Surplus</div>
+          <div style="color:var(--gold-bright);font-weight:700;">${savH11} Points (11th H) vs ${savH12} Points (12th H) · ${netWealthRetention >= 0 ? `Net +${netWealthRetention} Surplus` : `${Math.abs(netWealthRetention)} Bindu Deficit (${netWealthRetention})`}</div>
         </div>
       </div>
     </div>
@@ -2071,7 +2043,7 @@ ${shadbalaRowsHtml}
     <div class="luxury-card" style="margin-bottom:8px;">
       <div class="card-title">✦ NORTH (N) ZONE: KUBER'S TREASURY VAULT</div>
       <p class="body-text" style="font-size:11.8px;">
-        Governed by Mercury and Lord Kubera. Keep this zone pristine, luminous, and open. Never store heavy junk, red objects, or fire elements here. Placing your safe, active trading desk, or a lush green plant in North accelerates lucrative inbound opportunities.
+        Governed by Mercury and Lord Kubera for your ${hSigns[2]} Dhana (${hLords[2]}) and ${hSigns[11]} Labha (${hLords[11]}) axis. Keep this zone luminous and clutter-free; placing your active workspace or green plant north empowers ${subjectName}'s inbound gains.
       </p>
     </div>
 
@@ -2093,7 +2065,7 @@ ${shadbalaRowsHtml}
   ${headerRail("SHASTRA CERTIFICATION & AUTHENTICITY SEAL")}
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">Certificate of Astrological Authenticity</h2>
-    <p class="body-text" style="margin-bottom:16px;">Deterministic verification affirming strict mathematical compliance with classical Shastras.</p>
+    <p class="body-text" style="margin-bottom:16px;">Deterministic Shastric compliance record issued for ${subjectName} (${lagnaRashi} Lagna · Indu ${induSign} · ${activeDasha} MD).</p>
 
     <div style="background:var(--surface);border:2px solid var(--border-gold-strong);border-radius:10px;padding:26px;text-align:center;">
       <div style="font-family:'Cormorant Garamond',serif;font-size:22px;font-weight:700;color:var(--gold-bright);margin-bottom:8px;">

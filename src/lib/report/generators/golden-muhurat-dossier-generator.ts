@@ -23,7 +23,7 @@
 
 import type { ChartData } from "../../astro-engine/calculations";
 import type { PackageDossierOptions } from "../package-dossier-html-generator";
-import { getActiveDashaState, getSeekerAge, resolveGender } from "../dossier-shared-helpers";
+import { getActiveDashaState, getGenderLateralizationSafe, getSeekerAge, resolveGender } from "../dossier-shared-helpers";
 import { calculatePanchang, type PanchangResult } from "../../astro-engine/panchang";
 import { scanAuspiciousMuhurats, type MuhuratWindow } from "../../astro-engine/muhurat";
 import {
@@ -32,7 +32,6 @@ import {
   ALL_RASHIS,
   RASHI_LORDS,
   calculateTaraBala,
-  getGenderLateralization,
   getPlanetHousesOwned,
   getSignLord,
   houseFromLagna,
@@ -702,7 +701,7 @@ export function generateGoldenMuhuratDossierHTML(
     <div class="kicker">EXECUTIVE SUMMARY &middot; THE TIME QUANTUM</div>
     <h2 class="display-l" style="margin-bottom:6px;">The Astrological Physics of Auspicious Timing</h2>
     <p class="body-text" style="margin-bottom:12px;">
-      In classical Jyotish, birth charts indicate <em>potential</em>, but electional timing (<em>Muhurat</em>) governs <em>activation</em>. Initiating an endeavor at an afflicted cosmic moment is akin to launching a vessel into a hurricane; selecting an auspicious window (<em>Shubha Muhurat</em>) leverages the universal gravitational currents to ensure stability, growth, and long-term triumph.
+      For ${subjectName} (${lagnaRashi} Lagna · ${nakshatra} Moon), Muhurat election unlocks hidden ${lagnesh} potential during ${activeDasha}-${activeAntar}—avoiding adverse cosmic tides so contracts anchor durability.
     </p>
 
     <!-- 3 Core Mandates -->
@@ -711,21 +710,21 @@ export function generateGoldenMuhuratDossierHTML(
         <div class="kicker" style="color:var(--gold-bright);">1. THE 5-LIMB FOUNDATION</div>
         <div style="font-weight:700;font-size:11.5px;color:var(--ivory);margin:3px 0;">Pancha-Anga Synchronization</div>
         <p class="body-text" style="font-size:9.5px;">
-          Tithi (Lunar Phase), Vara (Solar Day), Nakshatra (Lunar Mansion), Yoga (Angular Sum), and Karana (Half-Tithi) must harmonize with the native's natal chart to prevent cellular discord.
+          Tithi, Vara (${sovereignInfo.day}), Nakshatra, Yoga, and Karana must synchronize with your ${lagnaRashi} Lagnesh ${lagnesh} and ${moonRashi} Moon.
         </p>
       </div>
       <div class="luxury-card" style="border-top:3px solid var(--teal-bright);">
         <div class="kicker" style="color:var(--teal-bright);">2. PERSONALIZED TARA BALA</div>
         <div style="font-weight:700;font-size:11.5px;color:var(--ivory);margin:3px 0;">The 9-Star Filter</div>
         <p class="body-text" style="font-size:9.5px;">
-          A universally auspicious muhurat can be toxic if it falls into your natal <em>Vipat</em> (Danger), <em>Pratyak</em> (Obstacle), or <em>Naidhana</em> (Destruction) Tara. Every window is cross-verified against your ${nakshatra} Moon.
+          Every candidate Muhurat is screened from your ${nakshatra} Janma star so Vipat (#3), Pratyak (#5), and Naidhana (#7) traps are blocked.
         </p>
       </div>
       <div class="luxury-card" style="border-top:3px solid var(--ruby-bright);">
         <div class="kicker" style="color:var(--ruby-bright);">3. DOSHA MITIGATION</div>
         <div style="font-weight:700;font-size:11.5px;color:var(--ivory);margin:3px 0;">Strict Panchaka &amp; Rahu Shield</div>
         <p class="body-text" style="font-size:9.5px;">
-          Avoidance of Rahu Kaal, Yamaganda, Gulika, and the 5 lethal Panchakas (Mrityu, Agni, Raja, Chora, Roga) guarantees that zero hidden vulnerabilities compromise your commercial or domestic contracts.
+          Blocking ${sovereignInfo.day} Rahu Kaal (${sovereignInfo.rahuKaal}), Ashtama Chandra (${ashtamaSign}), and lethal Panchakas shields ${subjectName}'s agreements.
         </p>
       </div>
     </div>
@@ -782,7 +781,7 @@ export function generateGoldenMuhuratDossierHTML(
     <div class="kicker">PANCHA-ANGA FOUNDATIONS</div>
     <h2 class="display-l" style="margin-bottom:6px;">The 5 Cosmic Limbs of Vedic Time</h2>
     <p class="body-text" style="margin-bottom:12px;">
-      Every micro-second of cosmic reality is divided into five vital components (<em>Pancha-Anga</em>). Each limb governs a distinct physiological and karmic dimension of human consciousness.
+      Evaluating ${subjectName}'s five Pancha-Anga dimensions relative to ${lagnaRashi} Lagna (${lagnesh}) and ${moonRashi} Moon (${nakshatra}):
     </p>
 
     <!-- 5 Limbs Breakdown -->
@@ -791,7 +790,7 @@ export function generateGoldenMuhuratDossierHTML(
         <div class="kicker" style="color:var(--gold-bright);">1. TITHI (LUNAR DAY) &middot; ELEMENT WATER (JALA)</div>
         <div style="font-weight:700;font-size:11px;color:var(--ivory);margin:2px 0;">Governs: Wealth, Liquid Prosperity &amp; Taste</div>
         <p class="body-text" style="font-size:9.5px;">
-          Tithi is the angular separation of 12° between the Sun and the Moon. Auspicious tithis (Nanda, Bhadra, Jaya, Purna) catalyze commercial wealth. Rikta tithis (4th, 9th, 14th) must be avoided for constructive beginnings, reserved only for surgical or destructive cleansing actions.
+          12° Sun-Moon phases: Nanda, Bhadra, Jaya, and Purna favor your ${moonRashi} lunar rhythm, while Rikta tithis (4/9/14) are avoided for permanent launches.
         </p>
       </div>
 
@@ -799,7 +798,7 @@ export function generateGoldenMuhuratDossierHTML(
         <div class="kicker" style="color:var(--ruby-bright);">2. VARA (SOLAR WEEKDAY) &middot; ELEMENT FIRE (AGNI)</div>
         <div style="font-weight:700;font-size:11px;color:var(--ivory);margin:2px 0;">Governs: Longevity, Physical Vitality &amp; Energy</div>
         <p class="body-text" style="font-size:9.5px;">
-          Ruled by the planetary day-lord. Sunday (Sun), Tuesday (Mars), and Saturday (Saturn) carry intense, fierce, or contractual weight. Wednesday (Mercury) and Thursday (Jupiter) are universal days for contracts and alliances, aligning with your ${lagnaRashi} constitution.
+          ${sovereignInfo.day} (${lagnesh}) serves as your anchor weekday, while Thursday Jupiter &amp; Wednesday Mercury support formal contracts for ${lagnaRashi} Ascendant.
         </p>
       </div>
 
@@ -807,7 +806,7 @@ export function generateGoldenMuhuratDossierHTML(
         <div class="kicker" style="color:var(--teal-bright);">3. NAKSHATRA (LUNAR MANSION) &middot; ELEMENT AIR (VAYU)</div>
         <div style="font-weight:700;font-size:11px;color:var(--ivory);margin:2px 0;">Governs: Mental Calm, Emotional Alignment &amp; Action</div>
         <p class="body-text" style="font-size:9.5px;">
-          The Moon's 27-fold stellar backdrop. Divided into Fixed (Dhruva: Rohini, Uttara Phalguni, Uttara Ashadha, Uttara Bhadrapada), Swift (Kshipra: Ashwini, Pushya, Hasta), and Movable (Chara: Punarvasu, Swati, Shravana, Shatabhisha) categories to govern specific real-world tasks.
+          Relative to Janma ${nakshatra}, Fixed Dhruva stars suit ${lord4}-ruled property stability while Kshipra/Chara stars power ${activeDasha} momentum.
         </p>
       </div>
 
@@ -815,7 +814,7 @@ export function generateGoldenMuhuratDossierHTML(
         <div class="kicker" style="color:var(--purple-bright);">4. YOGA (ANGULAR SUM) &middot; ELEMENT ETHER (AKASHA)</div>
         <div style="font-weight:700;font-size:11px;color:var(--ivory);margin:2px 0;">Governs: Physical Health &amp; Subconscious Harmony</div>
         <p class="body-text" style="font-size:9.5px;">
-          Calculated by adding the Sun and Moon longitudes (mod 360° / 13°20'). Out of 27 Yogas, 9 inauspicious Yogas (Vishkambha, Atiganda, Shula, Ganda, Vyaghata, Vajra, Vyatipata, Parigha, Vaidhriti) inflict sudden obstruction and must be scrupulously avoided.
+          Sum of Sun+Moon longitudes: screening out all 9 obstructing Yogas (Vyatipata, Vaidhriti, Ganda, etc.) protects ${subjectName}'s ${activeAntar} sub-period execution.
         </p>
       </div>
     </div>
@@ -825,7 +824,7 @@ export function generateGoldenMuhuratDossierHTML(
       <div class="kicker" style="color:var(--emerald-bright);">5. KARANA (HALF-TITHI) &middot; ELEMENT EARTH (PRITHVI)</div>
       <div style="font-weight:700;font-size:11px;color:var(--ivory);margin:2px 0;">Governs: Success of Enterprise &amp; Material Completion</div>
       <p class="body-text" style="font-size:9.8px;">
-        Half of a Tithi (6° solar-lunar difference). 7 movable Karanas (Bava, Balava, Kaulava, Taitila, Garija, Vanija, Vishti/Bhadra) and 4 fixed Karanas (Shakuni, Chatushpada, Naga, Kintughna). <strong>Critical Mandate:</strong> The Vishti (Bhadra) Karana is strictly prohibited for travel, marriage, construction, and contract execution due to its venomous, disruptive influence.
+        6° half-tithi increments complete your ${lagnesh} execution filter: Bava/Balava/Kaulava/Taitila/Garija/Vanija carry projects forward while Bhadra (Vishti) Karana is blocked for ${subjectName}.
       </p>
     </div>
   </div>
@@ -891,7 +890,7 @@ export function generateGoldenMuhuratDossierHTML(
         <div class="kicker" style="color:var(--ruby-bright);">DEFICIENT CHANDRA BALA (FROM ${moonRashi.toUpperCase()})</div>
         <div style="font-size:12px;font-weight:700;color:var(--ruby-bright);margin:4px 0;">2nd, 5th, 9th (Neutral) &middot; 4th, 8th, 12th (Avoid)</div>
         <p class="body-text" style="font-size:9.8px;">
-          When transit Moon enters <strong>${defSigns}</strong>, Chandra Bala is strictly compromised. The mind suffers from subconscious fog, reactive panic, or physical fatigue. Never sign irrevocable documents during 8th house lunar transit (<em>Ashtama Chandra</em>).
+          When transit Moon enters ${subjectName}'s <strong>${defSigns}</strong>, Chandra Bala drops for ${moonRashi} natives and decision fog rises, so never sign irrevocable agreements during 8th-house <em>Ashtama Chandra</em> (${ashtamaSign}).
         </p>
       </div>
     </div>
@@ -900,7 +899,7 @@ export function generateGoldenMuhuratDossierHTML(
     <div class="luxury-card" style="border-left:3px solid var(--amber-bright);margin-bottom:12px;">
       <div class="card-title" style="color:var(--amber-bright);font-size:11px;">⚠️ THE ASHTAMA CHANDRA BLACKOUT PROTOCOL</div>
       <p class="body-text" style="font-size:10px;margin-top:2px;">
-        For your ${moonRashi} Moon, <strong>transit Moon in ${ashtamaSign} (8th house)</strong> occurs every 27.3 days for approximately 54 hours. During these 2.25 days, your emotional nervous system is primed for cognitive distortion. Classical injunctions strictly forbid: (1) Filing legal petitions, (2) Deploying large capital lumpsums, (3) Undergoing elective surgery, or (4) Confronting adversaries. Treat Ashtama Chandra as an immutable maintenance window.
+        For ${subjectName}'s ${moonRashi} Moon (${nakshatra} Star), <strong>transit Moon in ${ashtamaSign} (8th house)</strong> lasts ~54 hours every 27.3 days, during which you should avoid (1) filing legal petitions, (2) deploying capital lumpsums, (3) elective surgery, or (4) adversarial confrontations during ${activeDasha}–${activeAntar}.
       </p>
     </div>
 
@@ -1003,7 +1002,7 @@ export function generateGoldenMuhuratDossierHTML(
     <div class="kicker">VEDIC INTERVAL TIMING</div>
     <h2 class="display-l" style="margin-bottom:6px;">Chaughadia Dynamics: Rapid Day &amp; Night Intervals</h2>
     <p class="body-text" style="margin-bottom:12px;">
-      The day and night spans (sunrise to sunset, and sunset to sunrise) are each divided into 8 equal parts (approximately 1.5 hours each), known as <em>Chaughadia</em>. Grounded in traditional commerce, they dictate immediate tactical actions.
+      Dividing day &amp; night into 8 intervals (~90m each), <em>Chaughadia</em> slots filter immediate tactical steps for ${subjectName}'s ${lagnaRashi} chart alongside Tara (${nakshatra}).
     </p>
 
     <!-- 7 Chaughadias Breakdown Grid -->
@@ -1012,7 +1011,7 @@ export function generateGoldenMuhuratDossierHTML(
         <div class="kicker" style="color:var(--emerald-bright);">1. AMRITA (NECTAR) &middot; RULER: MOON</div>
         <div style="font-weight:700;font-size:11px;color:var(--gold-bright);margin:2px 0;">Rating: Supreme Shubh (100/100)</div>
         <p class="body-text" style="font-size:9.5px;">
-          Best for all constructive activities, medical healing, signing deals, travel, and religious rites. Universal success with zero residual side-effects.
+          Best for ${moonRashi} Moon healing, contracts, and domestic rituals—bringing smooth continuity during ${activeDasha} Dasha.
         </p>
       </div>
 
@@ -1020,7 +1019,7 @@ export function generateGoldenMuhuratDossierHTML(
         <div class="kicker" style="color:var(--teal-bright);">2. SHUBH (AUSPICIOUS) &middot; RULER: JUPITER</div>
         <div style="font-weight:700;font-size:11px;color:var(--gold-bright);margin:2px 0;">Rating: Highly Auspicious (95/100)</div>
         <p class="body-text" style="font-size:9.5px;">
-          Specifically recommended for educational initiations, legal agreements, marriages, and high-trust consultations. Imparts enduring ethical stability.
+          Ideal for legal agreements, marriages, and dharmic consultations anchored by your ${lagnaRashi} ethos and ${topContractStars}.
         </p>
       </div>
 
@@ -1028,7 +1027,7 @@ export function generateGoldenMuhuratDossierHTML(
         <div class="kicker" style="color:var(--gold-bright);">3. LABHA (GAIN) &middot; RULER: MERCURY</div>
         <div style="font-weight:700;font-size:11px;color:var(--gold-bright);margin:2px 0;">Rating: Commercial Zenith (95/100)</div>
         <p class="body-text" style="font-size:9.5px;">
-          The prime financial window. Perfect for starting commercial sales, launching paid digital products, buying assets, and negotiating financial terms.
+          Prime commercial window: launch sales, billing, and capital deals aligned with ${topFinancialStars} and ${lagnesh} discipline.
         </p>
       </div>
 
@@ -1036,7 +1035,7 @@ export function generateGoldenMuhuratDossierHTML(
         <div class="kicker" style="color:var(--purple-bright);">4. CHARA (VARIABLE) &middot; RULER: VENUS</div>
         <div style="font-weight:700;font-size:11px;color:var(--gold-bright);margin:2px 0;">Rating: Dynamic Favorable (80/100)</div>
         <p class="body-text" style="font-size:9.5px;">
-          Excellent for swift journeys, vehicular movement, dynamic technical testing, and marketing sprints. Avoid for permanent real estate deeds.
+          Supports rapid travel, vehicles, and sprints for ${subjectName}; defer permanent ${lord4}-ruled property deeds to Fixed/Amrita windows.
         </p>
       </div>
 
@@ -1044,7 +1043,7 @@ export function generateGoldenMuhuratDossierHTML(
         <div class="kicker" style="color:var(--amber-bright);">5. ROGA (DISEASE) &middot; RULER: MARS</div>
         <div style="font-weight:700;font-size:11px;color:var(--ruby-bright);margin:2px 0;">Rating: Inauspicious &middot; Avoid (30/100)</div>
         <p class="body-text" style="font-size:9.5px;">
-          Induces conflict, biological exhaustion, and technical glitches. Permitted solely for aggressive physical competition or subduing hostile adversaries.
+          Triggers operational fatigue or technical glitches across ${lagnaRashi} endeavors unless strictly engaged in athletic/defensive action.
         </p>
       </div>
 
@@ -1052,7 +1051,7 @@ export function generateGoldenMuhuratDossierHTML(
         <div class="kicker" style="color:var(--ruby-bright);">6. KAALA (RUIN) &middot; RULER: SATURN</div>
         <div style="font-weight:700;font-size:11px;color:var(--ruby-bright);margin:2px 0;">Rating: Severe Obstacle (15/100)</div>
         <p class="body-text" style="font-size:9.5px;">
-          Total paralysis of forward momentum. High probability of contractual defaults, mechanical breakdowns, or financial loss. Strictly avoid.
+          Stalls forward momentum and risks contractual defaults during ${activeAntar}; avoid major launches when Ashtama (${ashtamaSign}) also overlaps.
         </p>
       </div>
     </div>
@@ -1061,7 +1060,7 @@ export function generateGoldenMuhuratDossierHTML(
     <div class="luxury-card" style="border-left:3px solid var(--ruby);margin-bottom:10px;">
       <div class="kicker" style="color:var(--ruby-bright);">7. UDVEGA (ANXIETY) &middot; RULER: SUN &middot; RATING: AVOID (25/100)</div>
       <p class="body-text" style="font-size:9.8px;">
-        Generates acute mental agitation, restless stress, and friction with institutional superiors or state agencies. Only suitable for government compliance submissions where strict formality is required, never for peaceful creative endeavors.
+        Stirs mental restlessness against ${moonRashi} calm; limit Udvega slots to routine compliance filings rather than creative or capital commitments for ${subjectName}.
       </p>
     </div>
   </div>
@@ -1075,7 +1074,7 @@ export function generateGoldenMuhuratDossierHTML(
     <div class="kicker">TEMPORAL AFFLICTION RADAR</div>
     <h2 class="display-l" style="margin-bottom:6px;">Rahu Kaal, Yamaganda &amp; Gulika Kaal Protocols</h2>
     <p class="body-text" style="margin-bottom:12px;">
-      Every day contains three approximately 90-minute sub-periods governed by the shadowy nodes and Saturn's son Gulika. These windows require strict tactical avoidance for any permanent positive initiation.
+      Each day contains three 90-minute affliction blocks; on ${sovereignInfo.day} (${lagnesh} anchor), ${subjectName} strictly avoids Rahu Kaal (${sovereignInfo.rahuKaal}) for permanent launches.
     </p>
 
     <!-- 3 Windows Detailed Table -->
@@ -1149,24 +1148,24 @@ export function generateGoldenMuhuratDossierHTML(
     <!-- Abhijit & Brahma Dual Grid -->
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
       <div class="luxury-card" style="border:1.5px solid var(--gold);background:rgba(201,169,97,0.06);">
-        <div class="kicker" style="color:var(--gold-bright);">1. ABHIJIT MUHURTA &middot; THE MIDDAY SHIELD</div>
-        <div style="font-weight:700;font-size:12px;color:var(--gold-bright);margin:4px 0;">Timing: 8th Muhurta of Day (~11:45 AM &ndash; 12:35 PM)</div>
+        <div class="kicker" style="color:var(--gold-bright);">1. ABHIJIT MUHURTA &middot; THE MIDDAY SHIELD (${lagnaRashi.toUpperCase()})</div>
+        <div style="font-weight:700;font-size:12px;color:var(--gold-bright);margin:4px 0;">Timing: 8th Muhurta of Day (~11:45 AM &ndash; 12:35 PM · ${birthCity} Noon)</div>
         <p class="body-text" style="font-size:9.8px;">
-          Governed directly by Lord Vishnu. Occurs daily spanning 24 minutes before and 24 minutes after true local solar noon. It possesses the sovereign power to destroy <strong>100,000 astrological doshas</strong> (<em>Laksha Dosha Nashini</em>).
+          Governed by Lord Vishnu across 24 minutes around solar noon, Abhijit destroys acute doshas (<em>Laksha Dosha Nashini</em>) when ${subjectName} (${lagnesh} Lagna) must act decisively.
         </p>
         <div style="margin-top:8px;font-size:9px;color:var(--ivory-dim);border-top:1px solid rgba(201,169,97,0.2);padding-top:6px;">
-          <em>Exception:</em> On Wednesday, Abhijit Muhurta coincides partially with Rahu Kaal; its potency is slightly diminished for South-bound travel. On all other days, it is universally victorious.
+          <em>Exception:</em> On Wednesday, Abhijit overlaps Rahu Kaal for South-bound travel, whereas on ${sovereignInfo.day} (${lagnesh}) it supports ${subjectName}'s launches cleanly.
         </div>
       </div>
 
       <div class="luxury-card" style="border:1.5px solid var(--teal);background:rgba(20,184,166,0.06);">
-        <div class="kicker" style="color:var(--teal-bright);">2. BRAHMA MUHURTA &middot; THE CREATOR'S GATEWAY</div>
+        <div class="kicker" style="color:var(--teal-bright);">2. BRAHMA MUHURTA &middot; THE CREATOR'S GATEWAY (${nakshatra.toUpperCase()})</div>
         <div style="font-weight:700;font-size:12px;color:var(--teal-bright);margin:4px 0;">Timing: 96 to 48 Mins Before Local Sunrise (~04:15 &ndash; 05:05 AM)</div>
         <p class="body-text" style="font-size:9.8px;">
-          The penultimate Muhurta of the night. The atmospheric electromagnetic field is saturated with nascent atomic ozone and pure Sattva. The mind accesses peak intuitive clarity.
+          The penultimate Sattvic window before sunrise harmonizes ${subjectName}'s ${moonRashi} nervous clarity and sharpens intuition during ${activeDasha}.
         </p>
         <div style="margin-top:8px;font-size:9px;color:var(--ivory-dim);border-top:1px solid rgba(20,184,166,0.2);padding-top:6px;">
-          <em>Best For:</em> Strategic breakthroughs, spiritual meditation, reviewing complex financial term-sheets, and composing foundational company mission statements.
+          <em>Best For (${lagnaRashi}):</em> Strategic term-sheet audits, meditation, and long-horizon ${lagnesh} planning.
         </div>
       </div>
     </div>
@@ -1177,15 +1176,15 @@ export function generateGoldenMuhuratDossierHTML(
         अभिजित् सर्वदोषघ्नः क्षणमात्रेण सिद्ध्यति । मध्याह्ने भास्करो यद्वत् तमः सर्वं विनाशयेत् ॥
       </div>
       <div style="font-size:9.5px;color:var(--ivory-dim);font-style:italic;text-align:center;">
-        &ldquo;Just as the midday sun obliterates all darkness instantly, Abhijit Muhurta destroys all afflictions and grants victory to whatever action is initiated within it.&rdquo; &mdash; Narada Samhita
+        &ldquo;Just as the midday sun obliterates darkness, Abhijit Muhurta shields ${subjectName} (${lagnaRashi}) across all urgent launches.&rdquo; &mdash; Narada Samhita
       </div>
     </div>
 
     <!-- Tactical Protocol -->
     <div class="luxury-card" style="border-left:3px solid var(--emerald-bright);">
-      <div class="kicker" style="color:var(--emerald-bright);">EMERGENCY DISPATCH PROTOCOL</div>
+      <div class="kicker" style="color:var(--emerald-bright);">EMERGENCY DISPATCH PROTOCOL (${sovereignInfo.day.toUpperCase()} ANCHOR)</div>
       <p class="body-text" style="font-size:10px;">
-        When required to execute a high-stakes transaction under time pressure without days to scan, always aim precisely for the <strong>Midday Solar Zenith (12:05 PM &ndash; 12:25 PM)</strong>. Invoking Lord Vishnu's presence ensures complete structural protection across all transactional interfaces.
+        When ${subjectName} must sign under tight deadlines outside ${sovereignInfo.day}'s Rahu Kaal (${sovereignInfo.rahuKaal}), anchor execution at the <strong>Solar Zenith (12:05 PM &ndash; 12:25 PM)</strong> for stable ${lagnesh} structural protection.
       </p>
     </div>
   </div>
@@ -1199,7 +1198,7 @@ export function generateGoldenMuhuratDossierHTML(
     <div class="kicker">LETHAL STRUCTURAL BLEMISHES</div>
     <h2 class="display-l" style="margin-bottom:6px;">Panchaka Shuddhi: The 5 Structural Afflictions</h2>
     <p class="body-text" style="margin-bottom:12px;">
-      In classical electional Jyotish, <em>Panchaka</em> refers to an astronomical blemish calculated from the sum of Tithi, Vara, Nakshatra, and the rising Lagna divided by 9. Specific remainders activate lethal flaws that must be avoided for property, marriage, and long-term structures.
+      In electional Jyotish, <em>Panchaka</em> sums Tithi, Vara, ${nakshatra} alignment, and ${lagnaRashi} Lagna modulo 9 so ${subjectName} avoids structural flaws before property, marriage, or legal filings.
     </p>
 
     <!-- Panchaka Remainder Table -->
@@ -1216,26 +1215,26 @@ export function generateGoldenMuhuratDossierHTML(
         <tr>
           <td><strong>Remainder 1</strong></td>
           <td><strong style="color:var(--ruby-bright);">Mrityu Panchaka</strong> (Death)</td>
-          <td>Extreme danger of physical ruin or failure</td>
-          <td>Strictly avoid surgical procedures, marriage, and purchasing assets. Daan of sesame seeds.</td>
+          <td>Physical or financial setback risk</td>
+          <td>For ${lagnaRashi}: pause surgery, marriage, and new asset deeds with sesame charity</td>
         </tr>
         <tr>
           <td><strong>Remainder 2</strong></td>
           <td><strong style="color:var(--amber-bright);">Agni Panchaka</strong> (Fire)</td>
-          <td>Destructive friction, burning out, electrical failure</td>
-          <td>Avoid house construction, installing servers/machinery, signing contracts. Daan of gold/ghee.</td>
+          <td>Electrical, thermal, or partner friction</td>
+          <td>Avoid construction, server commissioning, or contracts; offer ghee/gold charity</td>
         </tr>
         <tr>
           <td><strong>Remainder 4</strong></td>
           <td><strong style="color:var(--purple-bright);">Raja Panchaka</strong> (King/State)</td>
-          <td>Penalties from government, litigation, regulatory audit</td>
-          <td>Avoid commercial company incorporation, tax filings, legal agreements. Daan of copper.</td>
+          <td>Regulatory audit or state friction</td>
+          <td>Defer incorporations, tax filings, and state petitions; copper charity for ${lagnesh}</td>
         </tr>
         <tr>
           <td><strong>Remainder 6</strong></td>
           <td><strong style="color:var(--amber);">Chora Panchaka</strong> (Theft)</td>
-          <td>Deception by employees, embezzlement, cyber fraud</td>
-          <td>Avoid large capital disbursements, partnerships, and shipping assets. Daan of silver.</td>
+          <td>Asset leakage, fraud, or breach risk</td>
+          <td>Pause large wire disbursements and fresh ventures for ${subjectName}; silver charity</td>
         </tr>
         <tr>
           <td><strong>Remainder 8</strong></td>
@@ -1254,11 +1253,11 @@ export function generateGoldenMuhuratDossierHTML(
 
     <!-- Additional Shuddhi Filters -->
     <div class="luxury-card" style="border-left:3px solid var(--teal-bright);margin-bottom:12px;">
-      <div class="kicker" style="color:var(--teal-bright);">THE 3 FATAL ASTROLOGICAL DOSHAS TO AVOID IN ELECTIONS</div>
+      <div class="kicker" style="color:var(--teal-bright);">THE 3 FATAL ASTROLOGICAL DOSHAS TO AVOID (${lagnaRashi.toUpperCase()})</div>
       <div style="font-size:10px;color:var(--ivory-dim);line-height:1.5;margin-top:4px;">
-        1. <strong>Kartari Dosha:</strong> The electional Lagna or 7th house hemmed between natural malefics (Mars/Saturn/Rahu). Causes suffocation of the enterprise.<br/>
-        2. <strong>Bhrigu Shatka:</strong> Venus placed in the 6th house of the election chart. Destroys harmony and leads to commercial bankruptcy.<br/>
-        3. <strong>Kuja Ashtama:</strong> Mars placed in the 8th house of the election chart. Triggers sudden accidents, mechanical fires, or violent dissolution.
+        1. <strong>Kartari Dosha:</strong> Electional ${lagnaRashi} Lagna or 7th house hemmed by malefics restricts venture velocity.<br/>
+        2. <strong>Bhrigu Shatka:</strong> Venus in electional 6th erodes partner harmony during ${activeDasha}–${activeAntar}.<br/>
+        3. <strong>Kuja Ashtama:</strong> Mars in electional 8th exposes contracts and hardware to friction for ${subjectName}.
       </div>
     </div>
   </div>
@@ -1272,7 +1271,7 @@ export function generateGoldenMuhuratDossierHTML(
     <div class="kicker">COMMERCIAL &amp; VENTURE TIMING</div>
     <h2 class="display-l" style="margin-bottom:6px;">Vyapar &amp; Startup Launch: Capitalizing Enterprise</h2>
     <p class="body-text" style="margin-bottom:12px;">
-      In <em>Muhurta Chintamani</em>, the birth moment of an enterprise (incorporation, public launch, or first commercial transaction) establishes its permanent corporate horoscope. A flawed launch chart generates persistent product bugs and cashflow droughts; an auspicious launch chart attracts effortless capital and institutional prestige.
+      Under <em>Muhurta Chintamani</em>, anchoring ${subjectName}'s incorporation moment to a strong ${lagnaRashi} Lagna and auspicious ${nakshatra} Tara Bala secures capital flow and execution stability.
     </p>
 
     <!-- Shastric Criteria for Business Grid -->
@@ -1281,7 +1280,7 @@ export function generateGoldenMuhuratDossierHTML(
         <div class="kicker" style="color:var(--emerald-bright);">IDEAL LAGNAS FOR STARTUP LAUNCH</div>
         <div style="font-weight:700;font-size:11px;color:var(--gold-bright);margin:2px 0;">Fixed &amp; Dual Signs (Taurus, Gemini, Leo, Virgo)</div>
         <p class="body-text" style="font-size:9.5px;">
-          Fixed signs ensure financial stability and asset accumulation, while dual signs empower intellectual property, commerce, and strategic communications aligned with your ${lagnaRashi} Lagna.
+          Fixed signs stabilize equity accumulation while dual signs amplify IP and commerce aligned with your ${lagnaRashi} (${lagnesh}) chart.
         </p>
       </div>
 
@@ -1289,7 +1288,7 @@ export function generateGoldenMuhuratDossierHTML(
         <div class="kicker" style="color:var(--teal-bright);">AUSPICIOUS COMMERCIAL NAKSHATRAS</div>
         <div style="font-weight:700;font-size:11px;color:var(--gold-bright);margin:2px 0;">Pushya, Hasta, Anuradha, Revati, Ashwini, Rohini</div>
         <p class="body-text" style="font-size:9.5px;">
-          Pushya provides divine nourishing longevity; Hasta grants rapid operational dexterity and technological execution; Anuradha catalyzes institutional alliances.
+          Pushya nourishes steady growth, Hasta speeds execution, and Anuradha builds alliances compatible with ${moonRashi} Moon.
         </p>
       </div>
     </div>
@@ -1319,7 +1318,9 @@ export function generateGoldenMuhuratDossierHTML(
       <p class="body-text" style="font-size:10px;">
         ${lagnesh === "Saturn"
           ? `Never accept equity investments or take on institutional loans on a Tuesday (Mars-ruled day) or during Mars Hora / daily Rahu Kaal. Mars-ruled debt expands aggressively through friction and litigation. Sign funding term sheets during <strong>Saturday Saturn Hora (your Lagnesh) or Thursday Jupiter Hora</strong>.`
-          : `Never accept equity investments or take on institutional loans on a Tuesday (Mars-ruled day) or during Saturn's Hora. Mars-ruled debt expands aggressively through friction and litigation, while Saturn-ruled debt creates heavy, prolonged amortizations. Sign funding term sheets during <strong>Thursday Jupiter Hora or Wednesday Mercury Hora</strong>.`}
+          : lagnesh === "Mars"
+            ? `Never accept equity investments or take on institutional loans during Mercury's Hora, Saturn's Hora, or daily Rahu Kaal. Your Lagnesh Mars empowers decisive Tuesday/Mangala Hora enterprise, whereas Dusthana-linked or Rahu-shadowed windows trigger contractual friction. Sign funding term sheets during <strong>Tuesday Mars Hora (your Lagnesh) or Thursday Jupiter Hora</strong>.`
+            : `Never accept equity investments or take on institutional loans on a Tuesday (Mars-ruled day) or during Saturn's Hora. Mars-ruled debt expands aggressively through friction and litigation, while Saturn-ruled debt creates heavy, prolonged amortizations. Sign funding term sheets during <strong>Thursday Jupiter Hora or Wednesday Mercury Hora</strong>.`}
       </p>
     </div>
   </div>
@@ -1384,7 +1385,7 @@ export function generateGoldenMuhuratDossierHTML(
     <div class="luxury-card" style="border-left:3px solid var(--ruby-bright);">
       <div class="kicker" style="color:var(--ruby-bright);">CRITICAL INJUNCTION: EMPTY 7TH HOUSE AT SAPTAPADI</div>
       <p class="body-text" style="font-size:10px;">
-        During the sacred 7 vows (<em>Saptapadi</em>), ensure the rising Lagna chart has an <strong>unoccupied 7th house</strong>. Even benefic planets placed in the 7th house during marriage elections create subtle possessive dependencies, while malefics cause severe post-nuptial estrangement.
+        During the sacred vows (<em>Saptapadi</em>) for ${subjectName} (${lagnaRashi}), ensure an unoccupied rising 7th house (${signFromHouse(lagnaRashi, 7)}) to sustain balanced autonomy.
       </p>
     </div>
   </div>
@@ -1398,7 +1399,7 @@ export function generateGoldenMuhuratDossierHTML(
     <div class="kicker">SPACE DESTINY &amp; REAL ESTATE</div>
     <h2 class="display-l" style="margin-bottom:6px;">Griha Pravesh &amp; Real Estate: Anchoring Space</h2>
     <p class="body-text" style="margin-bottom:12px;">
-      Under classical <em>Vastu Shastra</em> and <em>Brihat Samhita</em>, entering a new dwelling (<em>Griha Pravesh</em>) or executing a real estate purchase anchors the Vastu Purusha's energy into your physical bio-field. It must be conducted only when the Earth is 'awake' and receptive.
+      For ${lagnaRashi} Ascendant (4th house ${signFromHouse(lagnaRashi, 4)}, ruled by ${lord4}), <em>Griha Pravesh</em> must fall under supportive Tara (${nakshatra}) when Earth energy is auspicious.
     </p>
 
     <!-- 3 Types of Griha Pravesh -->
@@ -1407,21 +1408,21 @@ export function generateGoldenMuhuratDossierHTML(
         <div class="kicker" style="color:var(--gold-bright);">1. APURVA PRAVESH</div>
         <div style="font-weight:700;font-size:11px;color:var(--ivory);margin:2px 0;">New Construction Ingress</div>
         <p class="body-text" style="font-size:9.5px;">
-          Entering a newly constructed building for the first time. Requires rigorous Sun in Uttarayana (Makara to Mithuna) and Shukla Paksha.
+          First entry into new property under Uttarayana Sun aligned with your ${lord4} 4th lord and Fixed signs.
         </p>
       </div>
       <div class="luxury-card" style="border-top:3px solid var(--teal-bright);">
         <div class="kicker" style="color:var(--teal-bright);">2. SAPURVA PRAVESH</div>
         <div style="font-weight:700;font-size:11px;color:var(--ivory);margin:2px 0;">Renovated / Re-entry</div>
         <p class="body-text" style="font-size:9.5px;">
-          Re-entering an existing home after major renovations or long absence. Requires Vastu Shanti and milk-boiling ceremony.
+          Re-entering after renovations for ${subjectName}: combine Vastu Shanti with ${moonRashi}-calming milk boiling.
         </p>
       </div>
       <div class="luxury-card" style="border-top:3px solid var(--emerald-bright);">
         <div class="kicker" style="color:var(--emerald-bright);">3. DANDWA PRAVESH</div>
         <div style="font-weight:700;font-size:11px;color:var(--ivory);margin:2px 0;">Post-Disaster Ingress</div>
         <p class="body-text" style="font-size:9.5px;">
-          Re-entering after forced evacuation or fire/flood. Requires specific purifying Homa rituals before occupying the bedrooms.
+          Re-entry after repairs requires purifying Homa before re-anchoring your ${activeDasha} domestic routine.
         </p>
       </div>
     </div>
@@ -1463,7 +1464,7 @@ export function generateGoldenMuhuratDossierHTML(
     <div class="luxury-card" style="border-left:3px solid var(--teal-bright);">
       <div class="kicker" style="color:var(--teal-bright);">THE BOILING MILK AUSPICIOUS OMENS RULE</div>
       <p class="body-text" style="font-size:10px;">
-        Upon first entry during the selected Muhurat, place fresh cow milk in an open vessel over the kitchen stove. The milk must be allowed to boil and overflow towards the <strong>East or North</strong>. Overflow towards the East brings public honor and vitality; towards the North, unstoppable financial wealth; overflowing towards the West or South indicates mechanical expenditure and requires immediate Vastu Shanti pacification.
+        Upon ${subjectName}'s first Griha Pravesh entry in the selected Muhurat, boil fresh cow milk toward <strong>East or North</strong> to invoke ${lagnaRashi} domestic abundance and calm ${moonRashi} household peace.
       </p>
     </div>
   </div>
@@ -1477,7 +1478,7 @@ export function generateGoldenMuhuratDossierHTML(
     <div class="kicker">VEHICLES &amp; HARD ASSETS</div>
     <h2 class="display-l" style="margin-bottom:6px;">Vahan Kharid: Vehicle &amp; Capital Asset Timing</h2>
     <p class="body-text" style="margin-bottom:12px;">
-      Under classical Parashari principles, vehicles and heavy machinery are governed by the 4th house (comforts/conveyances), Venus (luxury cars), and Mars/Saturn (engines, steel, and kinetics). Taking delivery of a vehicle under an afflicted Muhurat results in persistent mechanical faults, electronic bugs, and accident vulnerability.
+      For ${subjectName}'s ${lagnaRashi} chart, vehicles and capital equipment are ruled by the 4th house alongside Venus and Saturn, making ${nakshatra}-cleared delivery essential to prevent electrical glitches.
     </p>
 
     <!-- Key Selection Criteria Grid -->
@@ -1486,7 +1487,7 @@ export function generateGoldenMuhuratDossierHTML(
         <div class="kicker" style="color:var(--teal-bright);">AUSPICIOUS DAYS &amp; HORAS FOR VEHICLES</div>
         <div style="font-weight:700;font-size:11px;color:var(--gold-bright);margin:2px 0;">Wednesday, Thursday, Friday &middot; Venus/Mercury Horas</div>
         <p class="body-text" style="font-size:9.5px;">
-          Friday (Venus) ensures driving comfort, aesthetic prestige, and passenger luxury. Wednesday (Mercury) protects vehicle electronics, sensors, and GPS navigation.
+          Venus governs ride comfort while Mercury shields onboard electronics during ${activeDasha} commutes for ${subjectName}.
         </p>
       </div>
 
@@ -1494,7 +1495,7 @@ export function generateGoldenMuhuratDossierHTML(
         <div class="kicker" style="color:var(--gold-bright);">BENEFIC NAKSHATRAS FOR VAHAN DELIVERY</div>
         <div style="font-weight:700;font-size:11px;color:var(--gold-bright);margin:2px 0;">Swati, Punarvasu, Shravana, Dhanishta, Hasta, Rohini</div>
         <p class="body-text" style="font-size:9.5px;">
-          Movable (Chara) Nakshatras like Swati and Punarvasu impart fluid, effortless kinetic movement. Kshipra (Swift) Nakshatras ensure rapid acceleration and safe travels.
+          Movable and Swift stars paired with ${moonRashi} Chandra Bala support smooth acceleration and safe long-distance transit.
         </p>
       </div>
     </div>
@@ -1537,7 +1538,9 @@ export function generateGoldenMuhuratDossierHTML(
       <p class="body-text" style="font-size:10px;">
         ${lagnesh === "Saturn"
           ? `While Saturn rules steel and engines (and is your Lagnesh), avoid taking retail delivery of a personal luxury vehicle on a Tuesday or during Mars Hora / Rahu Kaal, as Mars-ruled kinetics expose the chassis to sharp collision risks. Prefer Friday (Venus Hora) or Saturday (your Lagnesh Hora) with Abhijit alignment.`
-          : `While Saturn rules steel and engines, taking retail delivery of a personal luxury vehicle on a Saturday or during Saturn's Hora exposes the chassis to heavy collision accidents or long-term rusting. Avoid Saturday delivery entirely unless it is industrial heavy excavation equipment.`}
+          : lagnesh === "Mars"
+            ? `Protect mechanical investments by avoiding delivery during Saturn Hora, Gulika Kaal, or Rahu Kaal, while honoring Tuesday (your Lagnesh Mars Hora) or Friday (Venus Hora of conveyance) paired with Abhijit Muhurat for resilient chassis protection.`
+            : `While Saturn rules steel and engines, taking retail delivery of a personal luxury vehicle on a Saturday or during Saturn's Hora exposes the chassis to heavy collision accidents or long-term rusting. Avoid Saturday delivery entirely unless it is industrial heavy excavation equipment.`}
       </p>
     </div>
   </div>
@@ -1765,7 +1768,7 @@ export function generateGoldenMuhuratDossierHTML(
     <div class="kicker">TOTAL BLACKOUT PROTOCOLS</div>
     <h2 class="display-l" style="margin-bottom:6px;">Eclipse &amp; Sankranti Blackouts: The Inaction Shield</h2>
     <p class="body-text" style="margin-bottom:12px;">
-      Electing the right Muhurat is equally about knowing when to strictly <strong>do nothing</strong>. Eclipses (<em>Surya &amp; Chandra Grahan</em>), Sankranti transitions, and Khar Maas represent severe cosmic turbulence where all constructive physical initiatives must be totally suspended.
+      True Muhurat mastery for ${subjectName} (${lagnaRashi}) means honoring eclipse Sutak windows, Sankranti transitions, and Khar Maas blackouts by pausing major initiations during cosmic turbulence.
     </p>
 
     <!-- Blackout Periods Breakdown Grid -->
@@ -1774,7 +1777,7 @@ export function generateGoldenMuhuratDossierHTML(
         <div class="kicker" style="color:var(--ruby-bright);">1. GRAHAN SUTAK &amp; ECLIPSE WINDOWS</div>
         <div style="font-weight:700;font-size:11px;color:var(--ruby-bright);margin:2px 0;">Solar: 12 Hours Prior &middot; Lunar: 9 Hours Prior</div>
         <p class="body-text" style="font-size:9.5px;">
-          During the eclipse and its Sutak period, electromagnetic radiation is inverted. Consuming food, signing contracts, traveling, or operating heavy machinery is strictly prohibited. Dedicate these hours solely to internal Japa and spiritual cleansing.
+          During Grahan Sutak, ${moonRashi} natives (${nakshatra}) pause commercial filings, machinery commissioning, and travel in favor of quiet Japa and cleansing.
         </p>
       </div>
 
@@ -1782,7 +1785,7 @@ export function generateGoldenMuhuratDossierHTML(
         <div class="kicker" style="color:var(--amber-bright);">2. SANKRANTI TRANSITION BLACKOUT</div>
         <div style="font-weight:700;font-size:11px;color:var(--amber-bright);margin:2px 0;">Punya Kaal (16 Ghatikas &approx; 6.4 Hours)</div>
         <p class="body-text" style="font-size:9.5px;">
-          When the Sun transitions from one zodiac sign to another (every ~30 days), the cosmic portal is in flux. The 3.2 hours before and after the exact ingress are toxic for material business contracts. Reserved exclusively for charity (<em>Daan</em>) and holy bath.
+          Around every ~30-day solar ingress, ${lagnesh}-governed ${lagnaRashi} agreements wait outside the 6.4-hour Sankranti portal while channeling energy into charity (<em>Daan</em>).
         </p>
       </div>
     </div>
@@ -1828,7 +1831,7 @@ export function generateGoldenMuhuratDossierHTML(
     <div class="luxury-card" style="border-left:3px solid var(--ruby-bright);">
       <div class="kicker" style="color:var(--ruby-bright);">PITRU PAKSHA 2027 MANDATE (15 SEP &ndash; 29 SEP 2027)</div>
       <p class="body-text" style="font-size:10px;">
-        During the 16 days of Pitru Paksha (Fortnight of the Ancestors), the earth realm is dedicated to honoring departed ancestors. Classical Shastra strictly bans starting new companies, buying property, taking delivery of vehicles, or purchasing gold. Channel this fortnight into lineage tarpana, family charity, and strategic reflection.
+        During Pitru Paksha's 16 ancestral days, ${subjectName} (${lagnaRashi} Lagna) honors lineage tarpana and family charity instead of incorporating entities, closing property deeds, taking vehicle delivery, or buying gold under ${activeDasha}.
       </p>
     </div>
   </div>
@@ -1842,7 +1845,7 @@ export function generateGoldenMuhuratDossierHTML(
     <div class="kicker">OVERRULING INAUSPICIOUS TIMING</div>
     <h2 class="display-l" style="margin-bottom:6px;">Emergency Muhurat Protocols: When You Cannot Wait</h2>
     <p class="body-text" style="margin-bottom:12px;">
-      Modern executive life occasionally demands an immediate signature, emergency medical intervention, or unavoidable travel during an imperfect cosmic window. Classical Shastra provides four verified emergency counter-measures to neutralize malignant transits.
+      When urgent deadlines force ${subjectName} (${lagnesh} Lagna) to act outside ideal ${nakshatra} windows, four emergency counter-measures steady ${moonRashi} emotional judgment and contractual timing.
     </p>
 
     <!-- 4 Emergency Protocols Grid -->
@@ -1851,7 +1854,7 @@ export function generateGoldenMuhuratDossierHTML(
         <div class="kicker" style="color:var(--gold-bright);">1. THE VISHNU SAHASRANAMA INTERVENTION</div>
         <div style="font-weight:700;font-size:11px;color:var(--ivory);margin:2px 0;">Antidote to: Tithi &amp; Vara Afflictions</div>
         <p class="body-text" style="font-size:9.5px;">
-          Listening to or chanting the 1,000 Names of Lord Vishnu instantly clears planetary discord. Vishnu is the personification of Time (<em>Kala Purusha</em>); invoking Him superimposes cosmic order over earthly chaos.
+          Chanting Vishnu Sahasranama before ${sovereignInfo.day} commitments invokes <em>Kala Purusha</em> to stabilize ${lagnaRashi} Tithi and Vara blemishes for ${subjectName}.
         </p>
       </div>
 
@@ -1859,7 +1862,7 @@ export function generateGoldenMuhuratDossierHTML(
         <div class="kicker" style="color:var(--teal-bright);">2. THE SHIVA SANKALPA PRADAKSHINA</div>
         <div style="font-weight:700;font-size:11px;color:var(--ivory);margin:2px 0;">Antidote to: Moon &amp; Chandra Bala Voids</div>
         <p class="body-text" style="font-size:9.5px;">
-          When Moon is in the 8th house (Ashtama Chandra) or afflicted by Rahu, offer raw milk mixed with white sesame seeds to a Shiva Lingam while reciting <em>Om Namah Shivaya</em> 108 times.
+          During ${ashtamaSign} Ashtama Chandra voids for ${moonRashi} natives, offer raw milk with white sesame to Shiva Lingam while reciting <em>Om Namah Shivaya</em> 108 times.
         </p>
       </div>
 
@@ -1867,7 +1870,10 @@ export function generateGoldenMuhuratDossierHTML(
         <div class="kicker" style="color:var(--ruby-bright);">3. THE GAYATRI KAVACHA WATER PURIFICATION</div>
         <div style="font-weight:700;font-size:11px;color:var(--ivory);margin:2px 0;">Antidote to: Rahu Kaal &amp; Inauspicious Yogas</div>
         <p class="body-text" style="font-size:9.5px;">
-          Take a copper glass filled with clean water. Hold it in the ${resolvedGender === "female" ? "left hand" : "right hand"} (${resolvedGender === "female" ? "Vama Anga" : "Dakshina Anga"}) and chant the Gayatri Mantra 11 times. Drink half and sprinkle half over the contract papers or laptop screen before proceeding.
+          Take a copper glass filled with clean water. Hold it in ${(() => {
+            const latSafe = getGenderLateralizationSafe(resolvedGender);
+            return `${latSafe.hand} (${latSafe.sanskritTerm})`;
+          })()} and chant the Gayatri Mantra 11 times. Drink half and sprinkle half over the contract papers or laptop screen before proceeding.
         </p>
       </div>
 
@@ -1892,9 +1898,9 @@ export function generateGoldenMuhuratDossierHTML(
 
     <!-- Protocol Summary -->
     <div class="luxury-card" style="border-left:3px solid var(--teal-bright);">
-      <div class="kicker" style="color:var(--teal-bright);">THE 3-MINUTE EMERGENCY CHECKLIST</div>
+      <div class="kicker" style="color:var(--teal-bright);">THE 3-MINUTE EMERGENCY CHECKLIST (${lagnaRashi.toUpperCase()})</div>
       <p class="body-text" style="font-size:10px;">
-        Before signing or dispatching during an unverified time: (1) Drink 3 sips of water with right palm, (2) Close eyes and chant <em>Om Namo Narayanaya</em> 12 times, (3) Confirm that local solar noon (Abhijit) is within reach. Proceed with unshakeable inner faith.
+        When ${subjectName} (${nakshatra}) must sign under pressure: sip water thrice with ${getGenderLateralizationSafe(resolvedGender).hand}, chant <em>Om Namo Narayanaya</em> 12 times, and align with solar noon outside ${sovereignInfo.day} Rahu Kaal (${sovereignInfo.rahuKaal}).
       </p>
     </div>
   </div>
@@ -1908,7 +1914,7 @@ export function generateGoldenMuhuratDossierHTML(
     <div class="kicker">MANTRA &amp; INTENTION ARCHITECTURE</div>
     <h2 class="display-l" style="margin-bottom:6px;">Sacred Sankalpa Mantras: Directing Cosmic Will</h2>
     <p class="body-text" style="margin-bottom:12px;">
-      In Vedic metaphysics, an action performed without a conscious <em>Sankalpa</em> (Sacred Declaration of Intent) dissipates into the random currents of Maya. Before signing contracts, opening offices, or taking vehicle delivery, anchor your intention using these authentic Devanagari formulas.
+      In Vedic metaphysics, ${subjectName}'s ${lagnaRashi} commitments gain focus through conscious <em>Sankalpa</em>: anchor new ${lagnesh}-ruled contracts, property entries, or vehicle deliveries during ${activeDasha} using these Devanagari formulas.
     </p>
 
     <!-- Sankalpa Formula 1: Vyapar -->
@@ -1991,22 +1997,22 @@ export function generateGoldenMuhuratDossierHTML(
 
       <div class="luxury-card" style="padding:8px 10px;">
         <div style="font-weight:700;font-size:10.5px;color:var(--gold-bright);">7. Cleanse Vishti (Bhadra)</div>
-        <p style="font-size:9px;color:var(--ivory-dim);margin-top:2px;">Never travel or close acquisitions during the venomous Vishti Karana.</p>
+        <p style="font-size:9px;color:var(--ivory-dim);margin-top:2px;">Never launch ${subjectName}'s contracts or travel during active Vishti Karana under ${lagnaRashi}.</p>
       </div>
 
       <div class="luxury-card" style="padding:8px 10px;">
         <div style="font-weight:700;font-size:10.5px;color:var(--gold-bright);">8. Respect Disha Shoola</div>
-        <p style="font-size:9px;color:var(--ivory-dim);margin-top:2px;">Never travel North on Tue/Wed, or West on Sun/Fri without Vedic neutralizers.</p>
+        <p style="font-size:9px;color:var(--ivory-dim);margin-top:2px;">On ${sovereignInfo.day}, pair essential travel for ${moonRashi} Moon with directional Shastra antidotes.</p>
       </div>
 
       <div class="luxury-card" style="padding:8px 10px;">
         <div style="font-weight:700;font-size:10.5px;color:var(--gold-bright);">9. Honor Eclipse Blackout</div>
-        <p style="font-size:9px;color:var(--ivory-dim);margin-top:2px;">Maintain absolute quietness during Solar and Lunar Eclipse Sutak windows.</p>
+        <p style="font-size:9px;color:var(--ivory-dim);margin-top:2px;">Pause ${activeDasha} deals across Solar/Lunar Sutak eclipse windows.</p>
       </div>
 
       <div class="luxury-card" style="padding:8px 10px;">
         <div style="font-weight:700;font-size:10.5px;color:var(--gold-bright);">10. Seal with Sankalpa</div>
-        <p style="font-size:9px;color:var(--ivory-dim);margin-top:2px;">Always vocalize or mentally dedicate the action to the Supreme before pressing enter.</p>
+        <p style="font-size:9px;color:var(--ivory-dim);margin-top:2px;">Dedicated action in ${lagnesh} Hora steadies ${subjectName}'s ${nakshatra} intention.</p>
       </div>
     </div>
 
@@ -2053,7 +2059,7 @@ export function generateGoldenMuhuratDossierHTML(
         <tr>
           <td><strong>Financial Allocation / Term Sheets</strong></td>
           <td>Thu &middot; Jupiter Hora &middot; ${topFinancialStars}</td>
-          <td>Tuesday Mars Horas &middot; Rikta Tithis</td>
+          <td>${lagnesh === "Mars" ? "Rahu Kaal &middot; Saturn Hora &middot; Rikta Tithis" : "Tuesday Mars Horas &middot; Rikta Tithis"}</td>
           <td>Sign during midday Abhijit Window</td>
         </tr>
         <tr>

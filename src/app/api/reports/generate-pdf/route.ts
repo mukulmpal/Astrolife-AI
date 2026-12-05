@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
-import { buildPackageDossierPdf } from "@/lib/report/package-dossier-pdf";
-import { generatePackageDossierHTML } from "@/lib/report/package-dossier-html-generator";
+import { generateUnifiedPdf } from "@/lib/report/unified-pdf-service";
 import { resolveGender } from "@/lib/report/dossier-shared-helpers";
-import { calculateChart, type ChartData } from "@/lib/astro-engine/calculations";
-import { isEliteEmail, isAdminUser } from "@/lib/access";
+import { resolveDossierChart } from "@/lib/report/dossier-birth-chart";
+import { validationErrorResponse } from "@/lib/validation/api";
+import { isEliteEmail, isAdminUser, resolveTrustedUserTier } from "@/lib/access";
 import { createClient } from "@/lib/supabase/server";
 import { generateReportCode, trackReportGeneration } from "@/lib/report-tracker";
 
@@ -12,69 +12,22 @@ export const maxDuration = 60;
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-const REPORT_VIEWPORT = { width: 820, height: 1160 };
-
-async function launchBrowser() {
-  if (process.env.VERCEL || process.env.NODE_ENV === "production") {
-    const chromium = (await import("@sparticuz/chromium")).default;
-    const puppeteer = (await import("puppeteer-core")).default;
-    const path = await import("path");
-    const fs = await import("fs");
-
-    const candidateBinPaths = [
-      path.join(process.cwd(), "node_modules/@sparticuz/chromium/bin"),
-      path.join(process.cwd(), ".next/server/node_modules/@sparticuz/chromium/bin"),
-      "/var/task/node_modules/@sparticuz/chromium/bin",
-      "/var/task/.next/server/node_modules/@sparticuz/chromium/bin",
-    ];
-
-    let executablePath: string | undefined;
-    for (const p of candidateBinPaths) {
-      if (fs.existsSync(p)) {
-        try {
-          executablePath = await chromium.executablePath(p);
-          if (executablePath) break;
-        } catch {
-          // continue checking
-        }
-      }
-    }
-
-    if (!executablePath) {
-      executablePath = await chromium.executablePath();
-    }
-
-    return puppeteer.launch({
-      args: chromium.args,
-      defaultViewport: REPORT_VIEWPORT,
-      executablePath,
-      headless: "shell",
-    });
-  } else {
-    const puppeteer = (await import("puppeteer-core")).default;
-    const execPath =
-      process.platform === "darwin"
-        ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-        : "/usr/bin/google-chrome-stable";
-    return puppeteer.launch({
-      executablePath: execPath,
-      headless: true,
-      args: [
-        "--no-sandbox",
-        "--disable-setuid-sandbox",
-        "--disable-dev-shm-usage",
-        "--user-data-dir=/tmp/astrolife-chrome-dev",
-      ],
-      defaultViewport: REPORT_VIEWPORT,
-    });
-  }
-}
-
 export async function POST(request: NextRequest) {
-  let browser;
   try {
     const body = await request.json();
-    const { reportId, reportTitle, chart: rawChart, birth, customer, gender, orderId, paymentId, signature } = body;
+    const {
+      reportId,
+      reportTitle,
+      chart: rawChart,
+      birth,
+      customer,
+      gender,
+      orderId,
+      paymentId,
+      signature,
+      language,
+      pdfPassword,
+    } = body;
 
     if (!reportId) {
       return NextResponse.json({ error: "Missing reportId" }, { status: 400 });
@@ -84,15 +37,34 @@ export async function POST(request: NextRequest) {
     const reportCode = generateReportCode();
     let authUser: { id: string; email?: string } | null = null;
 
-    // Server-verified access control: Check authenticated session user
+    // Server-verified access control: Check authenticated session user (preserves all Elite/Admin users)
     let isEliteOrAdmin = false;
     try {
       const supabase = await createClient();
       const { data: { user } } = await supabase.auth.getUser();
       if (user) {
         authUser = { id: user.id, email: user.email };
-        if (user.email && (isEliteEmail(user.email) || isAdminUser(user.email))) {
+        if (
+          (user.email && (isEliteEmail(user.email) || isAdminUser(user.email))) ||
+          user.app_metadata?.subscription_tier === "elite"
+        ) {
           isEliteOrAdmin = true;
+        } else {
+          const { data: profile } = await supabase
+            .from("profiles")
+            .select("subscription_tier,subscription_expires_at")
+            .eq("id", user.id)
+            .maybeSingle();
+
+          const trustedTier = resolveTrustedUserTier({
+            email: user.email,
+            appMetadata: user.app_metadata as Record<string, unknown> | undefined,
+            profileTier: profile?.subscription_tier,
+            profileExpiresAt: profile?.subscription_expires_at,
+          });
+          if (trustedTier === "elite") {
+            isEliteOrAdmin = true;
+          }
         }
       }
     } catch {
@@ -127,54 +99,27 @@ export async function POST(request: NextRequest) {
 
     const isSample = body.isSample === true || String(reportTitle || "").toUpperCase().includes("SAMPLE") || (!hasVerifiedPayment && !isEliteOrAdmin);
 
-    // Resolve or build chart with 100% resilient fallback
-    let chart: ChartData;
-    if (rawChart && rawChart.planets && typeof rawChart.planets === "object" && rawChart.dob && rawChart.tob) {
-      chart = rawChart;
-    } else if (birth && birth.dob && birth.tob) {
-      chart = calculateChart(
-        birth.name || customer?.name || "Sacred Seeker",
-        birth.dob,
-        birth.tob,
-        birth.city || "New Delhi",
-        birth.lat || 28.6139,
-        birth.lon || 77.209,
-        birth.tz || 5.5
-      );
-    } else if (rawChart && rawChart.dob && typeof rawChart.dob === "string") {
-      chart = calculateChart(
-        rawChart.name || customer?.name || "Sacred Seeker",
-        rawChart.dob,
-        rawChart.tob || "12:00",
-        rawChart.city || "New Delhi",
-        rawChart.lat || 28.6139,
-        rawChart.lon || 77.209,
-        rawChart.tz || 5.5
-      );
-    } else {
-      chart = calculateChart(
-        customer?.name || "Sacred Seeker",
-        "2000-01-01",
-        "12:00",
-        "New Delhi",
-        28.6139,
-        77.209,
-        5.5
-      );
-    }
+    const resolved = resolveDossierChart({
+      birth,
+      chart: rawChart,
+      name: customer?.name,
+      allowExample: isSample && body.isSample === true,
+    });
+    if (!resolved.ok) return validationErrorResponse(resolved);
+    const chart = resolved.data;
 
     const resolvedGender = resolveGender(
       { gender: gender || customer?.gender || birth?.gender },
       rawChart
     );
-    if (resolvedGender) {
-      (chart as ChartData & { gender?: string }).gender = resolvedGender;
-    }
+
+    const normalizedLang: "en" | "hi" | "hinglish" =
+      language === "hi" || language === "hinglish" ? language : "en";
 
     const dossierOptions = {
       reportId: String(reportId),
       reportTitle: String(reportTitle || "AstroLife Sacred Dossier"),
-      customerName: customer?.name || chart.name || "Sacred Seeker",
+      customerName: chart.name,
       customerEmail: customer?.email,
       customerPhone: customer?.phone,
       orderId: isSample ? "SAMPLE_PREVIEW" : (orderId || reportCode),
@@ -182,51 +127,18 @@ export async function POST(request: NextRequest) {
       isSample,
       reportCode,
       gender: resolvedGender,
+      language: normalizedLang,
+      pdfPassword: !isSample && typeof pdfPassword === "string" ? pdfPassword.trim().slice(0, 64) : undefined,
     };
 
-    let pdfBuffer: Buffer;
-    let pdfEngineUsed = "chromium";
-    let fallbackReason: string | undefined;
-
-    // ── Primary Pipeline: High-Elegance HTML-to-PDF via Headless Chromium ──
-    try {
-      const html = generatePackageDossierHTML(chart, dossierOptions);
-      browser = await launchBrowser();
-      const page = await browser.newPage();
-
-      await page.setViewport(REPORT_VIEWPORT);
-      await page.emulateMediaType("print");
-
-      await page.setContent(html, {
-        waitUntil: "domcontentloaded",
-        timeout: 25_000,
-      });
-
-      // Wait for fonts to finish loading with safety timeout
-      await page.evaluate(() =>
-        Promise.race([
-          document.fonts.ready,
-          new Promise((r) => setTimeout(r, 6000)),
-        ])
-      );
-
-      const pdf = await page.pdf({
-        width: `${REPORT_VIEWPORT.width}px`,
-        height: `${REPORT_VIEWPORT.height}px`,
-        printBackground: true,
-        preferCSSPageSize: true,
-        margin: { top: "0", right: "0", bottom: "0", left: "0" },
-        tagged: false,
-      });
-
-      await page.close();
-      pdfBuffer = Buffer.from(pdf);
-    } catch (browserError) {
-      console.warn("[reports/generate-pdf] Chromium HTML rendering failed, falling back to vector PDFKit:", browserError);
-      pdfEngineUsed = "pdfkit-fallback";
-      fallbackReason = (browserError as Error)?.message || String(browserError);
-      pdfBuffer = await buildPackageDossierPdf(chart, dossierOptions);
-    }
+    // Unified serverless vector PDFKit pipeline (<1s, zero Chromium RAM overhead)
+    const pdfResult = await generateUnifiedPdf({
+      kind: "dossier",
+      chart,
+      options: dossierOptions,
+    });
+    const pdfBuffer = pdfResult.buffer;
+    const pdfEngineUsed = pdfResult.engine;
 
     const safeTitle = (reportTitle || "Report")
       .replace(/[^a-zA-Z0-9 ]/g, "")
@@ -246,7 +158,7 @@ export async function POST(request: NextRequest) {
       reportCode,
       reportType: String(reportId),
       reportTitle: String(reportTitle || "AstroLife Sacred Dossier"),
-      pageCount: "24 pages",
+      pageCount: pdfResult.pageCount !== undefined ? `${pdfResult.pageCount} pages` : "Unknown",
       userId: authUser?.id ?? null,
       userEmail: authUser?.email || customer?.email || "Anonymous",
       isAdminGenerated: isEliteOrAdmin,
@@ -278,7 +190,7 @@ export async function POST(request: NextRequest) {
         "X-AstroLife-Sample-Mode": isSample ? "true" : "false",
         "X-AstroLife-Template-Tier": "elite-dossier-v1",
         "X-AstroLife-PDF-Engine": pdfEngineUsed,
-        ...(fallbackReason ? { "X-AstroLife-Fallback-Reason": encodeURIComponent(fallbackReason.slice(0, 150)) } : {}),
+        "X-AstroLife-PDF-Bytes": String(pdfResult.byteLength),
       },
     });
   } catch (err: unknown) {
@@ -287,13 +199,5 @@ export async function POST(request: NextRequest) {
       { error: "Failed to generate dossier PDF", detail: err instanceof Error ? err.message : String(err) },
       { status: 500 }
     );
-  } finally {
-    if (browser) {
-      try {
-        await browser.close();
-      } catch {
-        // ignore close error
-      }
-    }
   }
 }

@@ -26,12 +26,18 @@ import { calculateLalKitab } from "../../astro-engine/lalkitab";
 import { generateAstroTattooAudit } from "../../astro-engine/astro-tattoo-engine";
 import { evaluateTransitNakshatraRemedy } from "../../astro-engine/transit-nakshatra-remedies";
 import type { PackageDossierOptions } from "../package-dossier-html-generator";
-import { getActiveDashaState, getPlanetLon, getSeekerAge, resolveGender } from "../dossier-shared-helpers";
+import {
+  getActiveDashaState,
+  getGenderLateralizationSafe,
+  getPlanetLon,
+  getSeekerAge,
+  isDusthanaLord,
+  resolveGender,
+} from "../dossier-shared-helpers";
 import {
   ALL_RASHIS,
   ALL_NAKSHATRAS,
   RASHI_LORDS,
-  getGenderLateralization,
   getDynamicGemstonePrescription,
   getPlanetaryDignity,
   getSignLord,
@@ -207,9 +213,9 @@ export function generateBioVedicRemediesDossierHTML(
   const moonNakshatra = moonPlanet?.nakshatra || "Ashwini";
 
   const resolvedGender = resolveGender(options, chart);
-  const subjectGender = (resolvedGender || "male").toLowerCase();
-  const latGender = getGenderLateralization(resolvedGender);
-  const gemPrescription = getDynamicGemstonePrescription(lagnaRashi, subjectGender);
+  const subjectGender = resolvedGender || "neutral";
+  const latGender = getGenderLateralizationSafe(resolvedGender);
+  const gemPrescription = getDynamicGemstonePrescription(lagnaRashi, resolvedGender);
   const seekerAge = getSeekerAge(chart.dob);
   const seekerAgeStr = typeof seekerAge === "number" ? `${seekerAge} years` : "Recorded";
   const moonPada = moonPlanet?.pada || 1;
@@ -265,6 +271,8 @@ export function generateBioVedicRemediesDossierHTML(
   const secLord2 = fifthLord !== lagnaLord && fifthLord !== secLord1 ? fifthLord : (ninthLord !== secLord1 ? ninthLord : "Jupiter");
   const secGem1 = PLANET_GEM_INFO[secLord1] || PLANET_GEM_INFO.Venus;
   const secGem2 = PLANET_GEM_INFO[secLord2] || PLANET_GEM_INFO.Mercury;
+  const sec1Contraindicated = isDusthanaLord(secLord1, lagnaNum);
+  const sec2Contraindicated = isDusthanaLord(secLord2, lagnaNum);
 
   // Dynamic Mrityu Bhaga detector (classical degrees per planet & sign)
   const MRITYU_BHAGA_DEGS: Record<string, Record<string, number>> = {
@@ -704,7 +712,7 @@ body {
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">Vedic Bio-Energetics &amp; 5-Pillar Defense</h2>
     <p class="body-text" style="margin-bottom:12px;">
-      Classical Jyotish is not fatalistic superstition; it is the science of planetary electromagnetic resonance (<em>Graha Rashmi</em>). According to the classical treatises of <em>Brihat Samhita</em> and <em>Garuda Purana</em>, human biology interacts continuously with cosmic radiation. When afflicted or malefic rays cross delicate bodily chakras, physical illness, mental anxiety, and commercial bottlenecks occur.
+      Classical Jyotish treats planetary alignment as resonant timing (<em>Graha Rashmi</em>) calibrated here for ${subjectName}'s ${lagnaRashi} chart (${activeDasha} Dasha) under <em>Brihat Samhita</em> principles.
     </p>
 
     <div class="luxury-card" style="margin-bottom:12px;border:1.5px solid var(--border-gold-strong);">
@@ -712,20 +720,20 @@ body {
         ✦ THE FOUR CLASSICAL REMEDIAL PILLARS: MANI, MANTRA, AUSHADHI, YANTRA
       </div>
       <p class="body-text" style="font-size:11.8px;margin-bottom:6px;">
-        Generic astrology causes immense damage by prescribing heavy gemstones blindly without calculating functional status. A gemstone amplifies planetary radiation like a magnifying glass; wearing the stone of a functional malefic or Maraka planet accelerates disease and debt.
+        For ${subjectName} (${lagnaRashi} Lagna), prescribing heavy stones without calculating functional lordships fails: amplifying a 6th/8th/12th Dusthana or Maraka lord accelerates friction and debt.
       </p>
       <div class="grid-2" style="font-size:11px;margin-top:6px;">
         <div>
-          <span style="color:var(--emerald-bright);font-weight:700;">1. Mani (Gemstones):</span> Amplifies beneficial planetary frequencies to fortify the Lagna lord.
+          <span style="color:var(--emerald-bright);font-weight:700;">1. Mani (Gemstones):</span> Fortifies ${lagnaLord} Lagnesh resonance (${gemPrescription.primaryGem}).
         </div>
         <div>
-          <span style="color:var(--sapphire-bright);font-weight:700;">2. Mantra (Sound):</span> Re-calibrates neuro-cellular vibrations through exact harmonic frequencies.
+          <span style="color:var(--sapphire-bright);font-weight:700;">2. Mantra (Sound):</span> Calibrates ${moonRashi} lunar nervous steadiness via clean Japa.
         </div>
         <div>
-          <span style="color:var(--gold-bright);font-weight:700;">3. Aushadhi (Herbs &amp; Ghee):</span> Cools internal metabolic fire (Pitta) through transdermal absorption.
+          <span style="color:var(--gold-bright);font-weight:700;">3. Aushadhi (Herbs &amp; Ghee):</span> Balances ${lagnaRashi} metabolic heat through transdermal rituals.
         </div>
         <div>
-          <span style="color:var(--ruby-bright);font-weight:700;">4. Yantra &amp; Dot (Geometry):</span> Redirects cosmic hit angles on the physical body through sacred symbols.
+          <span style="color:var(--ruby-bright);font-weight:700;">4. Yantra &amp; Dot (Geometry):</span> Deflects discordant cosmic angles across ${subjectName}'s reflex zones.
         </div>
       </div>
     </div>
@@ -786,13 +794,13 @@ body {
       </div>
       <div style="display:flex;flex-direction:column;gap:6px;font-size:11.8px;">
         <div>
-          <strong style="color:var(--gold);">House 6 (${SIGN_NAMES[(lagnaNum + 5) % 12]} · Resistance &amp; Vitality):</strong> Governs daily discipline, competitive immunity, and somatic workload. Fortified through routine and disciplined physical regimens.
+          <strong style="color:var(--gold);">House 6 (${SIGN_NAMES[(lagnaNum + 5) % 12]} · Resistance &amp; Vitality):</strong> Governs ${subjectName}'s daily discipline and immunity under ${SIGN_LORDS[SIGN_NAMES[(lagnaNum + 5) % 12]] || "its lord"}, fortified by steady schedules.
         </div>
         <div>
-          <strong style="color:var(--ruby-bright);">House 8 (${SIGN_NAMES[(lagnaNum + 7) % 12]} · Transformation &amp; Deep Karma):</strong> The arena of sudden structural shifts and deep reserves. Neutralized through Satvik charity, meditation, and steady breathwork.
+          <strong style="color:var(--ruby-bright);">House 8 (${SIGN_NAMES[(lagnaNum + 7) % 12]} · Transformation &amp; Deep Karma):</strong> Arena of sudden shifts governed by ${SIGN_LORDS[SIGN_NAMES[(lagnaNum + 7) % 12]] || "its lord"}, pacified via Satvik charity and breathwork for ${lagnaRashi} Lagna.
         </div>
         <div>
-          <strong style="color:var(--sapphire-bright);">House 12 (${SIGN_NAMES[(lagnaNum + 11) % 12]} · Rest, Subconscious &amp; Realignment):</strong> Governs sleep cycles and nervous regeneration. Protected through grounding somatic oiling and the pure cow desi ghee navel seal.
+          <strong style="color:var(--sapphire-bright);">House 12 (${SIGN_NAMES[(lagnaNum + 11) % 12]} · Rest &amp; Realignment):</strong> Governs ${subjectName}'s sleep cycles and recovery (${SIGN_LORDS[SIGN_NAMES[(lagnaNum + 11) % 12]] || "12th lord"}), anchored via the pure cow desi ghee navel seal.
         </div>
       </div>
     </div>
@@ -814,7 +822,7 @@ body {
   ${headerRail("D-1 NATAL SHIELD & VULNERABILITY MATRIX")}
   <div>
     <h2 class="display-l" style="margin-bottom:4px;">D-1 Rashi Kundli &amp; Planetary Ledger</h2>
-    <p class="body-text" style="margin-bottom:8px;">Swiss Ephemeris computed coordinates with functional status and protective recommendations.</p>
+    <p class="body-text" style="margin-bottom:8px;">Moshier &amp; Parashari ephemeris coordinates for ${subjectName}'s ${lagnaRashi} chart (${moonRashi} Moon · ${activeDasha} Dasha).</p>
 
     <div class="kundli-container" style="margin-bottom:8px;">
       ${renderNorthIndianSvg(chart, undefined, lagnaNum, 260)}
@@ -853,7 +861,7 @@ ${tableRowsHtml}
         ✦ NATURAL UNTREATED ${gemPrescription.primaryGem.replace(/^Natural\s+/i, "").toUpperCase()}
       </div>
       <p class="body-text" style="font-size:11.8px;margin-top:4px;">
-        Functions as a bio-resonant optical catalyst that concentrates beneficial planetary frequencies into your nervous system. Accelerates decision precision, commercial discernment, and somatic equilibrium.
+        Acts as a targeted optical resonator concentrating ${lagnaLord}'s benefic wave into ${subjectName}'s ${lagnaRashi} aura, sharpening somatic stamina and ${activeDasha}-era clarity.
       </p>
     </div>
 
@@ -913,39 +921,57 @@ ${tableRowsHtml}
 <section class="page">
   ${headerRail("PILLAR I: SECONDARY GEMSTONE ALCHEMY")}
   <div>
-    <h2 class="display-l" style="margin-bottom:6px;">Secondary Shield: ${secGem1.gem.split("(")[0].trim()} &amp; ${secGem2.gem.split("(")[0].trim()}</h2>
+    <h2 class="display-l" style="margin-bottom:6px;">Secondary Shield: ${sec1Contraindicated ? `${secLord1} Mantra (Gemstone Contraindicated)` : secGem1.gem.split("(")[0].trim()} &amp; ${sec2Contraindicated ? `${secLord2} Mantra (Gemstone Contraindicated)` : secGem2.gem.split("(")[0].trim()}</h2>
     <p class="body-text" style="margin-bottom:10px;">
-      Balancing personal vitality with trinal fortune: Activating ${secLord1} (9th Lord of Fortune) and ${secLord2} (5th Lord of Intellect) for ${lagnaRashi} Ascendant.
+      Balancing personal vitality with trinal fortune: Auditing ${secLord1} (9th Lord of Fortune) and ${secLord2} (5th Lord of Intellect) for ${lagnaRashi} Ascendant — strictly filtering out any Dusthana (6th/8th/12th) co-lordships.
     </p>
 
     <!-- Secondary Gem 1 -->
-    <div class="luxury-card" style="border:1.5px solid var(--sapphire);margin-bottom:10px;">
+    ${sec1Contraindicated
+      ? `<div class="prohibition-box" style="margin-bottom:10px;">
+      <div class="card-title" style="color:var(--ruby-bright);font-size:12px;font-family:'Cinzel',serif;">
+        1. ${secLord1.toUpperCase()} (${ninthSign.toUpperCase()} 9TH LORD): ${secGem1.gem.toUpperCase()} — WITHHELD / CONTRAINDICATED
+      </div>
+      <p class="body-text" style="font-size:11.8px;margin-top:4px;">
+        For ${withArticle(lagnaRashi)} Ascendant, although <strong>${secLord1}</strong> rules your 9th house (${ninthSign}), it simultaneously co-rules a Dusthana (6th/8th/12th house). Therefore, wearing ${secGem1.gem} is <strong>strictly prohibited and not recommended</strong> — avoid wearing it physically, and pacify ${secLord1} purely via Japa (${secGem1.mantra}) and green/charitable seva on ${secGem1.hora}.
+      </p>
+    </div>`
+      : `<div class="luxury-card" style="border:1.5px solid var(--sapphire);margin-bottom:10px;">
       <div class="card-title" style="color:var(--sapphire-bright);font-size:12px;font-family:'Cinzel',serif;">
         1. ${secLord1.toUpperCase()} CATALYST (${ninthSign.toUpperCase()} 9TH LORD): ${secGem1.gem.toUpperCase()}
       </div>
       <p class="body-text" style="font-size:11.8px;margin-top:4px;">
-        For ${withArticle(lagnaRashi)} Ascendant, <strong>${secLord1}</strong> rules your 9th house of fortune (${ninthSign}) and resides in the ${ordinal(chart.planets?.[secLord1]?.house || 9)} house. Wearing <strong>${secGem1.gem}</strong> mounted in ${secGem1.metal} strengthens dharma, mentorship, and long-term luck.
+        For ${withArticle(lagnaRashi)} Ascendant, <strong>${secLord1}</strong> rules your 9th house of fortune (${ninthSign}) and resides in the ${ordinal(chart.planets?.[secLord1]?.house || 9)} house without Dusthana co-lordship. Wearing <strong>${secGem1.gem}</strong> mounted in ${secGem1.metal} strengthens dharma, mentorship, and long-term luck.
       </p>
       <div class="prohibition-box" style="margin-top:8px;background:rgba(59,130,246,0.08);border-color:rgba(59,130,246,0.35);">
         <strong style="color:var(--sapphire-bright);font-size:11px;">MANDATORY 3-DAY TRIAL PROTOCOL (अनिवार्य परीक्षण विधान):</strong>
         <p style="font-size:11px;color:var(--ivory-dim);margin-top:2px;">
-          Before setting into metal, wrap the raw stone in clean silk cloth and keep it under your pillow for 3 consecutive nights. Proceed only if sleep remains peaceful and clear. Activation: ${secGem1.hora} &middot; <em>${secGem1.mantra}</em>.
+          Before setting ${secGem1.gem} into ${secGem1.metal} for ${subjectName} (${lagnaRashi}), keep the stone wrapped in clean silk under your pillow for 3 nights and proceed only if ${moonRashi} sleep stays peaceful; activate in ${secGem1.hora} with <em>${secGem1.mantra}</em>.
         </p>
       </div>
-    </div>
+    </div>`}
 
     <!-- Secondary Gem 2 -->
-    <div class="luxury-card" style="border:1.5px solid var(--gold);margin-bottom:8px;">
+    ${sec2Contraindicated
+      ? `<div class="prohibition-box" style="margin-bottom:8px;">
+      <div class="card-title" style="color:var(--ruby-bright);font-size:12px;font-family:'Cinzel',serif;">
+        2. ${secLord2.toUpperCase()} (${fifthSign.toUpperCase()} 5TH LORD): ${secGem2.gem.toUpperCase()} — WITHHELD / CONTRAINDICATED
+      </div>
+      <p class="body-text" style="font-size:11.8px;margin-top:4px;">
+        Although <strong>${secLord2}</strong> governs your 5th house (${fifthSign}), for ${withArticle(lagnaRashi)} Ascendant it co-rules a Dusthana (6th/8th/12th house). Consequently, ${secGem2.gem} is <strong>withheld and contraindicated (do not wear)</strong>; activate 5th-house intellect cleanly via Mantra (<em>${secGem2.mantra}</em>) instead of amplification by gemstone.
+      </p>
+    </div>`
+      : `<div class="luxury-card" style="border:1.5px solid var(--gold);margin-bottom:8px;">
       <div class="card-title" style="color:var(--gold-bright);font-size:12px;font-family:'Cinzel',serif;">
         2. ${secLord2.toUpperCase()} CATALYST (${fifthSign.toUpperCase()} 5TH LORD): ${secGem2.gem.toUpperCase()}
       </div>
       <p class="body-text" style="font-size:11.8px;margin-top:4px;">
-        <strong>${secLord2}</strong> governs your 5th house of intellect (${fifthSign}) and sits in the ${ordinal(chart.planets?.[secLord2]?.house || 5)} house. A ${secGem2.gem} mounted in ${secGem2.metal} sharpens strategic discernment, emotional equilibrium, and executive presence.
+        <strong>${secLord2}</strong> governs your 5th house of intellect (${fifthSign}) and sits in the ${ordinal(chart.planets?.[secLord2]?.house || 5)} house without Dusthana co-lordship. A ${secGem2.gem} mounted in ${secGem2.metal} sharpens strategic discernment, emotional equilibrium, and executive presence.
       </p>
       <div style="font-size:11px;color:var(--gold);margin-top:6px;">
         ✦ Activation: ${secGem2.hora} &middot; Mantra: <em>${secGem2.mantra}</em> (108&times;).
       </div>
-    </div>
+    </div>`}
   </div>
   ${footerRail("Pillar I: Secondary Gemstone Alchemy", 6)}
 </section>
@@ -990,7 +1016,7 @@ ${tableRowsHtml}
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">Rudraksha Bio-Electromagnetic Shield</h2>
     <p class="body-text" style="margin-bottom:10px;">
-      Unlike gemstones which act as optical amplifiers, sacred Rudraksha beads (seeds of <em>Elaeocarpus ganitrus</em>) act as natural capacitors and dielectric stabilizers. They regulate bio-electric heart rate, normalize blood pressure, and seal psychic vulnerabilities without any negative side-effects.
+      Unlike gemstones, sacred Rudraksha beads harmonize ${subjectName}'s ${moonRashi} Moon (${moonNakshatra}) and ${activeDasha} stress pathways gently without negative amplification.
     </p>
 
     ${(() => {
@@ -1133,7 +1159,7 @@ ${tableRowsHtml}
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">Somatotopic Dot Therapy (बिंदु चिकित्सा)</h2>
     <p class="body-text" style="margin-bottom:10px;">
-      In ancient Vedic sciences, the human body is the living microcosm of the macrocosmic Zodiac (<em>Yatha Pinde Tatha Brahmande</em>). The 12 signs of the Zodiac map precisely to 12 anatomical coordinates under the Kalapurusha doctrine.
+      Under Kalapurusha Somatotopic anatomy, ${subjectName}'s ${lagnaRashi} body map aligns the 12 Zodiac rashis to targeted reflex points ruled by ${lagnaLord}.
     </p>
 
     <div class="luxury-card" style="margin-bottom:10px;border:1.5px solid var(--border-gold-strong);">
@@ -1141,7 +1167,7 @@ ${tableRowsHtml}
         ✦ HOW BIOMETRIC DOT THERAPY DEFLECTS MALEFIC HIT ENERGIES
       </div>
       <p class="body-text" style="font-size:11.8px;margin-top:4px;">
-        When moving physical furniture in an apartment or rented office is impossible, external spatial hits (180-degree or 90-degree planetary hit lines) create energetic blockages on your body. By applying natural sacred substances (pure cow desi ghee, white sandalwood, saffron, or kajal) on specific reflex points, we alter localized skin conductance and convert a destructive 180-degree opposition hit into a harmonious 120-degree trine protector.
+        Where structural Vastu changes in a home are impractical, external 90°/180° strikes against ${lagnaRashi} or ${moonRashi} are buffered on skin reflex zones using ${lagnaLord}-compatible ghee, white sandalwood, or saffron to shift local bio-conductance.
       </p>
     </div>
 
@@ -1157,73 +1183,73 @@ ${tableRowsHtml}
       </thead>
       <tbody>
         <tr>
-          <td><strong>1. Aries (Mesha)</strong></td>
+          <td><strong>Aries (Mesha · Rashi 01)</strong></td>
           <td>Cranial Vault, Head &amp; Brain</td>
           <td>Mars</td>
           <td>Cooling Chandan (Gentle Sattvic Tilak)</td>
         </tr>
         <tr>
-          <td><strong>2. Taurus (Vrishabha)</strong></td>
+          <td><strong>Taurus (Vrishabha · Rashi 02)</strong></td>
           <td>Face, Mouth, Vocal Cords &amp; Neck</td>
           <td>Venus</td>
           <td>White Sandalwood or Natural Attar</td>
         </tr>
         <tr>
-          <td><strong>3. Gemini (Mithuna)</strong></td>
+          <td><strong>Gemini (Mithuna · Rashi 03)</strong></td>
           <td>Shoulders, Arms, Hands &amp; Lungs</td>
           <td>Mercury</td>
           <td>Green Tulsi leaf juice or Kesar</td>
         </tr>
         <tr>
-          <td><strong>4. Cancer (Karka)</strong></td>
+          <td><strong>Cancer (Karka · Rashi 04)</strong></td>
           <td>Chest, Breasts &amp; Epigastrium</td>
           <td>Moon</td>
           <td>Pure Raw Cow Milk or Chandan</td>
         </tr>
         <tr>
-          <td><strong>5. Leo (Simha)</strong></td>
+          <td><strong>Leo (Simha · Rashi 05)</strong></td>
           <td>Upper Abdomen, Heart &amp; Spine</td>
           <td>Sun</td>
           <td>Saffron (Kesar) Tilak</td>
         </tr>
         <tr style="background:rgba(16,185,129,0.12);font-weight:700;">
-          <td style="color:var(--emerald-bright);"><strong>6. Virgo (Kanya)</strong></td>
+          <td style="color:var(--emerald-bright);"><strong>Virgo (Kanya · Rashi 06)</strong></td>
           <td style="color:var(--emerald-bright);">Navel &amp; Abdominal Core (2-Inch Zone)</td>
           <td style="color:var(--emerald-bright);">Mercury</td>
           <td style="color:var(--gold-bright);">PURE COW DESI GHEE (NO SINDOOR)</td>
         </tr>
         <tr>
-          <td><strong>7. Libra (Tula)</strong></td>
+          <td><strong>Libra (Tula · Rashi 07)</strong></td>
           <td>Lumbar Spine, Pelvis &amp; Kidneys</td>
           <td>Venus</td>
           <td>White Chandan Dot</td>
         </tr>
         <tr>
-          <td><strong>8. Scorpio (Vrishchika)</strong></td>
+          <td><strong>Scorpio (Vrishchika · Rashi 08)</strong></td>
           <td>External Genitalia &amp; Perineum</td>
           <td>Mars / Ketu</td>
           <td>Pure Cold Water rinse</td>
         </tr>
         <tr>
-          <td><strong>9. Sagittarius (Dhanu)</strong></td>
+          <td><strong>Sagittarius (Dhanu · Rashi 09)</strong></td>
           <td>Hips, Sacrum &amp; Thighs</td>
           <td>Jupiter</td>
           <td>Turmeric (Haldi) Tilak</td>
         </tr>
         <tr>
-          <td><strong>10. Capricorn (Makara)</strong></td>
+          <td><strong>Capricorn (Makara · Rashi 10)</strong></td>
           <td>Knee Joints &amp; Skeletal System</td>
           <td>Saturn</td>
           <td>Micro Kajal Dot on ${latGender.side} Knee</td>
         </tr>
         <tr>
-          <td><strong>11. Aquarius (Kumbha)</strong></td>
+          <td><strong>Aquarius (Kumbha · Rashi 11)</strong></td>
           <td>Shins, Ankles &amp; Calves</td>
           <td>Saturn / Rahu</td>
           <td>Mustard oil massage before bath</td>
         </tr>
         <tr>
-          <td><strong>12. Pisces (Meena)</strong></td>
+          <td><strong>Pisces (Meena · Rashi 12)</strong></td>
           <td>Feet, Soles &amp; Toes</td>
           <td>Jupiter / Ketu</td>
           <td>Warm salt water foot bath</td>
@@ -1232,7 +1258,7 @@ ${tableRowsHtml}
     </table>
 
     <div class="luxury-card" style="background:var(--surface-elevated);font-size:11.2px;">
-      <strong style="color:var(--gold-bright);">Gender Lateralization Rule:</strong> Males apply somatotopic dots on the <strong>Right Anatomical Quadrant</strong> (Dakshina Anga); females apply on the <strong>Left Anatomical Quadrant</strong> (Vama Anga).
+      <strong style="color:var(--gold-bright);">Lateralization Rule (${subjectName}):</strong> Apply somatotopic dots on the <strong>${latGender.side}</strong> (${latGender.sanskritTerm}) via ${latGender.channel}.
     </div>
   </div>
   ${footerRail("Pillar II: Somatotopic Dot Therapy Principles", 9)}
@@ -1244,7 +1270,7 @@ ${tableRowsHtml}
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">The 2-Inch Navel Desi Ghee Protocol</h2>
     <p class="body-text" style="margin-bottom:10px;">
-      The <strong>Navel (Nabhi Chakra)</strong> contains over 72,000 energetic nadis (subtle nerve channels) that branch across the human biological system, anchoring somatic equilibrium and metabolic balance.
+      The <strong>Navel (Nabhi Chakra)</strong> contains 72,000 subtle nadis radiating outward across ${subjectName}'s ${lagnaRashi} constitution (${lagnaLord} lordship), anchoring metabolic calm and vagal recovery.
     </p>
 
     <!-- The Invariant Box -->
@@ -1253,12 +1279,12 @@ ${tableRowsHtml}
         ✦ THE ABSOLUTE NAVEL INVARIANT FOR ${subjectName.toUpperCase()} (${lagnaRashi.toUpperCase()} LAGNA)
       </div>
       <p class="body-text" style="font-size:11.8px;margin-top:4px;">
-        Because ${lagnaLord} rules your 1st house (vitality), maintaining balanced somatic equilibrium and cooling internal heat stabilizes your entire autonomic nervous system.
+        For ${subjectName} (${lagnaRashi} Lagna), maintaining balanced somatic cooling is vital; ${lagnaLord} regulates autonomic equilibrium across your ${ordinal(chart.planets?.[lagnaLord]?.house || 1)} house placement.
       </p>
       <div class="prohibition-box" style="margin-top:8px;margin-bottom:8px;">
         <strong style="color:var(--ruby-bright);font-size:11px;">CRITICAL PROHIBITION: NEVER APPLY RED VERMILION / SINDOOR TO THE NAVEL!</strong>
         <p style="font-size:11px;color:var(--ivory-dim);margin-top:2px;">
-          Applying red kumkum, sindoor, or hot herbal pastes to your navel will severely inflame internal Pitta, spike blood pressure, trigger acid reflux, and amplify nocturnal restlessness. Red vermilion is strictly forbidden on your abdominal zone.
+          Applying red kumkum or hot pastes to the navel agitates ${lagnaRashi} internal heat and disturbs ${moonRashi} lunar rest. Red vermilion must never touch the abdominal center.
         </p>
       </div>
     </div>
@@ -1270,16 +1296,16 @@ ${tableRowsHtml}
       </div>
       <div style="display:flex;flex-direction:column;gap:8px;font-size:11.8px;margin-top:6px;">
         <div>
-          <strong style="color:var(--gold);">1. Substance:</strong> Use only 100% pure organic <strong>A2 Desi Cow Ghee</strong> (clarified butter from indigenous Indian cows). Never use commercial buffalo ghee or processed oils.
+          <strong style="color:var(--gold);">1. Substance:</strong> Use pure organic <strong>A2 Desi Cow Ghee</strong> for ${subjectName}'s ${lagnaRashi} constitution rather than processed oils.
         </div>
         <div>
-          <strong style="color:var(--gold);">2. Radial Zone:</strong> Apply 2 drops directly into the navel cavity, then massage outward in a circular clockwise motion strictly within a <strong>2-inch radius</strong> around the navel.
+          <strong style="color:var(--gold);">2. Radial Zone:</strong> Apply 2 drops inside the navel and massage clockwise within a <strong>2-inch radius</strong> to soothe ${moonRashi} lunar sensitivity.
         </div>
         <div>
-          <strong style="color:var(--gold);">3. Application Timings:</strong> Twice daily &mdash; once immediately after morning bath, and once at night 15 minutes before sleep.
+          <strong style="color:var(--gold);">3. Application Timings:</strong> Twice daily for ${lagnaLord}-guided alignment &mdash; post-morning bath and 15 minutes before bedtime.
         </div>
         <div>
-          <strong style="color:var(--gold);">4. Bio-Vedic Benefits:</strong> Instantly cools the vagus nerve, reduces overthinking, pacifies internal metabolic heat, prevents dry skin and digestive disorders, and creates a calming energetic boundary against daily stress.
+          <strong style="color:var(--gold);">4. Bio-Vedic Benefits:</strong> Cools the vagus nerve, settles ${activeDasha}-period mental agitation, and steadies digestive equilibrium.
         </div>
       </div>
     </div>
@@ -1300,7 +1326,7 @@ ${tableRowsHtml}
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">${latGender.side} Knee &amp; Forehead Dot Protocols</h2>
     <p class="body-text" style="margin-bottom:10px;">
-      Targeted somatotopic reflex points to ground Saturnian pressure and pacify nocturnal lunar agitation.
+      Targeted somatotopic reflex points for ${subjectName} (${lagnaRashi}) to ground Saturn's ${chart.planets?.["Saturn"]?.sign || "Capricorn"} discipline and steady ${moonRashi} Moon repose.
     </p>
 
     <!-- Knee Protocol -->
@@ -1336,13 +1362,13 @@ ${tableRowsHtml}
           Apply a small dot of freshly prepared <strong>Pure White Sandalwood paste (श्वेत चंदन)</strong> with your ${latGender.side.toLowerCase()} ring finger (Anamika) precisely between the eyebrows (Ajna Chakra) on Monday mornings and Full Moon (Purnima) evenings.
         </p>
         <p style="color:var(--ivory-dim);margin-top:4px;">
-          <strong>Effect:</strong> Instantly cools the prefrontal cortex, dissipates subconscious anxiety, and shields the mind from disruptive astral frequencies.
+          <strong>Effect (${moonNakshatra}):</strong> Cools ${moonRashi} mental restlessness and shields ${subjectName}'s Ajna focus from sensory overload.
         </p>
       </div>
     </div>
 
     <div class="luxury-card" style="background:var(--surface-elevated);font-size:11px;color:var(--ivory-mute);">
-      ✦ <em>Both dot applications take less than 15 seconds, require zero monetary expense, and function as immediate bio-energetic circuit breakers.</em>
+      ✦ <em>Both zero-cost dot protocols take under 15 seconds daily for ${lagnaRashi} Lagna stabilization.</em>
     </div>
   </div>
   ${footerRail("Pillar II: Knee & Forehead Dot Protocols", 11)}
@@ -1354,7 +1380,7 @@ ${tableRowsHtml}
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">Sacred Protective Thread: The Wrist Shield</h2>
     <p class="body-text" style="margin-bottom:10px;">
-      The tying of the sacred thread (<em>Raksha Sutra</em> or <em>Mauli / Kalawa</em>) around the wrist is one of the oldest Vedic biological shields, dating back to the consecration of Lord Indra by Devi Shachi and the binding of King Bali by Lord Vamana.
+      Tying the sacred thread (<em>Raksha Sutra</em>) around ${latGender.wrist.toLowerCase()} anchors traditional ${lagnaRashi} Lagna protection for ${subjectName} under ${activeDasha}.
     </p>
 
     <div class="luxury-card" style="border:1.5px solid var(--border-gold-strong);margin-bottom:12px;">
@@ -1362,7 +1388,7 @@ ${tableRowsHtml}
         ✦ ANATOMICAL &amp; BIO-MAGNETIC SCIENCE OF THE WRIST (MANIBANDHA)
       </div>
       <p class="body-text" style="font-size:11.8px;margin-top:4px;">
-        The human wrist (Manibandha) houses the three primary arterial pulses analyzed in Ayurvedic pulse diagnosis (<em>Nadi Pariksha</em>): <strong>Vata, Pitta, and Kapha</strong>. The radial and ulnar nerves pass directly beneath the skin here. Tying a consecrated cotton thread with precise tension applies gentle acupressure to these nerve endings, harmonizing autonomic nervous response and shielding the endocrine system.
+        The wrist (Manibandha) carries the Vata, Pitta, and Kapha arterial pulses; gentle cotton pressure on ${latGender.wrist.toLowerCase()} harmonizes autonomic ${lagnaLord} rhythm and shields ${moonRashi} emotional steadiness.
       </p>
     </div>
 
@@ -1396,7 +1422,7 @@ ${tableRowsHtml}
         </div>
         <div>
           <span class="kicker">Target Wrist:</span>
-          <div style="color:var(--emerald-bright);font-weight:600;">Active ${latGender.wrist} (${subjectGender === "female" ? "Vama Anga · Female Meridian" : "Dakshina Anga · Male Meridian"})</div>
+          <div style="color:var(--emerald-bright);font-weight:600;">Active ${latGender.wrist} (${latGender.resolvedGender === "female" ? "Vama Anga · Female Meridian" : latGender.resolvedGender === "male" ? "Dakshina Anga · Male Meridian" : "Dakshina / Vama Anga (Male: Right · Female: Left)"})</div>
         </div>
       </div>
     </div>
@@ -1410,7 +1436,7 @@ ${tableRowsHtml}
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">Sacred Thread Consecration &amp; Mantra</h2>
     <p class="body-text" style="margin-bottom:10px;">
-      A sacred thread without consecration is merely colored string. When tied with the classical Vedic sankalpa during an auspicious planetary window, it becomes an active bio-magnetic seal.
+      For ${subjectName} (${lagnaRashi} Lagna · ${activeDasha}-${activeAntar}), consecrating the thread with Vedic sankalpa transforms it into an active ${lagnaLord} protective seal.
     </p>
 
     <!-- Consecration Steps -->
@@ -1443,7 +1469,7 @@ ${tableRowsHtml}
         Tena Tvāmanubadhnāmi Rakṣe Mā Cala Mā Cala ॥
       </div>
       <p style="font-size:11px;color:var(--ivory-dim);margin-top:6px;line-height:1.45;">
-        <em>Meaning: "By that sacred bond with which the ultra-powerful Demon King Bali was bound, with that same sovereign seal I bind thee. O sacred protective energy, never waver, never fail!"</em>
+        <em>Meaning for ${subjectName}'s ${lagnaRashi} Protection: "By the sovereign bond with which King Bali was sealed, I consecrate this ${latGender.wrist.toLowerCase()} raksha under ${lagnaLord} grace &mdash; may this shield never waver!"</em>
       </p>
     </div>
 
@@ -1451,7 +1477,7 @@ ${tableRowsHtml}
     <div class="luxury-card" style="background:var(--surface-elevated);border-left:3px solid var(--gold);">
       <div class="kicker" style="color:var(--gold-bright);margin-bottom:3px;">THE 21-DAY REPLACEMENT &amp; ECO-DISPOSAL CODE</div>
       <p class="body-text" style="font-size:11.5px;">
-        Vedic cotton threads absorb environmental electromagnetic static over time. After <strong>21 to 28 days</strong>, or when the thread becomes frayed or soiled, untie it with reverence. <strong>Never cut with steel scissors and never throw into household waste.</strong> Release the used thread into clean running natural water (river/stream) or bury it cleanly beneath a sacred Tulsi, Peepal, or Banyan tree. Then consecrate a fresh thread.
+        Replace ${subjectName}'s cotton raksha thread every <strong>21 to 28 days</strong> once frayed by untying it gently without steel scissors and immersing it in flowing water or beneath a sacred Tulsi or Peepal tree before consecrating a new ${lagnaLord}-aligned strand.
       </p>
     </div>
   </div>
@@ -1464,7 +1490,7 @@ ${tableRowsHtml}
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">Astro-Tattoo: Sacred Skin Geometry</h2>
     <p class="body-text" style="margin-bottom:10px;">
-      Astro-Tattooing is the sacred art of permanently or semi-permanently inscribing planetary geometric sigils on specific anatomical zones to lock in positive house vibrations under <strong>Krishnamurti Paddhati (KP)</strong> and <strong>Nadi Astrology</strong>.
+      Calibrated to ${subjectName}'s ${lagnaRashi} Ascendant (${activeDasha} cycle), Astro-Tattooing anchors benefic house geometry using <strong>Krishnamurti Paddhati (KP)</strong> &amp; <strong>Nadi</strong> rules.
     </p>
 
     <div class="luxury-card" style="border:1.5px solid var(--border-gold-strong);margin-bottom:12px;">
@@ -1576,23 +1602,15 @@ ${tableRowsHtml}
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">Lal Kitab Rin Siddhant (ऋण सिद्धांत)</h2>
     <p class="body-text" style="margin-bottom:10px;">
-      The 1952 classical treatise <em>Lal Kitab</em> introduces the profound concept of <strong>Pitridosh and Karmic Rins (Ancestral Debts)</strong>. Unlike fatalistic curses, a "Rin" represents unresolved moral, ecological, or behavioral debts inherited from lineage genetics that manifest as recurring glass ceilings in career or finances.
+      For ${subjectName}'s ${lagnaRashi} chart (${activeDasha} Dasha), the 1952 treatise <em>Lal Kitab</em> maps Pitridosh and Karmic Rins as actionable behavioral debts rather than fatalistic curses.
     </p>
 
     <div class="luxury-card" style="border:1.5px solid var(--border-gold-strong);margin-bottom:12px;">
       <div class="card-title" style="color:var(--gold-bright);font-size:11.5px;font-family:'Cinzel',serif;">
-        ✦ THE 9 ANCESTRAL DEBTS OF LAL KITAB
+        ✦ THE 9 ANCESTRAL DEBTS OF LAL KITAB (${lagnaRashi.toUpperCase()} OVERVIEW)
       </div>
       <p class="body-text" style="font-size:11.5px;margin-top:3px;">
-        1. <strong>Pitra Rin (Jupiter):</strong> Disrespecting priests or breaking ancestral vows.<br/>
-        2. <strong>Matra Rin (Moon):</strong> Disregarding the mother, wasting pure water, or emotional cruelty.<br/>
-        3. <strong>Stri Rin (Venus):</strong> Disrespecting the feminine principle or commercial deceit.<br/>
-        4. <strong>Bhrata Rin (Mars):</strong> Betraying brothers, associates, or land grabbing.<br/>
-        5. <strong>Swa Rin (Sun):</strong> Breaking ethical boundaries or extreme self-arrogance.<br/>
-        6. <strong>Zalimyana Rin (Saturn):</strong> Cheating domestic staff, laborers, or cruelty to animals.<br/>
-        7. <strong>Kudrati Rin (Rahu):</strong> Poisoning water/air or breaking foreign contracts.<br/>
-        8. <strong>Dharmik Rin (Ketu):</strong> Harming sacred canines or desecrating spiritual hermitages.<br/>
-        9. <strong>Dushman Rin (Mercury):</strong> Deceiving clients, lying in contracts, or gossiping.
+        Audit ${subjectName}'s lineage obligations across 1. <strong>Pitra Rin (Jupiter · ${chart.planets?.["Jupiter"]?.house || 9}th H)</strong>, 2. <strong>Matra Rin (Moon · ${chart.planets?.["Moon"]?.sign || moonRashi})</strong>, 3. <strong>Stri Rin (Venus)</strong>, 4. <strong>Bhrata Rin (Mars)</strong>, 5. <strong>Swa Rin (Sun)</strong>, 6. <strong>Zalimyana Rin (Saturn)</strong>, 7. <strong>Kudrati Rin (Rahu · ${chart.planets?.["Rahu"]?.house || 1}th H)</strong>, 8. <strong>Dharmik Rin (Ketu · ${chart.planets?.["Ketu"]?.house || 7}th H)</strong>, and 9. <strong>Dushman Rin (Mercury)</strong> through ethical conduct, staff fairness, and ancestral reverence.
       </p>
     </div>
 
@@ -1656,10 +1674,10 @@ ${tableRowsHtml}
       <div style="background:var(--surface-elevated);padding:8px 10px;border-radius:4px;margin-top:6px;font-size:11.5px;">
         <strong style="color:var(--gold-bright);">Prescription:</strong>
         <p style="color:var(--ivory-dim);margin-top:2px;">
-          Every Wednesday or Saturday, prepare 2 whole-wheat flatbreads (rotis) sweetened with a touch of pure organic jaggery (Gud) or smeared with a drop of mustard oil. Feed these lovingly to stray street dogs (especially black or two-toned dogs).
+          For ${subjectName} (${lagnaRashi} Lagna · Ketu in House ${ketuHouse}), feed 2 whole-wheat sweetened rotis with a drop of mustard oil to stray dogs on Wednesdays or Saturdays.
         </p>
         <p style="color:var(--ivory-dim);margin-top:4px;">
-          <strong>Shastric Mechanism:</strong> A well-fed canine directly absorbs Ketu's karmic sting, instantly clearing hidden roadblocks in high-stakes projects.
+          <strong>Shastric Mechanism:</strong> Calms Ketu's ${ketuSign} resonance in the ${ordinal(ketuHouse)} house and eases sudden ${activeAntar}-cycle roadblocks.
         </p>
       </div>
     </div>
@@ -1668,7 +1686,7 @@ ${tableRowsHtml}
     <div class="luxury-card" style="background:var(--surface-elevated);">
       <strong style="color:var(--emerald-bright);font-size:11px;text-transform:uppercase;">3. Yellow Lemon Temple Offering (Zero Cost):</strong>
       <p style="font-size:11.2px;color:var(--ivory-dim);margin-top:2px;">
-        On any 3 consecutive Thursdays, offer 4 fresh yellow lemons in a temple without asking for anything in return. This completely dissolves lingering stagnant energetic friction.
+        Across 3 Thursdays during ${activeDasha} Dasha, silently offer 4 fresh yellow lemons in a temple to clear ${rahuSign} Rahu (${ordinal(rahuHouse)} house) friction.
       </p>
     </div>
   </div>
@@ -1681,7 +1699,7 @@ ${tableRowsHtml}
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">Lal Kitab "Never-Donate" Rules &amp; Omens</h2>
     <p class="body-text" style="margin-bottom:10px;">
-      A foundational secret of Lal Kitab is that <strong>donating items associated with your benefic planets transfers your good luck to others</strong>, while donating items associated with afflicted planets clears your debts.
+      In Lal Kitab Siddhant for ${withArticle(lagnaRashi)} native, <strong>withhold donating strong benefic (${lagnaLord}) items</strong> while selectively donating afflicted house items.
     </p>
 
     <!-- Never Donate Box -->

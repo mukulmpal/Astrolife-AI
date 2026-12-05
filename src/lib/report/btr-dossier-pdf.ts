@@ -8,26 +8,15 @@
  */
 
 import PDFDocument from "pdfkit";
-import fs from "fs";
-import type { BTRCandidate, BTRInput } from "@/lib/astro-engine/birth-rectification-engine";
+import type { BTRCandidate, BTRInput } from "../astro-engine/birth-rectification-engine";
+import { buildPdfSecurityOptions, registerAstroLifeFonts } from "./pdf-font-registry";
 
 export interface BTRDossierOptions {
   subjectName?: string;
   nativeGender?: string;
   city?: string;
   fixedTimestamp?: string;
-}
-
-const DEFAULT_FONT_CANDIDATES = [
-  "/System/Library/Fonts/Supplemental/Arial.ttf",
-  "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-];
-
-function resolveAvailableFont(): string | undefined {
-  for (const candidate of DEFAULT_FONT_CANDIDATES) {
-    if (fs.existsSync(candidate)) return candidate;
-  }
-  return undefined;
+  pdfPassword?: string;
 }
 
 export async function buildBTRDossierPdf(
@@ -35,7 +24,6 @@ export async function buildBTRDossierPdf(
   input: Partial<BTRInput> = {},
   options: BTRDossierOptions = {}
 ): Promise<Buffer> {
-  const fontFile = resolveAvailableFont();
   const subjectName = options.subjectName || input.name || "Seeker";
   const city = options.city || input.city || "As Recorded";
   const dateStr = candidate.date;
@@ -49,6 +37,7 @@ export async function buildBTRDossierPdf(
         bufferPages: true,
         size: "A4",
         margins: { top: 40, bottom: 40, left: 45, right: 45 },
+        ...buildPdfSecurityOptions(options.pdfPassword),
         info: {
           Title: `AstroLife BTR Audit Certificate — ${subjectName}`,
           Author: "AstroLife Precision Rectification Engine",
@@ -63,11 +52,7 @@ export async function buildBTRDossierPdf(
       doc.on("end", () => resolve(Buffer.concat(chunks)));
       doc.on("error", (err: Error) => reject(err));
 
-      if (fontFile) {
-        doc.font(fontFile);
-      } else {
-        doc.font("Helvetica");
-      }
+      registerAstroLifeFonts(doc);
 
       // =========================================================================
       // PAGE 1: OFFICIAL RECTIFICATION CERTIFICATE & ASTRONOMICAL COORDINATES

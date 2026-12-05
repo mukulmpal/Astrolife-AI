@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "Vedic Astrology Reports & Dossiers (From ₹49) | AstroLife",
   description:
-    "Instant 24-page mathematical Vedic astrology dossiers on Sacred Union, Career Yogas, Astro-Vastu, Medical Health, and 10-Year Destiny Horary timelines. Instant vector PDF.",
+    "Instant personalized mathematical Vedic astrology dossiers on Sacred Union, Career Yogas, Astro-Vastu, Medical Health, and 10-Year Destiny Horary timelines. Instant vector PDF.",
   keywords: [
     "Kundali Milan PDF",
     "Marriage Timing Report",
@@ -20,7 +20,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "Vedic Astrology Reports & Dossiers (From ₹49) | AstroLife",
     description:
-      "Get hyper-targeted 24-page mathematical dossiers computed from your exact birth coordinates by 35+ specialized Vedic engines. Instant vector PDF download.",
+      "Get hyper-targeted personalized mathematical dossiers computed from your exact birth coordinates by 35+ specialized Vedic engines. Instant vector PDF download.",
     url: "https://www.astrolife.io/reports",
     siteName: "AstroLife",
     type: "website",
@@ -30,7 +30,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Specialized Vedic Astrology Dossiers | AstroLife",
     description:
-      "Instant 24-page precision astrological dossiers on Marriage, Career Yogas, Astro-Vastu, and Destiny Horary timelines.",
+      "Instant personalized precision astrological dossiers on Marriage, Career Yogas, Astro-Vastu, and Destiny Horary timelines.",
   },
 };
 
@@ -39,7 +39,7 @@ const productSchema = {
   "@type": "Product",
   name: "AstroLife Sacred Vedic Astrology Dossiers & Reports",
   description:
-    "Hyper-targeted 24-page mathematical Vedic astrology dossiers on Sacred Union, Career Raja Yogas, Astro-Vastu, Medical Health, and 10-Year Destiny Horary timelines. Instant print-ready vector PDF.",
+    "Hyper-targeted personalized mathematical Vedic astrology dossiers on Sacred Union, Career Raja Yogas, Astro-Vastu, Medical Health, and 10-Year Destiny Horary timelines. Instant print-ready vector PDF.",
   brand: {
     "@type": "Brand",
     name: "AstroLife",
@@ -69,7 +69,7 @@ const faqSchema = {
       name: "How are AstroLife dossiers generated?",
       acceptedAnswer: {
         "@type": "Answer",
-        text: "Every dossier is calculated deterministically using exact planetary coordinates, Swiss Ephemeris sidereal ephemerides, and canonical Parashari and Krishnamurti Paddhati rules. Zero generic AI halluncinations.",
+        text: "Every dossier is calculated deterministically using exact planetary coordinates, Moshier Analytical Ephemeris sidereal longitudes, and canonical Parashari and Krishnamurti Paddhati rules. Zero generic AI hallucinations.",
       },
     },
     {

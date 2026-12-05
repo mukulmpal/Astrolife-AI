@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { buildBTRDossierPdf } from "@/lib/report/btr-dossier-pdf";
+import { generateUnifiedPdf } from "@/lib/report/unified-pdf-service";
 import type { BTRCandidate, BTRInput } from "@/lib/astro-engine/birth-rectification-engine";
-import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
+import { checkRateLimitDistributed, rateLimitResponse } from "@/lib/rate-limit";
+import { getServerFeatureAccess, premiumBlockedResponse } from "@/lib/server-feature-access";
+import { monitor } from "@/lib/server-monitoring";
 import { fail, isRecord, ok, readJsonWithLimit, type ValidationResult } from "@/lib/validation/api";
 
 export const runtime = "nodejs";
@@ -21,8 +23,21 @@ function validatePdfBody(value: unknown): ValidationResult<BTRPdfRequestBody> {
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
-    const limit = checkRateLimit(request, { scope: "astro-rectify-pdf", limit: 30, windowMs: 60 * 60_000 });
+    const limit = await checkRateLimitDistributed(request, { scope: "astro-rectify-pdf", limit: 30, windowMs: 60 * 60_000 });
     if (!limit.allowed) return rateLimitResponse(limit.resetAt);
+
+    const access = await getServerFeatureAccess("rectify");
+    if (!access.allowed) {
+      monitor.warn("premium.blocked", {
+        feature: access.feature,
+        reason: access.reason,
+        tier: access.tier,
+      });
+      return NextResponse.json(
+        premiumBlockedResponse(access),
+        { status: access.authenticated ? 402 : 401 }
+      );
+    }
 
     const parsedBody = await readJsonWithLimit(request, validatePdfBody, {
       maxBytes: 250_000,
@@ -40,9 +55,14 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const subjectName = input?.name || "Subject";
     const sanitizedFilename = `AstroLife-BTR-Certificate-${subjectName.replace(/[^a-zA-Z0-9_-]/g, "_")}.pdf`;
 
-    const pdfBuffer = await buildBTRDossierPdf(candidate, input, {
-      subjectName,
-      city: input?.city,
+    const { buffer: pdfBuffer } = await generateUnifiedPdf({
+      kind: "btr",
+      candidate,
+      input,
+      options: {
+        subjectName,
+        city: input?.city,
+      },
     });
 
     return new NextResponse(new Uint8Array(pdfBuffer), {

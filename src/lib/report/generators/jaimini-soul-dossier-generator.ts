@@ -195,7 +195,7 @@ export function generateJaiminiSoulDossierHTML(
     Rahu: { deity: "Maa Durga & Sri Varaha", desc: "Shield against illusion, victory over cosmic chaos, and radical transformation" },
     Ketu: { deity: "Lord Ganesha & Sri Matsya", desc: "Moksha, intuitive transcendence, and effortless dissolution of karmic knots" },
   };
-  const ishtaInfo = ISHTA_MAP[klTwelfthLord] || { deity: "Sri Vishnu & Shiva", desc: "Sovereign cosmic guidance and spiritual liberation" };
+  const ishtaInfo = ISHTA_MAP[ishtaPlanet] || { deity: "Sri Vishnu & Shiva", desc: "Sovereign cosmic guidance and spiritual liberation" };
 
   // Authentic Arudhas
   const al = jaimini.arudhas.find(a => a.shortName === "AL") || { shortName: "AL", name: "Arudha Lagna", sign: "Aries", house: 1, meaning: "World image" };
@@ -629,7 +629,7 @@ body {
       Jaimini Soul Blueprint &amp;<br/>Karmic Mission Dossier
     </h1>
     <p style="font-family:'Cormorant Garamond',serif;font-style:italic;font-size:15px;color:var(--ivory);max-width:540px;margin:0 auto;line-height:1.45;">
-      24-page exhaustive shastric treatise on the 7 Chara Karakas, Karakamsha Lagna Swamsha spiritual geometry, Arudha Padas (AL/UL/A10), Ishta Devata revelation, and Chara Dasha soul evolution.
+      24-page Jaimini treatise prepared for ${subjectName} (${lagnaRashi} Lagna): auditing your AK ${ak.planet} in ${ak.sign}, Karakamsha Lagna in ${klSign}, Arudha Padas (AL ${al.sign} / UL ${ul.sign}), Ishta Devata (${ishtaInfo.deity}), and active ${activeDasha.sign} Chara Dasha.
     </p>
   </div>
 
@@ -711,7 +711,7 @@ body {
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">The Transcendental Geometry of Maharishi Jaimini</h2>
     <p class="body-text" style="margin-bottom:10px;">
-      While Parashari Jyotish maps the biological and material matrix governed by the fixed planetary lordships of signs and houses, <strong>Maharishi Jaimini's Upadesha Sutras</strong> reveal the confidential, trans-incarnational journey of the <em>Jivatman</em> (Soul). In Jaimini shastra, the soul's karmic priorities are not determined by static signs, but by the longitudinal maturity of the planets themselves&mdash;the <strong>Chara Karakas (Variable Significators)</strong>.
+      While Parashari Jyotish maps ${lagnaRashi} physical lordships, <strong>Maharishi Jaimini's Upadesha Sutras</strong> reveal ${subjectName}'s trans-incarnational <em>Jivatman</em> journey—governed by your <strong>Chara Karakas</strong> anchored around AK ${ak.planet} in ${ak.sign}.
     </p>
 
     <div class="luxury-card" style="margin-bottom:10px;border:1.5px solid var(--border-gold-strong);">
@@ -719,7 +719,7 @@ body {
         ✦ THE IMMORTAL ATMAN VS. THE EPHEMERAL MAYA
       </div>
       <p class="body-text" style="font-size:11.5px;margin-bottom:4px;">
-        Every soul reincarnates with a specific mandate (<em>Karmic Rina</em>). The <strong>Atmakaraka (AK)</strong> represents your kingly essence, its deepest vulnerabilities, and the specific spiritual lesson it contracted to master in this body. The <strong>Arudha Padas</strong> reveal the mirror of <em>Maya</em>&mdash;how human society reflects and perceives your manifestation, distinct from your private internal reality.
+        Your Soul King (<strong>AK ${ak.planet}</strong> in ${ak.sign}, D9 Karakamsha ${klSign}) defines the core lesson contracted in this lifetime, while your <strong>Arudha Lagna (${al.sign})</strong> and <strong>Upapada (${ul.sign})</strong> reflect how the outer world mirrors that journey.
       </p>
     </div>
 
@@ -1436,19 +1436,19 @@ body {
       <div class="luxury-card" style="border-left:3px solid var(--sapphire);">
         <strong style="color:var(--sapphire-bright);font-size:11px;">1. FOUNDATIONAL FORMATION (${activeDashaStartYear} &ndash; ${activeDashaStartYear + Math.max(1, Math.floor(activeDasha.years * 0.25))}):</strong>
         <p style="font-size:11px;color:var(--ivory-dim);margin-top:2px;">
-          Awakening of inner values, reassessing previous life commitments, and laying intellectual and emotional foundations.
+          During opening ${activeDasha.sign} years, ${ak.planet} in ${ak.sign} awakens core values and realigns early commitments for ${subjectName}.
         </p>
       </div>
       <div class="luxury-card" style="border-left:3px solid var(--emerald);">
         <strong style="color:var(--emerald-bright);font-size:11px;">2. ARCHITECTURE &amp; EXECUTION (${activeDashaStartYear + Math.max(1, Math.floor(activeDasha.years * 0.25))} &ndash; ${activeDashaStartYear + Math.max(2, Math.floor(activeDasha.years * 0.5))}):</strong>
         <p style="font-size:11px;color:var(--ivory-dim);margin-top:2px;">
-          Mastery of core skills, building robust professional and personal frameworks, and testing systems against reality.
+          Amatyakaraka ${amk.planet} (${amk.sign}) drives mastery of core craft, structured execution, and real-world testing across ${lagnaRashi} houses.
         </p>
       </div>
       <div class="luxury-card" style="border-left:3px solid var(--gold);">
         <strong style="color:var(--gold-bright);font-size:11px;">3. STRATEGIC CONSOLIDATION (${activeDashaStartYear + Math.max(2, Math.floor(activeDasha.years * 0.5))} &ndash; ${activeDashaStartYear + Math.max(3, Math.floor(activeDasha.years * 0.75))}):</strong>
         <p style="font-size:11px;color:var(--ivory-dim);margin-top:2px;">
-          Expanding practical reach, validating core methodologies, and establishing verifiable competence and independence.
+          Backed by ${al.sign} Arudha visibility, ${activeDasha.sign} maturity scales practical reach and establishes durable independence.
         </p>
       </div>
       <div class="luxury-card" style="border-left:3px solid var(--purple);">
@@ -1583,7 +1583,7 @@ body {
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">Sacred Soul Mantras &amp; Ishta Devata Upasanas</h2>
     <p class="body-text" style="margin-bottom:10px;">
-      Vedic mantras are acoustic geometric keys that align the brainwave state with cosmic intelligence.
+      Vedic mantras are acoustic geometric keys calibrated to ${subjectName}'s ${klSign} Karakamsha Lagna and ${activeDasha.sign} Chara Dasha currents.
     </p>
 
     <!-- Ishta Devata Mantra -->
@@ -1598,7 +1598,7 @@ body {
         ${ishtaMantra.latin}
       </div>
       <p style="font-size:10.5px;color:var(--ivory-dim);margin-top:4px;">
-        <strong>Protocol:</strong> Chant 108 times during morning sadhana facing East or North. Strengthens spiritual sovereignty, clears subconscious obstacles, and invokes divine protection.
+        <strong>Protocol (${ishtaInfo.deity}):</strong> Chant 108 times during morning sadhana facing East or North to harmonize ${ishtaSourceText}, dissolving subconscious knots and invoking protection.
       </p>
     </div>
 
@@ -1614,7 +1614,7 @@ body {
         ${akMantra.latin}
       </div>
       <p style="font-size:10.5px;color:var(--ivory-dim);margin-top:4px;">
-        <strong>Protocol:</strong> Chant 21 times in the quiet of dawn or dusk. Purifies emotional tension, calms the mind, and strengthens Atmakaraka resilience.
+        <strong>Protocol (Atmakaraka ${ak.planet}):</strong> Chant 21 times in dawn or dusk stillness to purify ${ak.sign} mental pressure and fortify Atmakaraka resilience.
       </p>
     </div>
 
@@ -1630,7 +1630,7 @@ body {
         ${amkMantra.latin}
       </div>
       <p style="font-size:10.5px;color:var(--ivory-dim);margin-top:4px;">
-        <strong>Protocol:</strong> Chant 18 times before key professional work or strategic negotiations. Sharpens discernment, strategic focus, and financial acumen.
+        <strong>Protocol (Amatyakaraka ${amk.planet}):</strong> Chant 18 times before key professional work in ${amk.sign} to sharpen discernment, strategic focus, and financial acumen.
       </p>
     </div>
   </div>
@@ -1643,7 +1643,7 @@ body {
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">Soul Alignment Rituals &amp; Karmic Neutralization</h2>
     <p class="body-text" style="margin-bottom:10px;">
-      Practical Jaimini remediation is not about superstition; it is about realigning physical actions with cosmic laws.
+      Practical Jaimini remediation for ${lagnaRashi} Ascendant during ${activeDasha.sign} Dasha realigns daily physical actions with your AK ${ak.planet} and AmK ${amk.planet} axis.
     </p>
 
     <!-- Upaya Cards -->
@@ -1651,7 +1651,7 @@ body {
       <div class="luxury-card" style="border-left:3px solid var(--purple-bright);">
         <strong style="color:var(--purple-bright);font-size:11.5px;">1. THE 15-MINUTE BRAHMAMUHURTA SILENCE (AK ALIGNMENT &amp; SOMA POLARITY):</strong>
         <p style="font-size:11.2px;color:var(--ivory-dim);margin-top:2px;">
-          Because your Atmakaraka is ${ak.planet} in ${ak.sign} (${akHouse}), sit in quiet reflection for 15 minutes before engaging with screens upon waking. Hold your personal meditation mala with your ${resolvedGender === "female" ? "Left hand (Vama Anga / lunar receptive channel)" : "Right hand (Dakshina Anga / solar projective channel)"}. Breathe deeply and allow the mind to establish centered stillness.
+          Because your Atmakaraka is ${ak.planet} in ${ak.sign} (${akHouse}), sit in quiet reflection for 15 minutes before engaging with screens upon waking. Hold your personal meditation mala with ${resolvedGender === "female" ? "your Left hand (Vama Anga / lunar receptive channel)" : resolvedGender === "male" ? "your Right hand (Dakshina Anga / solar projective channel)" : "Right / Left hand (Male: Right · Female: Left) / Dakshina / Vama Anga"}. Breathe deeply and allow the mind to establish centered stillness.
         </p>
       </div>
 

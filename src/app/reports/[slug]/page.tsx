@@ -262,7 +262,7 @@ export default async function ReportSeoPage({ params }: PageProps) {
             </span>
             <span className="flex items-center gap-1.5">
               <span className="text-[#16a34a]">✓</span>
-              <span>Calculated via Swiss Ephemeris</span>
+              <span>Calculated via Moshier Analytical Ephemeris</span>
             </span>
             <span className="flex items-center gap-1.5">
               <span className="text-[#16a34a]">✓</span>
@@ -345,7 +345,7 @@ export default async function ReportSeoPage({ params }: PageProps) {
             <div className="grid grid-cols-3 p-4 items-center">
               <span className="font-semibold text-[#1A1A1A]">Ephemeris Precision</span>
               <span className="text-center text-[#6B635B]">Coarse approximate degrees</span>
-              <span className="text-center text-[#16a34a] font-bold">Swiss Ephemeris 0.001 arcsec</span>
+              <span className="text-center text-[#16a34a] font-bold">Moshier Analytical Ephemeris 0.01°</span>
             </div>
             <div className="grid grid-cols-3 p-4 items-center bg-[#FAF7F2]/40">
               <span className="font-semibold text-[#1A1A1A]">Divisional Varga Charts</span>

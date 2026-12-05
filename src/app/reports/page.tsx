@@ -1,12 +1,14 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import RazorpayCheckoutButton from "@/components/RazorpayCheckoutButton";
 import { useUserChart } from "@/lib/user-chart";
 import { calculateChart, type ChartData } from "@/lib/astro-engine/calculations";
+import { calculateDivisional } from "@/lib/astro-engine/divisional";
 import { getActiveDashaState, getPlanetLon } from "@/lib/report/dossier-shared-helpers";
 import { savePurchasedReport, triggerDossierDownload } from "@/lib/user-reports";
+import { listSavedCharts, loadSavedChart, type SavedChartSummary } from "@/lib/user-chart";
 
 interface ReportItem {
   id: string;
@@ -45,18 +47,44 @@ function KundliDiamondSvg({
   houseContents[1].push("As");
 
   const lagnaIndex = chart?.lagnaNum || 0;
-  const effectiveLagna = isD9 ? ((lagnaIndex + 8) % 12) : lagnaIndex;
+  const d9Chart =
+    isD9 && chart?.planets
+      ? calculateDivisional(
+          chart.planets as unknown as Parameters<typeof calculateDivisional>[0],
+          lagnaIndex,
+          chart.lagnaLon || lagnaIndex * 30 + 15
+        ).find((c) => c.key === "D9")
+      : undefined;
+  const effectiveLagna = d9Chart ? d9Chart.lagnaNum : lagnaIndex;
 
   if (chart?.planets) {
     const PLANET_ABBR: Record<string, string> = {
       Sun: "Su", Moon: "Mo", Mars: "Ma", Mercury: "Me",
       Jupiter: "Ju", Venus: "Ve", Saturn: "Sa", Rahu: "Ra", Ketu: "Ke",
     };
-    for (const [name, p] of Object.entries(chart.planets)) {
-      const abbr = PLANET_ABBR[name] || name.slice(0, 2);
-      const h = p.house >= 1 && p.house <= 12 ? p.house : 1;
-      const targetHouse = isD9 ? (((h + 3) % 12) + 1) : h;
-      houseContents[targetHouse].push(abbr + (p.retrograde ? "(R)" : ""));
+    if (d9Chart) {
+      for (const dp of d9Chart.planets) {
+        const abbr = PLANET_ABBR[dp.planet] || dp.planet.slice(0, 2);
+        const h = dp.house >= 1 && dp.house <= 12 ? dp.house : 1;
+        const isRetro = Boolean(chart.planets[dp.planet]?.retrograde);
+        houseContents[h].push(abbr + (isRetro ? "(R)" : ""));
+      }
+      // Also place Rahu/Ketu if not included in PLS
+      for (const node of ["Rahu", "Ketu"] as const) {
+        if (!d9Chart.planets.some((dp) => dp.planet === node) && chart.planets[node]) {
+          const p = chart.planets[node];
+          const lon = ((p.lon % 360) + 360) % 360;
+          const d9Sign = Math.floor((lon + 1e-9) / (360 / 108)) % 12;
+          const h = ((d9Sign - effectiveLagna + 12) % 12) + 1;
+          houseContents[h].push(PLANET_ABBR[node] + (p.retrograde ? "(R)" : ""));
+        }
+      }
+    } else {
+      for (const [name, p] of Object.entries(chart.planets)) {
+        const abbr = PLANET_ABBR[name] || name.slice(0, 2);
+        const h = p.house >= 1 && p.house <= 12 ? p.house : 1;
+        houseContents[h].push(abbr + (p.retrograde ? "(R)" : ""));
+      }
     }
   }
 
@@ -105,19 +133,24 @@ function KundliDiamondSvg({
 }
 
 export default function ReportsStorePage() {
-  const { chart, birth } = useUserChart();
+  const { chart, birth, hasUserChart } = useUserChart();
   const [activeTab, setActiveTab] = useState<"master" | "single" | "sovereign">("master");
   const [expandedReportId, setExpandedReportId] = useState<string | null>(null);
   const [downloading, setDownloading] = useState<boolean>(false);
   const [sampleLoadingId, setSampleLoadingId] = useState<string | null>(null);
   const [previewModalReport, setPreviewModalReport] = useState<ReportItem | null>(null);
   const [previewPageIndex, setPreviewPageIndex] = useState<number>(0);
+  const [savedCharts, setSavedCharts] = useState<SavedChartSummary[]>([]);
+  const [selectedSavedChartId, setSelectedSavedChartId] = useState("current");
+  const [selectedSavedChart, setSelectedSavedChart] = useState<ChartData | null>(null);
+  const [loadingSavedChart, setLoadingSavedChart] = useState(false);
+  const [savedChartError, setSavedChartError] = useState<string | null>(null);
 
   // Customer & Birth data details for certified calculation and report delivery
-  const [customerName, setCustomerName] = useState<string>(() => chart?.name || birth?.name || "");
-  const [customerDob, setCustomerDob] = useState<string>(() => chart?.dob || birth?.dob || "");
-  const [customerTob, setCustomerTob] = useState<string>(() => chart?.tob || birth?.tob || "12:00");
-  const [customerCity, setCustomerCity] = useState<string>(() => chart?.city || birth?.city || "");
+  const [customerName, setCustomerName] = useState<string>(() => birth.name || "");
+  const [customerDob, setCustomerDob] = useState<string>(() => birth.dob || "");
+  const [customerTob, setCustomerTob] = useState<string>(() => birth.tob || "");
+  const [customerCity, setCustomerCity] = useState<string>(() => birth.city || "");
   const [customerGender, setCustomerGender] = useState<string>("");
   const [customerEmail, setCustomerEmail] = useState<string>("");
   const [customerPhone, setCustomerPhone] = useState<string>("");
@@ -143,30 +176,83 @@ export default function ReportsStorePage() {
 
   const deliveryFormRef = React.useRef<HTMLDivElement>(null);
 
-  // Real-time calculated natal chart using Swiss Ephemeris algorithm
+  useEffect(() => {
+    let active = true;
+    void listSavedCharts().then((items) => {
+      if (active) setSavedCharts(items);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!hasUserChart || selectedSavedChart) return;
+    Promise.resolve().then(() => {
+      setCustomerName(birth.name || chart.name || "");
+      setCustomerDob(birth.dob || chart.dob || "");
+      setCustomerTob(birth.tob || chart.tob || "");
+      setCustomerCity(birth.city || chart.city || "");
+    });
+  }, [hasUserChart, chart, birth, selectedSavedChart]);
+
+  const handleSavedChartChange = async (chartId: string) => {
+    setSelectedSavedChartId(chartId);
+    setSavedChartError(null);
+    if (chartId === "current") {
+      setSelectedSavedChart(null);
+      if (hasUserChart) {
+        setCustomerName(birth.name || chart.name || "");
+        setCustomerDob(birth.dob || chart.dob || "");
+        setCustomerTob(birth.tob || chart.tob || "");
+        setCustomerCity(birth.city || chart.city || "");
+      }
+      return;
+    }
+
+    setLoadingSavedChart(true);
+    const savedChart = await loadSavedChart(chartId);
+    setLoadingSavedChart(false);
+    if (!savedChart) {
+      setSavedChartError("Could not load that saved chart. Please try again.");
+      return;
+    }
+    setSelectedSavedChart(savedChart);
+    setCustomerName(savedChart.name);
+    setCustomerDob(savedChart.dob);
+    setCustomerTob(savedChart.tob);
+    setCustomerCity(savedChart.city);
+  };
+
+  // Real-time calculated natal chart using Moshier Analytical Ephemeris algorithm
   const activeNatalChart = React.useMemo(() => {
-    let baseChart = chart;
+    const chosenChart = selectedSavedChart || (hasUserChart ? chart : null);
+    if (!chosenChart) return null;
+    let baseChart: ChartData | null = chosenChart;
     if (customerDob && customerCity) {
       try {
         baseChart = calculateChart(
           customerName || "Sacred Seeker",
           customerDob,
           customerTob || "12:00",
-          customerCity
+          customerCity,
+          customerCity === chosenChart.city ? chosenChart.lat : undefined,
+          customerCity === chosenChart.city ? chosenChart.lon : undefined,
+          customerCity === chosenChart.city ? chosenChart.tz : undefined
         );
       } catch {
-        baseChart = chart;
+        baseChart = chosenChart;
       }
     }
     if (!baseChart) return baseChart;
     const resolvedGender =
       effectiveGender ||
       (baseChart as ChartData & { gender?: string }).gender ||
-      (chart as (ChartData & { gender?: string }) | null)?.gender;
+      (chosenChart as ChartData & { gender?: string }).gender;
     return resolvedGender
       ? ({ ...baseChart, gender: resolvedGender } as ChartData & { gender?: string })
       : baseChart;
-  }, [customerName, customerDob, customerTob, customerCity, effectiveGender, chart]);
+  }, [customerName, customerDob, customerTob, customerCity, effectiveGender, hasUserChart, chart, selectedSavedChart]);
 
   const previewMeta = React.useMemo(() => {
     const activeDasha = activeNatalChart ? getActiveDashaState(activeNatalChart).activeDasha : "—";
@@ -404,7 +490,7 @@ export default function ReportsStorePage() {
     }
   };
 
-  // 1. Eight High-Converting Modular Packages (4-in-1 deep engines each, 24-page dossier)
+  // 1. Eight High-Converting Modular Packages (4-in-1 deep engines each, personalized dossier)
   const packageReports: ReportItem[] = [
     {
       id: "pkg_union_family",
@@ -420,7 +506,7 @@ export default function ReportsStorePage() {
       popular: true,
       deliveryTime: "60 Seconds Delivery",
       description:
-        "Complete 24-page relationship and lineage suite. Evaluates 36-guna Ashtakoota matching, partner characteristics, ancestral karmic baggage, and exact 12-month marriage timing windows.",
+        "Complete personalized relationship and lineage suite. Evaluates 36-guna Ashtakoota matching, partner characteristics, ancestral karmic baggage, and exact 12-month marriage timing windows.",
       sections: [
         "Ashtakoota 36-Guna Milan & Nadi/Bhakoot Exception Scanner",
         "D-9 Navamsha Life Partner Personality & In-law Dynamics",
@@ -443,7 +529,7 @@ export default function ReportsStorePage() {
       popular: true,
       deliveryTime: "60 Seconds Delivery",
       description:
-        "Complete 24-page physical and esoteric bio-energy defense. Combines planetary acupressure dot points, sacred protective thread timings, talismanic tattoo geometry, and zero-cost Lal Kitab upay.",
+        "Complete personalized physical and esoteric bio-energy defense. Combines planetary acupressure dot points, sacred protective thread timings, talismanic tattoo geometry, and zero-cost Lal Kitab upay.",
       sections: [
         "Advance Natural Gemstone & Ek-Mukhi to 14-Mukhi Rudraksha Prescription",
         "Astro Dot Therapy: Planetary Acupressure Points on Palm & Body",
@@ -466,7 +552,7 @@ export default function ReportsStorePage() {
       popular: true,
       deliveryTime: "60 Seconds Delivery",
       description:
-        "Comprehensive 24-page commercial and career accelerator. Scans 300+ classical yogas for dormant wealth, locks KP job promotion sub-lords, tunes name spelling vibrations, and pinpoints asset purchase dates.",
+        "Comprehensive personalized commercial and career accelerator. Scans 300+ classical yogas for dormant wealth, locks KP job promotion sub-lords, tunes name spelling vibrations, and pinpoints asset purchase dates.",
       sections: [
         "300+ Classical Planetary Yogas (Raja, Dhana, Gajakesari & Vipreet Yogas)",
         "KP Sub-Lord Precision Career Timing & 10th House Sub-Ruler",
@@ -488,7 +574,7 @@ export default function ReportsStorePage() {
       badgeColor: "bg-[#0284c7] text-white",
       deliveryTime: "60 Seconds Delivery",
       description:
-        "Deep 24-page diagnostic master suite. Maps your chart to home's 16 Vastu zones, scans physical hand lines via classical Samudrika shastra, rectifies uncertain birth minutes, and provides a 12-month Gochar roadmap.",
+        "Deep personalized diagnostic master suite. Maps your chart to home's 16 Vastu zones, scans physical hand lines via classical Samudrika shastra, rectifies uncertain birth minutes, and provides a 12-month Gochar roadmap.",
       sections: [
         "Astro-Vastu Directional Radar: 16-Zone Birth Planet Home Mapping",
         "Samudrika Shastra Palm Mounts & Vital Line Synchronicity",
@@ -510,7 +596,7 @@ export default function ReportsStorePage() {
       badgeColor: "bg-[#059669] text-white",
       deliveryTime: "60 Seconds Delivery",
       description:
-        "Specialized 24-page financial astrology suite for equity, crypto, F&O and commodity traders. Combines 28-nakshatra Sarvatobhadra vedha hit lines, Ashtakavarga bindu strength, and volatile planetary aspects.",
+        "Specialized personalized financial astrology suite for equity, crypto, F&O and commodity traders. Combines 28-nakshatra Sarvatobhadra vedha hit lines, Ashtakavarga bindu strength, and volatile planetary aspects.",
       sections: [
         "Sarvatobhadra Chakra 28-Nakshatra Vedha (Cross-Ray) Hit Detection",
         "5th House (Speculative Gain) & 11th House (Profit Inflow) Planetary Strength",
@@ -532,7 +618,7 @@ export default function ReportsStorePage() {
       badgeColor: "bg-[#7c3aed] text-white",
       deliveryTime: "60 Seconds Delivery",
       description:
-        "Exhaustive 24-page Jaimini Sutras dossier revealing your soul's deepest mission (Atmakaraka), spiritual liberation path (Karakamsa), external societal illusion/reputation (Arudha Lagna), and sign-based Chara dasha timing.",
+        "Exhaustive personalized Jaimini Sutras dossier revealing your soul's deepest mission (Atmakaraka), spiritual liberation path (Karakamsa), external societal illusion/reputation (Arudha Lagna), and sign-based Chara dasha timing.",
       sections: [
         "Atmakaraka (King of Soul) & Amatyakaraka (Career Guide) Secret Matrix",
         "Karakamsa Lagna in Navamsha: Ishta Devata & Spiritual Liberation Blueprint",
@@ -554,7 +640,7 @@ export default function ReportsStorePage() {
       badgeColor: "bg-[#0284c7] text-white",
       deliveryTime: "60 Seconds Delivery",
       description:
-        "Comprehensive 24-page preventive bio-astrological health audit. Maps planetary afflictions to bodily organ vulnerabilities, Vata-Pitta-Kapha tridosha imbalances, Moon-Mercury cognitive stress, and restorative planetary frequencies.",
+        "Comprehensive personalized preventive bio-astrological health audit. Maps planetary afflictions to bodily organ vulnerabilities, Vata-Pitta-Kapha tridosha imbalances, Moon-Mercury cognitive stress, and restorative planetary frequencies.",
       sections: [
         "6th, 8th & 12th House Medical Vulnerability & Organ Weakness Audit",
         "Ayurvedic Tridosha (Vata / Pitta / Kapha) Natal Constitution Analysis",
@@ -576,7 +662,7 @@ export default function ReportsStorePage() {
       badgeColor: "bg-[#d97706] text-white",
       deliveryTime: "60 Seconds Delivery",
       description:
-        "Essential 24-page strategic timing handbook. Equips you with instant horary answers, 24/7 planetary Hora and Choghadiya windows, Rahu Kaal mitigation, and personalized high-yield decision dates.",
+        "Essential personalized strategic timing handbook. Equips you with instant horary answers, 24/7 planetary Hora and Choghadiya windows, Rahu Kaal mitigation, and personalized high-yield decision dates.",
       sections: [
         "Instant Prashna Kundli: Binary Yes/No Analysis for Immediate Dilemmas",
         "24-Hour Planetary Hora & Choghadiya Real-Time Energy Windows",
@@ -598,7 +684,7 @@ export default function ReportsStorePage() {
       discountBadge: "71% OFF",
       paise: 99900,
       vargas: ["Vimshottari Dasha", "Navtara Chakra", "0-90 Life Arc", "Antardasha Radar", "6 Life Pillars"],
-      badge: "👑 Most Popular Flagship • 24 Pages",
+      badge: "👑 Most Popular Flagship • PDF",
       badgeColor: "bg-gradient-to-r from-[#c8a030] to-[#b45309] text-white shadow-sm",
       popular: true,
       deliveryTime: "60 Seconds Delivery",
@@ -1074,18 +1160,21 @@ export default function ReportsStorePage() {
 
       {/* Main Container */}
       <main className="max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-16 flex-1 w-full">
+        <p className="mb-5 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
+          The current PDF uses a shared nine-page format with a report-theme overview. Some specialized modules described below are not yet included in the downloadable PDF.
+        </p>
         {/* Hero Section */}
         <div className="text-center max-w-3xl mx-auto mb-8 sm:mb-12">
           <div className="inline-flex items-center gap-2 text-xs font-semibold tracking-[0.2em] uppercase text-[#c8a030] mb-3">
             <span>✦</span>
-            <span>Certified 24-Page Parashari Shastra Dossiers • Swiss Ephemeris 0.01°</span>
+            <span>Certified Personalized Parashari Shastra Dossiers • Moshier Analytical Ephemeris 0.01°</span>
             <span>✦</span>
           </div>
           <h1 className="font-serif text-3xl sm:text-5xl font-semibold tracking-tight text-[#1A1A1A] leading-tight">
             Specialized Cosmic <em className="italic text-[#c8a030] font-normal">Dossiers</em>
           </h1>
           <p className="mt-3 text-[#6B635B] text-sm sm:text-base leading-relaxed">
-            Don&apos;t settle for generic computer prints. Acquire hyper-targeted, 24-page shastric dossiers
+            Explore personalized shastric dossiers
             synthesized from your exact astronomical coordinates by our 35+ Parashari & Jaimini calculation modules.
           </p>
         </div>
@@ -1099,13 +1188,13 @@ export default function ReportsStorePage() {
           </div>
           <div className="p-3.5 rounded-2xl bg-white border border-[#E7DFD5] shadow-xs flex flex-col items-center">
             <span className="text-base mb-1">📐</span>
-            <div className="text-[11px] font-bold text-[#1A1A1A]">Swiss Ephemeris 0.01°</div>
+            <div className="text-[11px] font-bold text-[#1A1A1A]">Moshier Ephemeris 0.01°</div>
             <div className="text-[9.5px] text-[#6B635B]">Astronomical Precision</div>
           </div>
           <div className="p-3.5 rounded-2xl bg-white border border-[#E7DFD5] shadow-xs flex flex-col items-center">
             <span className="text-base mb-1">⚡</span>
             <div className="text-[11px] font-bold text-[#1A1A1A]">Instant 60s Delivery</div>
-            <div className="text-[9.5px] text-[#6B635B]">24-Page Official PDF</div>
+            <div className="text-[9.5px] text-[#6B635B]">Personalized Official PDF</div>
           </div>
           <div className="p-3.5 rounded-2xl bg-white border border-[#E7DFD5] shadow-xs flex flex-col items-center">
             <span className="text-base mb-1">🛡️</span>
@@ -1127,7 +1216,7 @@ export default function ReportsStorePage() {
               }`}
             >
               <span>🌟</span>
-              <span>8 Power Dossiers (24 Pgs)</span>
+              <span>8 Power Dossiers</span>
               <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#16a34a]/15 text-[#15803d] font-bold">
                 ₹499 (67% OFF)
               </span>
@@ -1175,7 +1264,7 @@ export default function ReportsStorePage() {
                 <span>✦</span> Step 1: Cosmic Identity & Natal Anchor
               </span>
               <p className="text-[11px] text-[#6B635B] mt-0.5">
-                Exact birth coordinates are required for Swiss Ephemeris mathematical precision
+                Exact birth coordinates are required for Moshier Analytical Ephemeris precision
               </p>
             </div>
             {activeNatalChart && customerDob && customerCity ? (
@@ -1196,6 +1285,31 @@ export default function ReportsStorePage() {
               <span>{formValidationError}</span>
             </div>
           )}
+
+          <div className="mt-4 max-w-md">
+            <label htmlFor="saved-report-chart" className="block text-[10px] font-bold uppercase tracking-wider text-[#6B635B] mb-1">
+              Use a saved birth chart
+            </label>
+            <select
+              id="saved-report-chart"
+              value={selectedSavedChartId}
+              onChange={(event) => void handleSavedChartChange(event.target.value)}
+              disabled={loadingSavedChart}
+              className="w-full bg-[#FAF7F2] border border-[#E7DFD5] rounded-xl px-3.5 py-2.5 text-xs text-[#1A1A1A] focus:outline-none focus:border-[#c8a030] focus:bg-white transition-all disabled:opacity-60"
+            >
+              <option value="current">{hasUserChart ? `Current chart · ${chart.name}` : "Enter birth details below"}</option>
+              {savedCharts.length === 0 && (
+                <option value="" disabled>No saved charts found</option>
+              )}
+              {savedCharts.map((saved) => (
+                <option key={saved.id} value={saved.id}>
+                  {saved.name} · {saved.dob} · {saved.city}{saved.isPrimary ? " · Primary" : ""}
+                </option>
+              ))}
+            </select>
+            {loadingSavedChart && <p className="mt-1 text-[11px] text-[#6B635B]">Loading selected chart…</p>}
+            {savedChartError && <p role="alert" className="mt-1 text-[11px] text-[#b45309]">{savedChartError}</p>}
+          </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 mt-4">
             <div>
@@ -1327,12 +1441,12 @@ export default function ReportsStorePage() {
                 {downloading ? (
                   <>
                     <span className="animate-spin text-xs">⟳</span>
-                    <span>Generating Official 24-Page PDF...</span>
+                    <span>Generating Official Personalized PDF...</span>
                   </>
                 ) : (
                   <>
                     <span>📥</span>
-                    <span>Download Official 24-Page PDF Dossier</span>
+                    <span>Download Official Personalized PDF Dossier</span>
                   </>
                 )}
               </button>
@@ -1404,7 +1518,7 @@ export default function ReportsStorePage() {
                           </span>
                         )}
                         <span className="text-xs text-[#6B635B] font-medium">
-                          • 24-Page Dossier
+                          • Personalized Dossier
                         </span>
                       </div>
 
@@ -1446,7 +1560,7 @@ export default function ReportsStorePage() {
                         currency="INR"
                         name="AstroLife"
                         description={`${report.title} • ${report.price}`}
-                        buttonText={`Unlock Full 24-Page Dossier · ${report.price}`}
+                        buttonText={`Unlock Full Personalized Dossier · ${report.price}`}
                         onBeforeCheckout={requireCustomerContact}
                         prefill={{
                           name: customerName,
@@ -1651,7 +1765,7 @@ export default function ReportsStorePage() {
                 <ul className="space-y-3 mb-8 text-xs text-[#4A4238]">
                   <li className="flex items-start gap-2">
                     <span className="text-[#c8a030]">✦</span>
-                    <span><strong>All 8 Power 24-Page Dossiers</strong> (Union, Wealth, Protection, Space, Trading, Soul, Medical, Muhurat) included</span>
+                    <span><strong>All 8 Power Personalized Dossiers</strong> (Union, Wealth, Protection, Space, Trading, Soul, Medical, Muhurat) included</span>
                   </li>
                   <li className="flex items-start gap-2">
                     <span className="text-[#c8a030]">✦</span>
@@ -1788,7 +1902,7 @@ export default function ReportsStorePage() {
           <div className="p-4 rounded-2xl bg-white border border-[#E7DFD5]">
             <span className="text-2xl block mb-1">👑</span>
             <span className="font-bold text-[#1A1A1A] block">35+ Vedic Engines</span>
-            <span>Swiss Ephemeris accuracy</span>
+            <span>Moshier Ephemeris accuracy</span>
           </div>
         </div>
 
@@ -1968,7 +2082,7 @@ export default function ReportsStorePage() {
                   {previewModalReport.title}
                 </h3>
                 <p className="text-xs text-[#6B635B] mt-0.5">
-                  Official 24-Page Parashari Vector Dossier • Computed from Active Planetary Coordinates
+                  Official Personalized Parashari Vector Dossier • Computed from Active Planetary Coordinates
                 </p>
               </div>
 
@@ -2029,7 +2143,7 @@ export default function ReportsStorePage() {
                         {previewModalReport.title}
                       </h4>
                       <p className="text-xs text-[#6B635B] max-w-md mx-auto">
-                        Exhaustive multi-varga astrological synthesis calculated with Swiss Ephemeris astronomical precision, Parashari principles, and Jaimini Sutras.
+                        Exhaustive multi-varga astrological synthesis calculated with Moshier Analytical Ephemeris precision, Parashari principles, and Jaimini Sutras.
                       </p>
                     </div>
 
@@ -2055,7 +2169,7 @@ export default function ReportsStorePage() {
                     <div className="p-3 rounded-xl bg-[#FAF0D7] border border-[#c8a030]/35 flex items-center justify-between text-xs text-[#8C6508]">
                       <span className="flex items-center gap-2">
                         <span>✓</span>
-                        <span><strong>Swiss Ephemeris 0.01° Precision:</strong> Calculated for exact longitude and latitude.</span>
+                        <span><strong>Moshier Ephemeris 0.01° Precision:</strong> Calculated for exact longitude and latitude.</span>
                       </span>
                       <span className="text-[10px] uppercase font-bold tracking-wider text-[#a07820]">Official Seal</span>
                     </div>
@@ -2176,28 +2290,19 @@ export default function ReportsStorePage() {
                         ✦ OFFICIAL MASTER DOSSIER LOCKED ✦
                       </div>
                       <h4 className="font-serif text-xl font-bold text-[#1A1A1A]">
-                        Unlock Complete 24-Page Certified Dossier
+                        Unlock Complete Personalized Certified Dossier
                       </h4>
                       <p className="text-xs text-[#6B635B] max-w-lg mx-auto mt-1">
-                        You have previewed the foundational 4 pages computed for <strong>{customerName || "Sacred Seeker"}</strong>. The complete official 24-page dossier contains all remaining 19 advanced computation modules:
+                        You have previewed the foundational 4 pages computed for <strong>{customerName || "Sacred Seeker"}</strong>. The current PDF includes the following additional sections:
                       </p>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] text-[#4A4238] bg-[#FAF7F0] p-3 rounded-xl border border-[#E0D7C6] text-left">
-                      <div className="flex items-center gap-1.5"><span className="text-[#16a34a] font-bold">✓</span> <span>9-Graha Ephemeris Ledger & Dignities (P.5)</span></div>
-                      <div className="flex items-center gap-1.5"><span className="text-[#16a34a] font-bold">✓</span> <span>12-Bhava Lordship Pillars & Strength (P.6)</span></div>
-                      <div className="flex items-center gap-1.5"><span className="text-[#16a34a] font-bold">✓</span> <span>Shadbala 6-Fold Power Vectors & Rupas (P.7)</span></div>
-                      <div className="flex items-center gap-1.5"><span className="text-[#16a34a] font-bold">✓</span> <span>Ashtakavarga 337-Bindu Matrix (P.8)</span></div>
-                      <div className="flex items-center gap-1.5"><span className="text-[#16a34a] font-bold">✓</span> <span>Specialized 4-Page Thematic Chapters (P.9-12)</span></div>
-                      <div className="flex items-center gap-1.5"><span className="text-[#16a34a] font-bold">✓</span> <span>300+ Classical Raja & Dhana Yogas (P.13)</span></div>
-                      <div className="flex items-center gap-1.5"><span className="text-[#16a34a] font-bold">✓</span> <span>120-Year Vimshottari Timeline (P.14)</span></div>
-                      <div className="flex items-center gap-1.5"><span className="text-[#16a34a] font-bold">✓</span> <span>5-Year Antardasha Precision Horizon (P.16)</span></div>
-                      <div className="flex items-center gap-1.5"><span className="text-[#16a34a] font-bold">✓</span> <span>Double-Transit Radar: Shani & Guru (P.17)</span></div>
-                      <div className="flex items-center gap-1.5"><span className="text-[#16a34a] font-bold">✓</span> <span>Rahu-Ketu Karmic Axis Synthesis (P.18)</span></div>
-                      <div className="flex items-center gap-1.5"><span className="text-[#16a34a] font-bold">✓</span> <span>Ayurvedic Tridosha Bio-Health Audit (P.19)</span></div>
-                      <div className="flex items-center gap-1.5"><span className="text-[#16a34a] font-bold">✓</span> <span>Astro-Vastu Directional Hit Matrix (P.20)</span></div>
-                      <div className="flex items-center gap-1.5"><span className="text-[#16a34a] font-bold">✓</span> <span>Precision Gemstone & Rudraksha Upay (P.21)</span></div>
-                      <div className="flex items-center gap-1.5"><span className="text-[#16a34a] font-bold">✓</span> <span>Strategic 12-Month Action Blueprint (P.23)</span></div>
+                      <span>Detected Vedic yogas</span>
+                      <span>Report theme overview</span>
+                      <span>Twelve-house overview</span>
+                      <span>Quarterly timing overview</span>
+                      <span>Traditional remedies and guidance</span>
                     </div>
                   </div>
                 )}
@@ -2237,7 +2342,7 @@ export default function ReportsStorePage() {
                   currency="INR"
                   name="AstroLife"
                   description={`${previewModalReport.title} • ${previewModalReport.price}`}
-                  buttonText={`Unlock Full 24-Page Official Dossier · ${previewModalReport.price}`}
+                  buttonText={`Unlock Full Personalized Official Dossier · ${previewModalReport.price}`}
                   onBeforeCheckout={requireCustomerContact}
                   prefill={{
                     name: customerName,
@@ -2264,7 +2369,7 @@ export default function ReportsStorePage() {
                   ) : (
                     <>
                       <span>📥</span>
-                      <span>Download Full 24-Page Sample PDF (Watermarked Free)</span>
+                      <span>Download Full Personalized Sample PDF (Watermarked Free)</span>
                     </>
                   )}
                 </button>
@@ -2290,10 +2395,10 @@ export default function ReportsStorePage() {
             </span>
             <div className="leading-tight">
               <div className="font-bold text-[#1A1A1A] text-[11px] sm:text-xs">
-                Official 24-Page Parashari Dossiers
+                Official Personalized Parashari Dossiers
               </div>
               <div className="text-[9.5px] text-[#6B635B]">
-                Swiss Ephemeris 0.01° • Instant 60s PDF • Starting at ₹499
+                Moshier Ephemeris 0.01° • Instant Vector PDF • Starting at ₹499
               </div>
             </div>
           </div>

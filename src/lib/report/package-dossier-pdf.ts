@@ -51,31 +51,25 @@ import {
   isDusthanaLord,
 } from "./dossier-shared-helpers";
 import { renderVectorNorthIndianKundli } from "./vector-chart-renderer";
+import {
+  buildPdfSecurityOptions,
+  registerAstroLifeFonts,
+  stampDiagonalWatermark,
+} from "./pdf-font-registry";
+import { EPHEMERIS_ATTRIBUTION, SITE_HOST, SITE_URL } from "../site-config";
 
 export type { PackageDossierOptions };
 
 type PDFDoc = InstanceType<typeof PDFDocument>;
-
-const DEFAULT_FONT_CANDIDATES = [
-  "/System/Library/Fonts/Supplemental/Arial.ttf",
-  "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-];
-
-function resolveAvailableFont(): string | undefined {
-  for (const candidate of DEFAULT_FONT_CANDIDATES) {
-    if (fs.existsSync(candidate)) return candidate;
-  }
-  return undefined;
-}
 
 /**
  * Builds a vector PDF Buffer for any purchased package or single dossier.
  */
 export async function buildPackageDossierPdf(
   chart: ChartData,
-  options: PackageDossierOptions = {}
+  options: PackageDossierOptions = {},
+  onPageCount?: (count: number) => void
 ): Promise<Buffer> {
-  const fontFile = resolveAvailableFont();
   const subjectName = options.customerName || chart.name || "Sacred Seeker";
   const reportTitle = options.reportTitle || "AstroLife Sacred Shastra Dossier";
   const orderId = options.orderId || `ORD_${Date.now().toString(36).toUpperCase()}`;
@@ -93,6 +87,7 @@ export async function buildPackageDossierPdf(
         bufferPages: true,
         size: "A4",
         margins: { top: 40, bottom: 40, left: 45, right: 45 },
+        ...buildPdfSecurityOptions(options.pdfPassword),
         info: {
           Title: `AstroLife — ${reportTitle} — ${subjectName}`,
           Author: "AstroLife Vedic Shastric System",
@@ -107,10 +102,9 @@ export async function buildPackageDossierPdf(
       doc.on("end", () => resolve(Buffer.concat(chunks)));
       doc.on("error", (err: Error) => reject(err));
 
-      if (fontFile) {
-        doc.font(fontFile);
-      } else {
-        doc.font("Helvetica");
+      const fonts = registerAstroLifeFonts(doc);
+      if (options.language === "hi" && fonts.devanagariFont) {
+        // Devanagari font registered for multi-language tagline rendering below
       }
 
       // ───────────────────────────────────────────────────────────────────────
@@ -121,11 +115,13 @@ export async function buildPackageDossierPdf(
       outline.addItem("2. Natal Graha Sthiti & Shadbala Matrix");
       outline.addItem("3. Dual Vector Kundli: D1 Lagna & D9 Navamsha");
       outline.addItem("4. 15-Year Vimshottari Mahadasha & Antardasha Calendar");
-      outline.addItem("5. Detected Vedic Yogas & Karmic Powerhouses");
-      outline.addItem(`6. Specialized Deep Dive: ${reportTitle}`);
-      outline.addItem("7. 12-House Bhava Vitality Matrix");
-      outline.addItem("8. 12-Month Cosmic Timing & Quarterly Horizon");
-      outline.addItem("9. Sacred Vedic Remedies & Harmonization Matrix");
+      if (!options.isSample) {
+        outline.addItem("5. Detected Vedic Yogas & Karmic Powerhouses");
+        outline.addItem(`6. Thematic Analysis: ${reportTitle}`);
+        outline.addItem("7. 12-House Bhava Vitality Matrix");
+        outline.addItem("8. 12-Month Cosmic Timing & Quarterly Horizon");
+        outline.addItem("9. Sacred Vedic Remedies & Harmonization Matrix");
+      }
 
       // ───────────────────────────────────────────────────────────────────────
       // PAGE 1: LUXURY COVER & CERTIFIED SEEKER PROFILE
@@ -154,35 +150,38 @@ export async function buildPackageDossierPdf(
       doc.addPage();
       renderPageDashaCalendar(doc, chart, subjectName);
 
-      // ───────────────────────────────────────────────────────────────────────
-      // PAGE 5: DETECTED VEDIC YOGAS & KARMIC POWERHOUSES
-      // ───────────────────────────────────────────────────────────────────────
-      doc.addPage();
-      renderPageDetectedYogas(doc, chart, subjectName);
+      if (!options.isSample) {
+        // ───────────────────────────────────────────────────────────────────────
+        // PAGE 5: DETECTED VEDIC YOGAS & KARMIC POWERHOUSES
+        // ───────────────────────────────────────────────────────────────────────
+        doc.addPage();
+        renderPageDetectedYogas(doc, chart, subjectName);
 
-      // ───────────────────────────────────────────────────────────────────────
-      // PAGE 6: SPECIALIZED THEMATIC DEEP DIVE
-      // ───────────────────────────────────────────────────────────────────────
-      doc.addPage();
-      renderPage3ThematicAnalysis(doc, chart, options.reportId || "general", reportTitle);
+        // ───────────────────────────────────────────────────────────────────────
+        // PAGE 6: SPECIALIZED THEMATIC DEEP DIVE
+        // ───────────────────────────────────────────────────────────────────────
+        doc.addPage();
+        renderPage3ThematicAnalysis(doc, chart, options.reportId || "general", reportTitle);
 
-      // ───────────────────────────────────────────────────────────────────────
-      // PAGE 7: 12-HOUSE BHAVA VITALITY OVERVIEW
-      // ───────────────────────────────────────────────────────────────────────
-      doc.addPage();
-      renderPageTwelveHousesOverview(doc, chart, subjectName);
+        // ───────────────────────────────────────────────────────────────────────
+        // PAGE 7: 12-HOUSE BHAVA VITALITY OVERVIEW
+        // ───────────────────────────────────────────────────────────────────────
+        doc.addPage();
+        renderPageTwelveHousesOverview(doc, chart, subjectName);
 
-      // ───────────────────────────────────────────────────────────────────────
-      // PAGE 8: 12-MONTH COSMIC TIMING HORIZON
-      // ───────────────────────────────────────────────────────────────────────
-      doc.addPage();
-      renderPage4QuarterlyHorizon(doc, chart, subjectName);
+        // ───────────────────────────────────────────────────────────────────────
+        // PAGE 8: 12-MONTH COSMIC TIMING HORIZON
+        // ───────────────────────────────────────────────────────────────────────
+        doc.addPage();
+        renderPage4QuarterlyHorizon(doc, chart, subjectName);
 
-      // ───────────────────────────────────────────────────────────────────────
-      // PAGE 9: SACRED VEDIC REMEDIES & HARMONIZATION MATRIX
-      // ───────────────────────────────────────────────────────────────────────
-      doc.addPage();
-      renderPage5RemediesAndGuidance(doc, chart, options);
+        // ───────────────────────────────────────────────────────────────────────
+        // PAGE 9: SACRED VEDIC REMEDIES & HARMONIZATION MATRIX
+        // ───────────────────────────────────────────────────────────────────────
+        doc.addPage();
+        renderPage5RemediesAndGuidance(doc, chart, options);
+
+      }
 
       if (options.isSample) {
         // In sample preview mode, include the official locked verification chapter
@@ -198,25 +197,34 @@ export async function buildPackageDossierPdf(
         doc.switchToPage(i);
 
         if (options.isSample) {
-          doc.save();
-          doc.fontSize(28).fillColor("#B8860B").opacity(0.13);
-          doc.rotate(-35, { origin: [297, 420] });
-          doc.text("ASTROLIFE SAMPLE PREVIEW • UNLOCK FULL DOSSIER", 20, 410, { align: "center", width: 550 });
-          doc.restore();
+          stampDiagonalWatermark(doc, "ASTROLIFE SAMPLE PREVIEW • UNLOCK FULL DOSSIER");
         }
 
         // Disable margins temporarily for footer stamping to prevent PDFKit from spawning ghost pages
         doc.page.margins.bottom = 0;
+        if (options.language === "hi" || options.language === "hinglish") {
+          doc.font(fonts.devanagariFont).fontSize(7.5).fillColor("#6B635B");
+          doc.text(
+            options.language === "hi"
+              ? "एस्ट्रोलाइफ वैदिक शास्त्र प्रणाली • पाराशरी एवं कृष्णमूर्ति पद्धति पर आधारित"
+              : "AstroLife वैदिक शास्त्र प्रणाली • North Indian Kundli & Shastric Guidance",
+            45,
+            784,
+            { align: "center", width: 505, lineBreak: false }
+          );
+          doc.font(fonts.bodyFont);
+        }
         doc.fontSize(8).fillColor("#8C6508");
         doc.text(
           `AstroLife Sacred Dossier | ${displayTitle} | Ref: ${displayOrderId} | Page ${i + 1} of ${totalPages}`,
           45,
-          795,
+          805,
           { align: "center", width: 505, lineBreak: false }
         );
         doc.page.margins.bottom = 40;
       }
 
+      onPageCount?.(doc.bufferedPageRange().count);
       doc.end();
     } catch (err) {
       reject(err);
@@ -309,7 +317,7 @@ function renderPage1Cover(
     width: 485,
   });
   doc.fontSize(8.5).fillColor("#3A3530").text(
-    "This dossier is mathematically computed using exact planetary coordinates, Swiss Ephemeris sidereal calculations, and canonical Parashari/KP rules. AstroLife adheres to ethical astrology: zero fear-mongering, no forced commercial poojas, and 100% actionable remedial wisdom designed for your growth.",
+    `This dossier is mathematically computed using exact planetary coordinates, ${EPHEMERIS_ATTRIBUTION} sidereal calculations, and canonical Parashari/KP rules. AstroLife adheres to ethical astrology: zero fear-mongering, no forced commercial poojas, and 100% actionable remedial wisdom designed for your growth.`,
     55,
     bannerTop + 28,
     { width: 485, align: "center", lineGap: 3 }
@@ -502,6 +510,37 @@ function getThematicContent(reportId: string, chart: ChartData): Array<{ title: 
     // keep neutral 28 baseline
   }
 
+  if (safeId.includes("jaimini") || safeId.includes("atmakaraka") || safeId.includes("soul")) {
+    const classicalPlanets = ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn"];
+    const hasCompletePositions = classicalPlanets.every((planet) => Number.isFinite(chart.planets?.[planet]?.lon));
+    const karakas = hasCompletePositions ? calculateKarakas(chart.planets) : [];
+    const byRole = (role: string) => karakas.find((karaka) => karaka.role === role);
+    const atmakaraka = byRole("AK");
+    const amatyakaraka = byRole("AmK");
+    const darakaraka = byRole("DK");
+    const placement = (karaka: typeof atmakaraka) => karaka
+      ? `${karaka.planet} in ${karaka.sign}, ${karaka.degreeInSign.toFixed(2)} degrees within the sign`
+      : "Unavailable from the supplied planetary positions";
+
+    return [
+      {
+        title: "Atmakaraka — highest-degree planet",
+        body: `Atmakaraka is selected by degree within the natal sign. ${placement(atmakaraka)}. The calculation uses the seven classical planets and excludes Rahu and Ketu.`,
+        metric: `Atmakaraka: ${atmakaraka?.planet ?? "Unavailable"}`,
+      },
+      {
+        title: "Amatyakaraka — second-ranked planet",
+        body: `Amatyakaraka is the second planet in the degree-ranked Jaimini sequence. ${placement(amatyakaraka)}. Use this placement alongside the complete chart when exploring work and responsibilities.`,
+        metric: `Amatyakaraka: ${amatyakaraka?.planet ?? "Unavailable"}`,
+      },
+      {
+        title: "Darakaraka — lowest-degree planet",
+        body: `Darakaraka is the lowest-ranked planet in the seven-planet sequence. ${placement(darakaraka)}. This is a chart placement and does not establish a relationship outcome.`,
+        metric: `Darakaraka: ${darakaraka?.planet ?? "Unavailable"}`,
+      },
+    ];
+  }
+
   if (safeId.includes("union") || safeId.includes("marriage") || safeId.includes("milan") || safeId.includes("family")) {
     let d9Lagna = getSignFromHouse(lagnaNum, 9);
     let d9SeventhSign = getSignFromHouse(lagnaNum, 7);
@@ -589,7 +628,7 @@ function getThematicContent(reportId: string, chart: ChartData): Array<{ title: 
       {
         title: "Ashtakavarga 11th vs 12th House Bindu Balance",
         body: `Your 11th house (Labha, ${h11Sign}) holds ${sav11} SAV bindus compared to ${sav12} bindus in the 12th house (Vyaya). ${sav11 > sav12 ? "Net-positive gain-to-outflow ratio supports long-term capital retention." : "Outflow bindus match or exceed gain bindus — enforce automated savings sweeps before discretionary spending."}`,
-        metric: `11th (${sav11} Bindus) vs 12th (${sav12} Bindus) · ${sav11 >= sav12 ? "Net Retention Positive" : "Enforce Strict Capital Buffers"}`,
+        metric: `11th (${sav11} Bindus) vs 12th (${sav12} Bindus) · ${sav11 > sav12 ? "Gain exceeds outflow" : sav11 === sav12 ? "Balanced" : "Outflow exceeds gain"}`,
       },
       {
         title: "Raja Yoga Activation & Career Authority Window",
@@ -900,7 +939,7 @@ function renderPage5RemediesAndGuidance(doc: PDFDoc, chart: ChartData, options: 
     y + 36,
     { width: 475, align: "center", lineGap: 3 }
   );
-  doc.fontSize(8).fillColor("#9C948A").text("www.astrolife.io • Verified Immutable Shastra Record", 60, y + 88, { align: "center", width: 475 });
+  doc.fontSize(8).fillColor("#9C948A").text(`${SITE_HOST} • Verified Immutable Shastra Record`, 60, y + 88, { align: "center", width: 475 });
 }
 
 function renderPageSampleLockedNotice(
@@ -916,22 +955,21 @@ function renderPageSampleLockedNotice(
 
   // Locked Banner
   doc.rect(45, 115, 505, 160).fillAndStroke("#FAF7F0", "#B8860B");
-  doc.fontSize(13).fillColor("#8C6508").text("🔒 FULL 20–24 PAGE OFFICIAL DOSSIER LOCKED", 60, 135, { align: "center", width: 475 });
+  doc.fontSize(13).fillColor("#8C6508").text("FULL DOSSIER LOCKED", 60, 135, { align: "center", width: 475 });
 
   doc.fontSize(9.5).fillColor("#2A2520").text(
-    `You are viewing a watermarked sample preview of "${reportTitle}". The complete dossier includes deep divisional harmonic calculations, exact degree-level planetary transits, and your personal classical remedial blueprint:`,
+    `You are viewing a watermarked sample preview of "${reportTitle}". The full dossier includes these additional sections:`,
     60,
     160,
     { width: 475, lineGap: 3, align: "center" }
   );
 
   const lockedFeatures = [
-    "✓ Deep Harmonic Divisional Varga Analysis (D-9 Navamsha, D-10 Dasamsa, D-60 Shashtiamsha)",
-    "✓ Exact Degree-Level Orbit Timing & Double-Transit Confirmation (Saturn & Jupiter)",
-    "✓ 10-Year Mahadasha, Antardasha & Pratyantardasha Predictive Timeline",
-    "✓ Complete 100% Free Authentic Classical Remedies (Japa, Dana, Vastu Lifestyle Alignment)",
-    "✓ Lifetime Permanent Re-Download Access from your AstroLife History Vault",
-    "✓ Instant Vector Print-Ready PDF Dispatched to Your Email Inbox",
+    "Detected Vedic Yogas",
+    "Report theme overview",
+    "Twelve-house overview",
+    "Quarterly timing overview",
+    "Traditional remedies and guidance",
   ];
 
   let y = 295;
@@ -944,17 +982,17 @@ function renderPageSampleLockedNotice(
   // Call to Action Box
   y += 15;
   doc.rect(45, y, 505, 130).fillAndStroke("#1A1A1A", "#B8860B");
-  doc.fontSize(12).fillColor("#D4AF37").text("✦ HOW TO UNLOCK YOUR OFFICIAL FULL DOSSIER ✦", 60, y + 18, { align: "center", width: 475 });
+  doc.fontSize(12).fillColor("#D4AF37").text("HOW TO UNLOCK YOUR FULL DOSSIER", 60, y + 18, { align: "center", width: 475 });
 
   doc.fontSize(9).fillColor("#F5EAD4").text(
-    "To generate and download your official un-watermarked 20-24 page dossier with all personalized remedies, choose your package at the AstroLife Reports Store:",
+    "To download your full un-watermarked dossier, choose your package at the AstroLife Reports Store:",
     60,
     y + 42,
     { width: 475, align: "center", lineGap: 3 }
   );
 
   doc.rect(130, y + 78, 335, 30).fillAndStroke("#B8860B", "#D4AF37");
-  doc.fontSize(10.5).fillColor("#FFFFFF").text("VISIT: https://www.astrolife.io/reports", 130, y + 87, { align: "center", width: 335 });
+  doc.fontSize(10.5).fillColor("#FFFFFF").text(`VISIT: ${SITE_URL}/reports`, 130, y + 87, { align: "center", width: 335 });
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

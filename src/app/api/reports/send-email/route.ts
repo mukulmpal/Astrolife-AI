@@ -1,77 +1,25 @@
 import { NextRequest, NextResponse } from "next/server";
-import { buildPackageDossierPdf } from "@/lib/report/package-dossier-pdf";
-import { generatePackageDossierHTML } from "@/lib/report/package-dossier-html-generator";
+import crypto from "crypto";
+import { generateUnifiedPdf } from "@/lib/report/unified-pdf-service";
+import { SITE_URL } from "@/lib/site-config";
 import { getActiveDashaState, resolveGender } from "@/lib/report/dossier-shared-helpers";
-import { calculateChart, type ChartData } from "@/lib/astro-engine/calculations";
+import { resolveDossierChart } from "@/lib/report/dossier-birth-chart";
+import { validationErrorResponse } from "@/lib/validation/api";
 import { buildDossierEmailHtml, buildDossierEmailText } from "@/lib/email/dossier-email-template";
-import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
+import { checkRateLimitDistributed, rateLimitResponse } from "@/lib/rate-limit";
+import { isAdminUser, isBillingEnforced, isEliteEmail } from "@/lib/access";
+import { getServerFeatureAccess } from "@/lib/server-feature-access";
+import { createClient } from "@/lib/supabase/server";
+import { monitor } from "@/lib/server-monitoring";
 
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-const REPORT_VIEWPORT = { width: 820, height: 1160 };
-
-async function launchBrowser() {
-  if (process.env.VERCEL || process.env.NODE_ENV === "production") {
-    const chromium = (await import("@sparticuz/chromium")).default;
-    const puppeteer = (await import("puppeteer-core")).default;
-    const path = await import("path");
-    const fs = await import("fs");
-
-    const candidateBinPaths = [
-      path.join(process.cwd(), "node_modules/@sparticuz/chromium/bin"),
-      path.join(process.cwd(), ".next/server/node_modules/@sparticuz/chromium/bin"),
-      "/var/task/node_modules/@sparticuz/chromium/bin",
-      "/var/task/.next/server/node_modules/@sparticuz/chromium/bin",
-    ];
-
-    let executablePath: string | undefined;
-    for (const p of candidateBinPaths) {
-      if (fs.existsSync(p)) {
-        try {
-          executablePath = await chromium.executablePath(p);
-          if (executablePath) break;
-        } catch {
-          // continue checking
-        }
-      }
-    }
-
-    if (!executablePath) {
-      executablePath = await chromium.executablePath();
-    }
-
-    return puppeteer.launch({
-      args: chromium.args,
-      defaultViewport: REPORT_VIEWPORT,
-      executablePath,
-      headless: chromium.headless ?? true,
-    });
-  } else {
-    const puppeteer = (await import("puppeteer-core")).default;
-    const execPath =
-      process.platform === "darwin"
-        ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-        : "/usr/bin/google-chrome-stable";
-    return puppeteer.launch({
-      executablePath: execPath,
-      headless: true,
-      args: [
-        "--no-sandbox",
-        "--disable-setuid-sandbox",
-        "--disable-dev-shm-usage",
-        "--user-data-dir=/tmp/astrolife-chrome-dev",
-      ],
-      defaultViewport: REPORT_VIEWPORT,
-    });
-  }
-}
-
 export async function POST(request: NextRequest) {
   try {
     // 1. Rate limiting safeguard
-    const limit = checkRateLimit(request, {
+    const limit = await checkRateLimitDistributed(request, {
       scope: "report-email-send",
       limit: 10,
       windowMs: 15 * 60_000,
@@ -87,12 +35,15 @@ export async function POST(request: NextRequest) {
       reportId,
       reportTitle = "Vedic Shastra Dossier",
       price = "₹499",
-      orderId = `ORD_${Date.now().toString(36).toUpperCase()}`,
-      paymentId = `PAY_${Date.now().toString(36).toUpperCase()}`,
+      orderId,
+      paymentId,
+      signature,
       chart: rawChart,
       birth,
       customer,
       gender,
+      language,
+      pdfPassword,
     } = body;
 
     if (!email || typeof email !== "string" || !email.includes("@")) {
@@ -103,102 +54,108 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Missing reportId." }, { status: 400 });
     }
 
-    // 2. Resolve chart with 100% resilient fallback
-    let chart: ChartData;
-    if (rawChart && rawChart.planets && typeof rawChart.planets === "object" && rawChart.dob && rawChart.tob) {
-      chart = rawChart;
-    } else if (birth && birth.dob && birth.tob) {
-      chart = calculateChart(
-        birth.name || seekerName,
-        birth.dob,
-        birth.tob,
-        birth.city || "New Delhi",
-        birth.lat || 28.6139,
-        birth.lon || 77.209,
-        birth.tz || 5.5
-      );
-    } else if (rawChart && rawChart.dob && typeof rawChart.dob === "string") {
-      chart = calculateChart(
-        rawChart.name || seekerName,
-        rawChart.dob,
-        rawChart.tob || "12:00",
-        rawChart.city || "New Delhi",
-        rawChart.lat || 28.6139,
-        rawChart.lon || 77.209,
-        rawChart.tz || 5.5
-      );
-    } else {
-      chart = calculateChart(
-        seekerName,
-        "2000-01-01",
-        "12:00",
-        "New Delhi",
-        28.6139,
-        77.209,
-        5.5
+    // 1b. Verify caller authorization: valid paid plan/Elite/Admin OR cryptographically verified Razorpay payment
+    let isAuthorizedPaidUser = false;
+    let isAuthenticated = false;
+    try {
+      const supabase = await createClient();
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        isAuthenticated = true;
+        if (user.email && (isAdminUser(user.email) || isEliteEmail(user.email))) {
+          isAuthorizedPaidUser = true;
+        }
+      }
+    } catch {
+      // Unauthenticated
+    }
+
+    const access = await getServerFeatureAccess("reports");
+    if (access.authenticated && (access.tier === "elite" || access.tier === "premium")) {
+      isAuthorizedPaidUser = true;
+    }
+
+    let hasVerifiedPayment = false;
+    const keySecret = process.env.RAZORPAY_KEY_SECRET;
+    if (orderId && paymentId && signature && keySecret) {
+      try {
+        const expectedSignature = crypto
+          .createHmac("sha256", keySecret)
+          .update(`${orderId}|${paymentId}`)
+          .digest("hex");
+        const expectedBuf = Buffer.from(expectedSignature, "utf8");
+        const receivedBuf = Buffer.from(String(signature), "utf8");
+        if (
+          expectedBuf.length === receivedBuf.length &&
+          crypto.timingSafeEqual(expectedBuf, receivedBuf)
+        ) {
+          hasVerifiedPayment = true;
+        }
+      } catch (cryptoErr) {
+        monitor.warn("reports.send_email.signature_check_failed", {
+          error: cryptoErr instanceof Error ? cryptoErr.message : String(cryptoErr),
+        });
+      }
+    }
+
+    if (isBillingEnforced() && !isAuthorizedPaidUser && !hasVerifiedPayment) {
+      monitor.warn("reports.send_email.blocked", {
+        authenticated: isAuthenticated,
+        tier: access.tier,
+      });
+      return NextResponse.json(
+        {
+          ok: false,
+          error: isAuthenticated
+            ? "Verified payment or Pro/Elite plan required to email full dossier."
+            : "Authentication or verified payment required to send PDF reports.",
+        },
+        { status: isAuthenticated ? 402 : 401 }
       );
     }
+
+    const safeOrderId = orderId ? String(orderId) : `ORD_${Date.now().toString(36).toUpperCase()}`;
+    const safePaymentId = paymentId ? String(paymentId) : `PAY_${Date.now().toString(36).toUpperCase()}`;
+    const isSample = !isAuthorizedPaidUser && !hasVerifiedPayment;
+
+    const resolved = resolveDossierChart({
+      birth,
+      chart: rawChart,
+      name: seekerName,
+      allowExample: isSample && body.isSample === true,
+    });
+    if (!resolved.ok) return validationErrorResponse(resolved);
+    const chart = resolved.data;
 
     const resolvedGender = resolveGender(
       { gender: gender || customer?.gender || birth?.gender },
       rawChart
     );
-    if (resolvedGender) {
-      (chart as ChartData & { gender?: string }).gender = resolvedGender;
-    }
 
-    // 3. Compile high-grade 24-page vector PDF dossier
+    // 3. Compile high-grade vector PDFKit dossier (unified serverless pipeline)
+    const normalizedLang: "en" | "hi" | "hinglish" =
+      language === "hi" || language === "hinglish" ? language : "en";
+
+    const reportDate = new Date();
     const dossierOptions = {
+      fixedTimestamp: reportDate.toISOString(),
       reportId: String(reportId),
       reportTitle: String(reportTitle),
-      customerName: seekerName,
+      customerName: chart.name,
       customerEmail: email,
-      orderId,
-      paymentId,
-      isSample: false,
+      orderId: safeOrderId,
+      paymentId: safePaymentId,
+      isSample,
       gender: resolvedGender,
+      language: normalizedLang,
+      pdfPassword: !isSample && typeof pdfPassword === "string" ? pdfPassword.trim().slice(0, 64) : undefined,
     };
 
-    let pdfBuffer: Buffer;
-    let browser;
-    try {
-      const html = generatePackageDossierHTML(chart, dossierOptions);
-      browser = await launchBrowser();
-      const page = await browser.newPage();
-      await page.setViewport(REPORT_VIEWPORT);
-      await page.emulateMediaType("print");
-      await page.setContent(html, {
-        waitUntil: "domcontentloaded",
-        timeout: 25_000,
-      });
-      await page.evaluate(() =>
-        Promise.race([
-          document.fonts.ready,
-          new Promise((r) => setTimeout(r, 6000)),
-        ])
-      );
-      const pdf = await page.pdf({
-        width: `${REPORT_VIEWPORT.width}px`,
-        height: `${REPORT_VIEWPORT.height}px`,
-        printBackground: true,
-        preferCSSPageSize: true,
-        margin: { top: "0", right: "0", bottom: "0", left: "0" },
-        tagged: false,
-      });
-      await page.close();
-      pdfBuffer = Buffer.from(pdf);
-    } catch (browserErr) {
-      console.warn("[reports/send-email] Chromium HTML render fallback to vector PDFKit:", browserErr);
-      pdfBuffer = await buildPackageDossierPdf(chart, dossierOptions);
-    } finally {
-      if (browser) {
-        try {
-          await browser.close();
-        } catch {
-          // ignore
-        }
-      }
-    }
+    const { buffer: pdfBuffer } = await generateUnifiedPdf({
+      kind: "dossier",
+      chart,
+      options: dossierOptions,
+    });
 
     const safeTitle = (reportTitle || "Dossier")
       .replace(/[^a-zA-Z0-9 ]/g, "")
@@ -206,19 +163,19 @@ export async function POST(request: NextRequest) {
       .replace(/\s+/g, "-");
 
     // 4. Construct rich royal email content
-    const activeDashaPlanet = getActiveDashaState(chart).activeDasha;
+    const activeDashaPlanet = getActiveDashaState(chart, reportDate).activeMD?.planet;
     const emailParams = {
-      seekerName,
+      seekerName: chart.name,
       reportTitle,
       reportId,
       price,
-      orderId,
-      paymentId,
+      orderId: safeOrderId,
+      paymentId: safePaymentId,
       lagnaRashi: chart.lagnaRashi || "Ascendant",
       moonSign: chart.planets?.Moon?.sign || "Moon Sign",
       nakshatra: chart.planets?.Moon?.nakshatra || "Janma Nakshatra",
-      mahadasha: activeDashaPlanet ? `${activeDashaPlanet} Mahadasha` : "Active Dasha",
-      downloadUrl: "https://www.astrolife.io/dashboard/history",
+      mahadasha: activeDashaPlanet ? `${activeDashaPlanet} Mahadasha` : "Dasha unavailable",
+      downloadUrl: `${SITE_URL}/dashboard/history`,
     };
 
     const htmlContent = buildDossierEmailHtml(emailParams);
