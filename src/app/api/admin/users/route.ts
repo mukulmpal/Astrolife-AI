@@ -104,16 +104,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: profileError.message }, { status: 500 });
     }
 
-    // 2. Update auth app_metadata and user_metadata
+    // 2. Update auth app_metadata (server-trusted; never rely on client-writable user_metadata for tiering)
     await admin.auth.admin.updateUserById(userId, {
       app_metadata: {
         subscription_tier: tier,
         plan: tier,
         role: tier,
-      },
-      user_metadata: {
-        subscription_tier: tier,
-        plan: tier,
       },
     });
 

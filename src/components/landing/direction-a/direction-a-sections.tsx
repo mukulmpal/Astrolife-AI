@@ -352,7 +352,7 @@ export function DirectionAFeatures() {
           </h2>
           <p className="max-w-3xl text-sm md:text-base leading-relaxed" style={{ color: '#3D3834' }}>
             Beyond simple sun signs and fear-based predictions. AstroLife unifies ancient astronomical shastras,
-            Ayurvedic medicine, and Indian classical sound theory with sub-arcsecond Swiss Ephemeris precision.
+            Ayurvedic medicine, and Indian classical sound theory with deterministic Moshier Analytical Ephemeris precision.
           </p>
         </div>
 
@@ -1453,7 +1453,7 @@ export function DirectionAInsights() {
                     </span>
                     <span className="font-mono text-9px uppercase px-2 py-0.5 rounded font-bold"
                       style={{ background: '#FAF5EB', color: '#8C6508', border: '1px solid rgba(184, 134, 11, 0.3)' }}>
-                      Swiss Ephemeris & Gochara
+                      Moshier Ephemeris & Gochara
                     </span>
                   </div>
 

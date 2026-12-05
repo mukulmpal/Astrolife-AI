@@ -4,6 +4,7 @@ import "./globals.css";
 import { HtmlPreferencesSync } from "@/components/global-preferences-toggle";
 import { Analytics } from "@/components/analytics";
 import { ThemeProvider } from "@/components/theme-provider";
+import { SITE_URL } from "@/lib/site-config";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -24,7 +25,7 @@ const outfit = Outfit({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://astrolife-ai.vercel.app"),
+  metadataBase: new URL(SITE_URL),
   applicationName: "AstroLife",
   appleWebApp: {
     capable: true,
@@ -46,7 +47,7 @@ export const metadata: Metadata = {
     title: "AstroLife — AI Vedic Astrology, Free Kundli & Personalized Remedies",
     description:
       "Generate your free AI Kundli and get personalized Vedic astrology insights, dashas, transits, remedies, marriage, career and wealth guidance.",
-    url: "https://astrolife-ai.vercel.app",
+    url: SITE_URL,
     siteName: "AstroLife",
     type: "website",
   },

@@ -345,7 +345,7 @@ export function BirthDetailsForm() {
       `• Moon Sign: ${livePreview.moonSign} (${livePreview.nakshatra} Pada ${livePreview.pada})\n` +
       `• Active Mahadasha: ${livePreview.activeDasha}\n` +
       `• Calculation: Pure Swiss/Moshier Ephemeris + Lahiri Ayanamsha\n\n` +
-      `Calculate your free 90-year Destiny Curve & Kundli: https://astrolife-ai.vercel.app`;
+      `Calculate your free 90-year Destiny Curve & Kundli: https://www.astrolife.io`;
     window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, '_blank');
   };
 
@@ -907,7 +907,7 @@ export function BirthDetailsForm() {
       </button>
 
       <p className="mt-2 text-center text-10px uppercase tracking-wider font-semibold" style={{ color: '#6B635B' }}>
-        ✓ 100% Free · No Card Required · Swiss Ephemeris Precision
+        ✓ 100% Free · No Card Required · Moshier Ephemeris Precision
       </p>
         </form>
       )}

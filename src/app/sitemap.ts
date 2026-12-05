@@ -1,8 +1,9 @@
 import type { MetadataRoute } from "next";
 import { SEO_LANDING_PAGES } from "@/lib/report-seo-catalog";
+import { SITE_URL } from "@/lib/site-config";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = "https://astrolife-ai.vercel.app";
+  const baseUrl = SITE_URL;
   const now = new Date();
 
   const programmaticReportPages = Object.keys(SEO_LANDING_PAGES).map((slug) => ({

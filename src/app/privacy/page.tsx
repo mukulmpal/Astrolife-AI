@@ -91,7 +91,7 @@ export default function PrivacyPage() {
         <p>
           <strong>We do not sell, rent, trade, or broker your personal information</strong> to data brokers,
           advertisers, insurance providers, or third-party marketing networks. Any data transfer to backend
-          computational infrastructure (e.g., Swiss Ephemeris microservices) is performed over private,
+          computational infrastructure (e.g., Moshier Analytical Ephemeris computation services) is performed over private,
           encrypted channels with strict zero-knowledge parameters.
         </p>
       </LegalSection>

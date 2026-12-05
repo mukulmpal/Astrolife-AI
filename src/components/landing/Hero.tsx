@@ -38,7 +38,7 @@ export function Hero() {
         >
           <div className="landing-kicker">
             <Sparkles size={14} className="text-[#f4a12a]" aria-hidden="true" />
-            <span>38 Specialized Engines · Zero AI Hallucination · Swiss Ephemeris</span>
+            <span>38 Specialized Engines · Zero AI Hallucination · Moshier Ephemeris</span>
           </div>
 
           <h1>

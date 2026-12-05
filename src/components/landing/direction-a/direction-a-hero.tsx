@@ -24,7 +24,7 @@ export function DirectionAHero() {
             </p>
 
             <div className="dira-reveal dira-reveal-1 in mb-5 sm:mb-7 flex">
-              <span className="dira-rule-label">✦ 8 Master Traditions · 38 Classical Shastric Calculations · Swiss Ephemeris 0.01°</span>
+              <span className="dira-rule-label">✦ 8 Master Traditions · 38 Classical Shastric Calculations · Moshier Ephemeris 0.01°</span>
             </div>
 
             <h1 className="dira-display dira-reveal dira-reveal-2 in" style={{ color: 'var(--al-ivory)' }}>
@@ -77,7 +77,7 @@ export function DirectionAHero() {
                 <div className="flex-shrink-0 text-xl" style={{ color: 'var(--al-gold-bright)' }}>◈</div>
                 <div>
                   <div className="font-semibold text-sm md:text-base" style={{ color: '#8C6508' }}>Multi-System Rigor (KP + Jaimini + Palmistry)</div>
-                  <p className="text-xs md:text-sm" style={{ color: 'var(--al-ivory-dim)' }}>Swiss Ephemeris 0.01° sub-lords, 7 Chara Karakas, and authentic Samudrika Shastra hand analysis</p>
+                  <p className="text-xs md:text-sm" style={{ color: 'var(--al-ivory-dim)' }}>Moshier Ephemeris 0.01° sub-lords, 7 Chara Karakas, and authentic Samudrika Shastra hand analysis</p>
                 </div>
               </div>
             </div>
@@ -128,7 +128,7 @@ export function DirectionAHero() {
             >
               {[
                 { k: '8 Master Traditions', v: 'Parashara · KP · Jaimini · Vastu' },
-                { k: '38 Calculations', v: '0.01° Swiss Ephemeris Precision' },
+                { k: '38 Calculations', v: '0.01° Moshier Ephemeris Precision' },
                 { k: '100% Exact', v: 'Pure Mathematical Astronomy' },
               ].map((s) => (
                 <div

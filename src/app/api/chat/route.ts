@@ -4,7 +4,7 @@ import { getServerAiUsageState, incrementServerAiUsage } from "@/lib/server-usag
 import { monitor } from "@/lib/server-monitoring";
 import { buildUnifiedAstroLifeChatPrompt } from "@/lib/ai-chat/astrolife-unified-context";
 import { NextRequest, NextResponse } from "next/server";
-import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
+import { checkRateLimitDistributed, rateLimitResponse } from "@/lib/rate-limit";
 import {
   fail,
   isRecord,
@@ -518,7 +518,7 @@ function validateChatBody(value: unknown): ValidationResult<ChatRequestBody> {
 
 export async function POST(req: NextRequest) {
   try {
-    const limit = checkRateLimit(req, { scope: "api-chat", limit: 30, windowMs: 60_000 });
+    const limit = await checkRateLimitDistributed(req, { scope: "api-chat", limit: 30, windowMs: 60_000 });
     if (!limit.allowed) return rateLimitResponse(limit.resetAt);
 
     const parsed = await readJsonWithLimit(req, validateChatBody, { maxBytes: 250_000, routeName: "api-chat" });
@@ -528,6 +528,40 @@ export async function POST(req: NextRequest) {
     const { messages, agentId = "general", chartContext, masterAstroContext, transitContext, dailyFeedContext, vargaContext } = body;
     const agent = AGENTS[agentId] || AGENTS.general;
     const usageState = await getServerAiUsageState();
+
+    // Prevent anonymous unlimited token drain when billing is enforced
+    if (!usageState.authenticated && usageState.enforced) {
+      const anonLimit = await checkRateLimitDistributed(req, {
+        scope: "api-chat-anon-daily",
+        limit: 5,
+        windowMs: 24 * 60 * 60_000,
+      });
+      if (!anonLimit.allowed) {
+        return NextResponse.json(
+          {
+            error: "Anonymous free question limit reached. Please login or upgrade to continue.",
+            usage: { ...usageState, allowed: false, left: 0, used: 5 },
+          },
+          { status: 401 },
+        );
+      }
+    }
+
+    // Always resolve authenticated user server-side (never trust client-supplied body.userId)
+    let authUserId: string | null = null;
+    let authUserEmail: string | null = null;
+    try {
+      const supabase = await createClient();
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        authUserId = user.id;
+        authUserEmail = user.email ?? null;
+      }
+    } catch (authErr) {
+      monitor.warn("ai_chat.session_extract_failed", {
+        error: authErr instanceof Error ? authErr.message : String(authErr),
+      });
+    }
 
     if (!usageState.allowed) {
       monitor.warn("ai_chat.blocked", {
@@ -565,7 +599,7 @@ export async function POST(req: NextRequest) {
     const systemPrompt = await buildUnifiedAstroLifeChatPrompt({
       existingPrompt: existingSystemPrompt,
       palmSessionId,
-      userId: body.userId ?? null,
+      userId: authUserId,
       includeRawEngineContext: true,
       kundliContext: chartContext,
       transitContext: transitContext,
@@ -619,21 +653,7 @@ export async function POST(req: NextRequest) {
       palmSessionId      ? "Palmistry Report"       : null,
     ].filter(Boolean);
 
-    // Resolve authenticated user from session if available
-    let authUserId: string | null = body.userId ?? null;
-    let authUserEmail: string | null = null;
-    try {
-      const supabase = await createClient();
-      const { data: { user } } = await supabase.auth.getUser();
-      if (user) {
-        authUserId = user.id;
-        authUserEmail = user.email ?? null;
-      }
-    } catch {
-      // Session extraction skipped
-    }
-
-    // Save to DB and Disk — always, linking to the specific kundli
+    // Save to DB and Disk — always using server-verified authUserId
     const lastUserMsg = [...messages].reverse().find((m) => m.role === "user");
     if (lastUserMsg?.content) {
       const sid = `anon_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;

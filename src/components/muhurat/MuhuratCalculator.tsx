@@ -4,6 +4,7 @@ import React, { useState, useMemo } from "react";
 import {
   scanAuspiciousMuhurats,
   evaluateDateMuhurat,
+  assessAbhijitInterval,
   type MuhuratCategory,
   type MuhuratWindow,
   type MuhuratCriterion,
@@ -45,7 +46,7 @@ export function MuhuratCalculator({ className = "" }: { className?: string }) {
 
   // Compute location context from user chart or fallback to Delhi / IST
   const locationContext = useMemo(() => {
-    if (chart?.lat && chart?.lon) {
+    if (typeof chart?.lat === "number" && Number.isFinite(chart.lat) && typeof chart?.lon === "number" && Number.isFinite(chart.lon)) {
       return {
         location: { lat: chart.lat, lon: chart.lon },
         tz: chart.tz ?? 5.5,
@@ -77,6 +78,16 @@ export function MuhuratCalculator({ className = "" }: { className?: string }) {
       return [];
     }
   }, [selectedCategory, daysHorizon, locationContext, natalMoonNak]);
+
+  const intervalChecks = useMemo(() => {
+    const checks = new Map<string, ReturnType<typeof assessAbhijitInterval>>();
+    for (const window of scannedMuhurats) {
+      if (openDrawers[window.date]) {
+        checks.set(window.date, assessAbhijitInterval(new Date(window.evaluatedAt), selectedCategory, locationContext.tz, locationContext.location, natalMoonNak));
+      }
+    }
+    return checks;
+  }, [scannedMuhurats, openDrawers, selectedCategory, locationContext, natalMoonNak]);
 
   // Filter based on selected filter option
   const filteredMuhurats = useMemo(() => {
@@ -201,6 +212,7 @@ export function MuhuratCalculator({ className = "" }: { className?: string }) {
       <div className="space-y-3">
         {filteredMuhurats.map((window) => {
           const isDrawerOpen = !!openDrawers[window.date];
+          const interval = intervalChecks.get(window.date);
 
           return (
             <div
@@ -250,13 +262,13 @@ export function MuhuratCalculator({ className = "" }: { className?: string }) {
                 {/* Score & Best Window */}
                 <div className="text-right shrink-0">
                   <div className="flex items-center justify-end gap-1.5">
-                    <span className="text-xs text-[var(--muted-foreground)]">Auspicious Index:</span>
+                    <span className="text-xs text-[var(--muted-foreground)]">Index at {window.evaluatedLocalTime} local:</span>
                     <span className="font-mono text-base font-bold" style={{ color: window.badgeColor }}>
                       {window.score}/100
                     </span>
                   </div>
                   <span className="text-[11px] text-emerald-500 font-medium block mt-0.5">
-                    ✨ Best: {window.bestTimeOfDay}
+                    Abhijit: {window.panchangSummary.abhijitMuhurta}
                   </span>
                   <span className="text-[10px] text-rose-500 block">
                     ⚠️ Rahu Kaal: {window.panchangSummary.rahuKaal}
@@ -282,6 +294,16 @@ export function MuhuratCalculator({ className = "" }: { className?: string }) {
                 {/* Proof Details Drawer */}
                 {isDrawerOpen && (
                   <div className="mt-2.5 p-3 rounded-xl bg-[var(--background)] border border-amber-500/20 space-y-2 text-xs">
+                    {interval?.status === "unavailable" && <p>Abhijit check unavailable. {interval.reason}</p>}
+                    {interval?.status === "sampled" && (
+                      <div className="space-y-1">
+                        <p>Abhijit {interval.start}–{interval.end}, checked at {interval.samples} one-minute points. Score range {interval.minScore}–{interval.maxScore}/100.</p>
+                        <p>{interval.rahuOverlap ? "Rahu Kaal overlaps this interval." : "No Rahu Kaal overlap in the displayed intervals."}</p>
+                        <p>{interval.failedFactors.length ? `Failed conditions observed: ${interval.failedFactors.join(", ")}.` : "No failed conditions observed at the sampled points."}</p>
+                        {interval.changedFactors.length > 0 && <p>Conditions changed during sampling: {interval.changedFactors.join(", ")}.</p>}
+                        <p>Conditions can change between samples. The daily card score applies to its displayed time.</p>
+                      </div>
+                    )}
                     <div className="text-[11px] font-semibold text-amber-500 uppercase tracking-wider mb-1">
                       Deterministic Evaluation Breakdown
                     </div>

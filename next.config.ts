@@ -2,17 +2,15 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   compress: false,
-  serverExternalPackages: ["pdfkit", "puppeteer-core", "@sparticuz/chromium", "@sparticuz/chromium-min"],
+  serverExternalPackages: ["pdfkit"],
   outputFileTracingIncludes: {
-    "/api/generate-pdf": ["./node_modules/@sparticuz/chromium/bin/**/*"],
-    "/api/reports/generate-pdf": ["./node_modules/@sparticuz/chromium/bin/**/*"],
-    "/api/reports/send-email": ["./node_modules/@sparticuz/chromium/bin/**/*"],
-    "api/generate-pdf": ["./node_modules/@sparticuz/chromium/bin/**/*"],
-    "api/reports/generate-pdf": ["./node_modules/@sparticuz/chromium/bin/**/*"],
-    "api/reports/send-email": ["./node_modules/@sparticuz/chromium/bin/**/*"],
+    "/api/generate-pdf": ["./src/assets/fonts/**/*"],
+    "/api/reports/generate-pdf": ["./src/assets/fonts/**/*"],
+    "/api/reports/send-email": ["./src/assets/fonts/**/*"],
+    "/api/astro/rectify/pdf": ["./src/assets/fonts/**/*"],
   },
   outputFileTracingExcludes: {
-    "api/astro/rectify/pdf": [
+    "/api/**": [
       "./node_modules/@sparticuz/**",
       "./node_modules/puppeteer-core/**",
     ],
