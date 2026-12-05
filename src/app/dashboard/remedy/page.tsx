@@ -14,6 +14,7 @@ import { EngineStateCard } from "@/components/engine-state-card";
 import { PremiumFeature } from "@/components/premium-feature";
 import { CorePlanetRemediesDossier } from "@/components/remedies/CorePlanetRemediesDossier";
 import { PilgrimageDossierCard } from "@/components/remedies/PilgrimageDossierCard";
+import { RemedyStreakTracker } from "@/components/remedies/RemedyStreakTracker";
 
 const PRIORITY_COLOR: Record<RemedyCard["priority"], string> = {
   "dasha-active": "#7C3AED",
@@ -162,6 +163,18 @@ export default function RemedyPage() {
           )}
           <div style={{ fontSize: "11px", color: "#6B635B", marginTop: "4px" }}>Dasha-active planets need priority attention — results are amplified now.</div>
         </div>
+
+        {/* 7-Day Remedy Habit Loop */}
+        <RemedyStreakTracker
+          chartKey={`${chart?.dob || "guest"}-${chart?.lagnaRashi || "lagna"}`}
+          dashaActive={result.dashaActive}
+          habits={personalizedPlan.map((card) => ({
+            id: `${card.planet}-h${card.house}`,
+            planet: card.planet,
+            action: card.practice || card.donate || card.mantra,
+            timing: card.timing || card.day,
+          }))}
+        />
 
         {/* AUTHENTIC CORE PLANET REMEDIES, SATURN GROWTH RADAR & PROPERTY DOSSIER */}
         <div style={{ marginBottom: 24 }}>
