@@ -397,8 +397,12 @@ function pad2(val: number): string {
   return String(val).padStart(2, "0");
 }
 
-function formatDateIso(d: Date): string {
-  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+function formatDateIsoAtTz(d: Date, tz: number): { dateStr: string; timeStr: string } {
+  const shifted = new Date(d.getTime() + tz * 3600_000);
+  return {
+    dateStr: `${shifted.getUTCFullYear()}-${pad2(shifted.getUTCMonth() + 1)}-${pad2(shifted.getUTCDate())}`,
+    timeStr: `${pad2(shifted.getUTCHours())}:${pad2(shifted.getUTCMinutes())}`,
+  };
 }
 
 export function evaluateTransitNakshatraRemedy(
@@ -407,8 +411,9 @@ export function evaluateTransitNakshatraRemedy(
 ): TransitNakshatraEvaluationResult | null {
   if (!chart || !chart.planets) return null;
 
+  const tz = typeof chart.tz === "number" && Number.isFinite(chart.tz) ? chart.tz : 5.5;
   const date = targetDate || new Date();
-  const dateStr = formatDateIso(date);
+  const { dateStr, timeStr } = formatDateIsoAtTz(date, tz);
 
   // 1. Identify Active Mahadasha & Antardasha
   const activeMD = chart.dashas?.find((d) => d.active) ?? chart.dashas?.[0];
@@ -416,16 +421,15 @@ export function evaluateTransitNakshatraRemedy(
   const mdPlanet = activeMD?.planet || "Jupiter";
   const adPlanet = activeAD?.planet || "Saturn";
 
-  // 2. Compute Real-time Transit Chart for target date
-  const lat = chart.lat || 28.6139;
-  const lon = chart.lon || 77.209;
-  const tz = typeof chart.tz === "number" ? chart.tz : 5.5;
+  // 2. Compute Real-time Transit Chart for target date in native timezone
+  const lat = typeof chart.lat === "number" && Number.isFinite(chart.lat) ? chart.lat : 28.6139;
+  const lon = typeof chart.lon === "number" && Number.isFinite(chart.lon) ? chart.lon : 77.209;
 
   let transitChart: ChartData;
   try {
-    transitChart = calculateChart("Transit", dateStr, "12:00", "TransitCity", lat, lon, tz);
+    transitChart = calculateChart("Transit", dateStr, timeStr, "TransitCity", lat, lon, tz);
   } catch (err) {
-    // Fallback if calculateChart fails for any reason
+    console.warn("[transit-nakshatra-remedies] Transit calculation skipped:", err);
     return null;
   }
 

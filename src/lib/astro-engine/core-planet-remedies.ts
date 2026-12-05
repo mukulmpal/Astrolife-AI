@@ -318,12 +318,12 @@ export const MASTER_PLANET_REGISTRY: Record<PlanetId, PlanetMasterDefinition> = 
     afflictedCharity: [
       {
         item: "Parrot Seva & Forest Release (तोता सेवा v मुक्ति Upay)",
-        quantity: "1 green parrot fed for 7 days then released into wild forest",
+        quantity: "Books mention: 1 green parrot fed & released | Lawful Alternative: Feed wild open-sky birds for 7 days (green moong/fruits) or support an authorized bird shelter",
         day: "Wednesday to Wednesday",
-        timing: "Wednesday morning purchase -> 7 days feed (green guava & red chilli) -> next Wednesday morning release",
-        targetRecipient: "Dense green forest / open sky canopy",
-        place: "Dense forest or large sanctuary canopy",
-        esotericReason: "Classical Shastric Formula: 'Budhwar ko tota layein, 7 din hari mirch aur amrood khilayein, agle Budhwar jungle me azaad karein' — trading, vyapaar aur dimaag ke saare bandhan 100% khul jaate hain."
+        timing: "Wednesday morning — 7 days terrace/park bird feeding & water seva",
+        targetRecipient: "Free wild birds in open sky / registered bird rescue hospital (never caged birds)",
+        place: "Open terrace, park, or licensed avian shelter",
+        esotericReason: "Classical Book Mention: Purani Lal Kitab/shastric granthon me likha hai ki 'Budhwar ko tota layein, 7 din hari mirch aur amrood khilayein, agle Budhwar jungle me azaad karein'. [Legal Caution — Wildlife Protection Act, 1972]: Bharat me Wildlife Protection Act ke tahat kisi bhi deshi tote (native parakeet/wild bird) ko khareedna, pinjre me band rakhna ya bechna kanooni apradh hai. Isliye safe & legal alternative ke roop me khule aasman ke pakshiyon ko chhat/park me 7 din hara daana-paani dein ya bird-shelter me daan karein — shastric bhavna aur punya dono poore hote hain."
       },
       {
         item: "Kinnar Seva with Agra Petha & Green Dress",
@@ -670,13 +670,13 @@ export const MASTER_PLANET_REGISTRY: Record<PlanetId, PlanetMasterDefinition> = 
         esotericReason: "Koyla aur Jau Rahu ke vish aur dhuen ko behte jal me vileen karte hain."
       },
       {
-        item: "Cigarette Box appeasement formula (Classical Master Secret)",
-        quantity: "1 sealed cigarette box",
+        item: "Cigarette Box appeasement formula (Classical Book Reference + Health Alternative)",
+        quantity: "Books mention: 1 sealed cigarette box | Safe Healthy Alternative: Warm tea/snacks, broom, gloves/mask or ₹100 dakshina",
         day: "Saturday evening",
         timing: "After sunset",
-        targetRecipient: "A poor manual road-sweeper / safai karamchari (who smokes)",
-        place: "Direct hand to hand outside house",
-        esotericReason: "Classical Shastric Secret: Safai karamchari ko cigarette box dekar usme se ek cigarette nikal kar unhe aadar se sulga kar dena Rahu ke dhuen ki aahuti banker native ke dhuen aur shrap ko turant baha deta hai."
+        targetRecipient: "Safai karamchari / sanitation worker (served respectfully)",
+        place: "Direct hand to hand outside house with respect",
+        esotericReason: "Classical Book Reference: Purani paramparik pothiyon me safai karamchari ko cigarette box dekar sulgane ko Rahu ki aahuti bataya gaya hai. [Health & Public Safety Caution — COTPA Advisory]: Tambaku/smoking swasthya ke liye gambhir roop se hanikarak hai, isliye iski jagah safai karamchariyon ko chai-naashta, naya jhadoo, protective gloves/mask ya aadar-sahit dakshina dena equally shubh aur swasthya-surakshit vikalp hai."
       }
     ],
     avoidColours: ["Smoky blue or navy blue clothes (when afflicted)", "Dirty patched synthetic clothes"],
@@ -737,11 +737,11 @@ export const MASTER_PLANET_REGISTRY: Record<PlanetId, PlanetMasterDefinition> = 
       {
         item: "7 Ripe Bananas to Lord Ganesha (The Classical Shastric Formula)",
         quantity: "7 Ripe Yellow Bananas (सात पके केले)",
-        day: "Tuesday or Thursday (or any day during emergency crisis)",
+        day: "Tuesday or Thursday (or during stressful periods)",
         timing: "Morning sunrise or before noon",
-        targetRecipient: "Lord Ganesha Sanctuary in temple",
+        targetRecipient: "Lord Ganesha Sanctuary in temple / needy recipients",
         place: "Ganesha Temple",
-        esotericReason: "Classical Shastric Formula: '7 bananas lene hain aur Ganesh ji ko arpit kar do, chamatkari upay hai, 1 ghante me result aate hain!' Ketu ke klesh ko Ganesha turant har lete hain."
+        esotericReason: "Classical Book Belief: Paramparik shastric lok-manyata me '7 bananas Ganesh ji ko arpit karna' mansik bal ke liye bataya gaya hai aur lok-katha me isse 1 ghante me raahat ki baat kahi jaati hai. [Medical Disclaimer]: Yeh shastric upay kewal aadhyatmik shanti hetu hai — kisi bhi teevra dard ya health emergency me turant doctor se sampark karein."
       },
       {
         item: "Sunset Godhuli Vela Lemons & Imli Jal-Pravah (गोधूलि वेla जल प्रवाह)",
@@ -778,7 +778,7 @@ export const MASTER_PLANET_REGISTRY: Record<PlanetId, PlanetMasterDefinition> = 
       "Never harm or kick street dogs"
     ],
     afflictedMitigationHinglish: [
-      "7 ripe bananas Ganesha mandir me arpit karein (1 ghante me raahat milti hai).",
+      "7 ripe bananas Ganesha mandir me arpit karein (Paramparik manyata me 1 ghante me mansik raahat batayi gayi hai; medical sthitiyon me doctor ki salah anivarya hai).",
       "Sunset Godhuli Vela Upay: 7 nimboo + 1 packet imli bhoore kapde me bandhkar sunset se pehle behte jal me pravahit karein.",
       "4th House Ketu Roof Flag Rule: Agar Ketu 4th house me ho to chhat par lamba tiranga/jhanda na lagayein, sirf chhota safed dhwaja lagayein.",
       "Khatti cheezein (Nimboo, Imli, Khattai) khana turant band karein.",
@@ -1468,12 +1468,12 @@ export function resolveContextualRemedies(
       },
       {
         title: "Mercury Parrot Freedom & Kinnar Seva (तोता सेवा v किन्नर आशीर्वाद)",
-        badge: "Business & Trading Breakthrough",
-        esotericSecretHinglish: "Classical Shastric Formula: Budhwar ko tota layein, 7 din hari mirch aur amrood khilayein, agle Budhwar jungle me uda dein. Kinnar ko hara suit aur Agra Petha dekar ashirwad lein.",
-        itemsRequired: ["Green parrot (fed 7 days)", "Green dress", "1 kg Agra petha", "₹500 dakshina"],
-        exactDosage: "1 week feeding then free release in forest",
+        badge: "Business & Trading + Legal Caution",
+        esotericSecretHinglish: "Classical Book Mention: Purani books me likha hai ki Budhwar ko tota laakar 7 din khilayein aur azaad karein, saath hi Kinnar ko hara suit aur Agra Petha dein. [Legal Caution — Wildlife Protection Act, 1972]: Bharat me desi tote khareedna ya pinjre me rakhna kanooni jurm hai — iski jagah open-sky wild birds ko 7 din hari moong/phal khilayein ya bird hospital me seva dein aur Kinnar/kanya ashirwad lein.",
+        itemsRequired: ["Green moong/fruits for wild free birds (or bird sanctuary donation)", "Green dress", "1 kg Agra petha", "₹500 dakshina"],
+        exactDosage: "7 days wild bird feeding + Kinnar ashriwad (never cage birds)",
         timing: "Wednesday to Wednesday",
-        expectedResultHinglish: "Trading, finance aur client negotiation me bandhe hue raaste turant khul jaate hain."
+        expectedResultHinglish: "Trading, finance aur client negotiation me sanyam, buddhi aur nyay-sangat vriddhi hoti hai."
       }
     ];
 
@@ -1530,13 +1530,13 @@ export function resolveContextualRemedies(
 
     const specialFormulas: ContextualSpecialFormula[] = [
       {
-        title: "Ketu 7 Ripe Bananas to Lord Ganesha (1 Ghante Me Raahat)",
-        badge: "Emergency Relief Miracle",
-        esotericSecretHinglish: "Classical Shastric Formula: '7 bananas lene hain aur Ganesh ji ko arpit kar do, chamatkari upay hai, 1 ghante me result aate hain!' Ketu ke phantom dard, klesh aur achanak sankat ko Ganesha turant har lete hain.",
+        title: "Ketu 7 Ripe Bananas to Lord Ganesha (Paramparik Upay + Medical Disclaimer)",
+        badge: "Calm Mind & Spiritual Relief",
+        esotericSecretHinglish: "Classical Book Mention: Granthon aur parampara me '7 ripe bananas Ganesh ji ko arpit karne' ko mansik klesh shant karne wala bataya gaya hai. [Medical Disclaimer]: Yeh aadhyatmik shradha ka upay hai, kisi bimari ya emergency ka medical ilaj nahi.",
         itemsRequired: ["7 Ripe Yellow Bananas (सात पके केले)"],
-        exactDosage: "7 bananas offered at Ganesha Sanctuary",
-        timing: "Tuesday, Thursday or any emergency moment",
-        expectedResultHinglish: "1 ghante me mansik tanaav aur sharirik peeda me aashcharyajanak kami aati hai."
+        exactDosage: "7 bananas offered at Ganesha Sanctuary / distributed respectfully",
+        timing: "Tuesday or Thursday morning",
+        expectedResultHinglish: "Paramparik manyata me 1 ghante me mansik tanaav me shanti milti hai (sharirik peeda ke liye doctor ki salah zaroor lein)."
       },
       {
         title: "Sunset Godhuli Vela Lemons & Imli Jal-Pravah",

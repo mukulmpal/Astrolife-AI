@@ -231,8 +231,9 @@ export interface AKVPlanet {
       [9, 10],  // Saturn: Capricorn & Aquarius
     ];
 
+    const classicalPlanets = new Set(["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn"]);
     const signHasPlanet = (signIdx: number) => {
-      return Object.values(planets).some(p => p.signNum === signIdx);
+      return Object.entries(planets).some(([name, p]) => classicalPlanets.has(name) && p.signNum === signIdx);
     };
 
     for (const [s1, s2] of dualPairs) {

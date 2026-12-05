@@ -223,8 +223,12 @@ function rashiFromLon(lon: number): string {
   return RASHIS[Math.floor(mod(lon, 360) / 30)];
 }
 
-function weekdayName(date: Date): string {
-  return date.toLocaleDateString("en-IN", { weekday: "long" });
+const WEEKDAYS_UTC = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
+
+function weekdayName(date: Date, tz = 5.5): string {
+  const safeTz = typeof tz === "number" && Number.isFinite(tz) ? tz : 5.5;
+  const shifted = new Date(date.getTime() + safeTz * 60 * 60 * 1000);
+  return WEEKDAYS_UTC[shifted.getUTCDay()] ?? "Sunday";
 }
 
 function pad2(value: number) {
@@ -234,6 +238,11 @@ function pad2(value: number) {
 function dateStringAtTimezone(date: Date, tz: number) {
   const shifted = new Date(date.getTime() + tz * 60 * 60 * 1000);
   return `${shifted.getUTCFullYear()}-${pad2(shifted.getUTCMonth() + 1)}-${pad2(shifted.getUTCDate())}`;
+}
+
+function timeStringAtTimezone(date: Date, tz: number) {
+  const shifted = new Date(date.getTime() + tz * 60 * 60 * 1000);
+  return `${pad2(shifted.getUTCHours())}:${pad2(shifted.getUTCMinutes())}:${pad2(shifted.getUTCSeconds())}`;
 }
 
 function decimalHoursToTime(hours: number) {
@@ -331,8 +340,10 @@ export function calculateSunWindow(date: Date, lat?: number, lon?: number, tz = 
     }
   }
 
-  const start = new Date(date.getFullYear(), 0, 0);
-  const dayOfYear = Math.floor((date.getTime() - start.getTime()) / 86400000);
+  const localDate = new Date(date.getTime() + tz * 3600000);
+  const year = localDate.getUTCFullYear();
+  const localDay = Date.UTC(year, localDate.getUTCMonth(), localDate.getUTCDate());
+  const dayOfYear = (localDay - Date.UTC(year, 0, 0)) / 86400000;
   const lngHour = effectiveLon / 15;
   const zenith = 90.833;
   const calc = (isRise: boolean) => {
@@ -356,7 +367,10 @@ export function calculateSunWindow(date: Date, lat?: number, lon?: number, tz = 
       (Math.cos((Math.PI / 180) * zenith) - sinDec * Math.sin((Math.PI / 180) * effectiveLat)) /
       (cosDec * Math.cos((Math.PI / 180) * effectiveLat));
 
-    if (cosH < -1 || cosH > 1) return isRise ? 6 : 18;
+    if (cosH < -1 || cosH > 1) {
+      assumed = true;
+      return isRise ? 6 : 18;
+    }
     const hourAngle = isRise ? 360 - (180 / Math.PI) * Math.acos(cosH) : (180 / Math.PI) * Math.acos(cosH);
     const localMeanTime = hourAngle / 15 + rightAscension - 0.06571 * t - 6.622;
     return mod(localMeanTime - lngHour + tz, 24);
@@ -479,7 +493,8 @@ export function calculatePanchang(
   const safeTz = typeof tz === "number" && Number.isFinite(tz) && tz >= -12 && tz <= 14 ? tz : 5.5;
   tz = safeTz;
   const yyyyMmDd = dateStringAtTimezone(date, safeTz);
-  const jd = getJD(yyyyMmDd, "12:00", safeTz);
+  const hhMmSs = timeStringAtTimezone(date, safeTz);
+  const jd = getJD(yyyyMmDd, hhMmSs, safeTz);
   const planets = computePlanets(jd);
 
   const sunLon = planets.Sun;
@@ -491,9 +506,9 @@ export function calculatePanchang(
   const paksha = tithiNumber <= 15 ? "Shukla" : "Krishna";
   const tithiLabel = TITHIS[tithiIndex % 15];
 
-  const nakIdx = Math.floor(mod(moonLon, 360) / (360 / 27));
-  const nakProgress = mod(moonLon, 360) % (360 / 27);
-  const nakPada = Math.floor(nakProgress / (360 / 108)) + 1;
+  const nakTotalPadas = Math.floor(((mod(moonLon, 360) + 1e-9) * 108) / 360) % 108;
+  const nakIdx = Math.floor(nakTotalPadas / 4) % 27;
+  const nakPada = (nakTotalPadas % 4) + 1;
   const nakshatra = NAKSHATRAS[nakIdx];
   const nakshatraLord = NAKSHATRA_LORDS[nakIdx];
 
@@ -503,7 +518,7 @@ export function calculatePanchang(
 
   const karanaIdx = Math.floor(moonSun / 6);
   const karana = getKaranaName(karanaIdx);
-  const weekday = weekdayName(date);
+  const weekday = weekdayName(date, safeTz);
   const { sunrise, sunset, assumed } = calculateSunWindow(date, location?.lat, location?.lon, tz);
   const varaLord = VARA_LORD[weekday] ?? "Sun";
   const horaOrder = HORA_ORDER[weekday] ?? HORA_ORDER.Sunday;

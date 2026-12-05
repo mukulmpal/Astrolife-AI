@@ -1,8 +1,9 @@
+import { classifyZodiacPada } from "./zodiac-pada";
 // src/lib/astro-engine/dasha.ts
 // AstroLife — Complete Dasha + Navtara Engine
 // Vimshottari system | Lahiri Ayanamsa | 3-level: Maha + Antar + Pratyantar
 
-import type { ChartData } from "./calculations";
+import { type ChartData, parseLocalDateToUtcMs } from "./calculations";
 
 // ── CONSTANTS ────────────────────────────────────────────────────────────────
 
@@ -72,6 +73,8 @@ export interface DashaPeriod {
   daysRemaining: number;
   parent?: DashaLord;
   grandParent?: DashaLord;
+  fullStartMs?: number;
+  fullEndMs?: number;
 }
 
 export interface DashaTree {
@@ -102,9 +105,7 @@ export interface NavtaraResult {
 
 export function getNakshatraFromLongitude(siderealLong: number): NakshatraInfo {
   const SPAN = 360 / 27;
-  const index = Math.floor(siderealLong / SPAN) % 27;
-  const degreeInNakshatra = siderealLong % SPAN;
-  const pada = Math.min(Math.floor(degreeInNakshatra / (SPAN / 4)) + 1, 4);
+  const { nakshatraIndex: index, degreeInNakshatra, pada } = classifyZodiacPada(siderealLong);
   const name = NAKSHATRAS[index];
   return {
     index, name, pada,
@@ -126,9 +127,11 @@ function makePeriod(
   startMs: number,
   endMs: number,
   parent?: DashaLord,
-  grandParent?: DashaLord
+  grandParent?: DashaLord,
+  now = Date.now()
 ): DashaPeriod {
-  const now = Date.now();
+  startMs = Math.trunc(startMs);
+  endMs = Math.trunc(endMs);
   const isActive = now >= startMs && now < endMs;
   const durationDays = (endMs - startMs) / 86400000;
   const daysRemaining = isActive ? Math.max(0, Math.ceil((endMs - now) / 86400000)) : 0;
@@ -145,7 +148,7 @@ function makePeriod(
   };
 }
 
-export function getMahadashas(birthDate: Date, nak: NakshatraInfo): DashaPeriod[] {
+export function getMahadashas(birthDate: Date, nak: NakshatraInfo, atMs = Date.now()): DashaPeriod[] {
   const startIdx = VIMSHOTTARI_ORDER.indexOf(nak.lord);
   const completedFrac = nak.completedPercent / 100;
   const balanceYears = DASHA_YEARS[nak.lord] * (1 - completedFrac);
@@ -154,90 +157,79 @@ export function getMahadashas(birthDate: Date, nak: NakshatraInfo): DashaPeriod[
   let cursor = birthDate.getTime();
 
   const firstEnd = cursor + balanceYears * MS_PER_YEAR;
-  periods.push(makePeriod(nak.lord, "mahadasha", cursor, firstEnd));
+  const first = makePeriod(nak.lord, "mahadasha", cursor, firstEnd, undefined, undefined, atMs);
+  first.fullStartMs = Math.trunc(firstEnd - DASHA_YEARS[nak.lord] * MS_PER_YEAR);
+  first.fullEndMs = Math.trunc(firstEnd);
+  periods.push(first);
   cursor = firstEnd;
 
   for (let i = 1; i < 9; i++) {
     const lord = VIMSHOTTARI_ORDER[(startIdx + i) % 9];
     const end = cursor + DASHA_YEARS[lord] * MS_PER_YEAR;
-    periods.push(makePeriod(lord, "mahadasha", cursor, end));
+    periods.push(makePeriod(lord, "mahadasha", cursor, end, undefined, undefined, atMs));
     cursor = end;
   }
   return periods;
 }
 
-export function getAntardashas(md: DashaPeriod): DashaPeriod[] {
-  const mdStartIdx = VIMSHOTTARI_ORDER.indexOf(md.lord);
-  const mdTotalMs = md.endDate.getTime() - md.startDate.getTime();
+function subdividePeriod(
+  parentPeriod: DashaPeriod,
+  level: DashaPeriod["level"],
+  parentLord: DashaLord,
+  grandParent: DashaLord | undefined,
+  atMs: number,
+): DashaPeriod[] {
+  const visibleStart = parentPeriod.startDate.getTime();
+  const visibleEnd = parentPeriod.endDate.getTime();
+  const fullStart = parentPeriod.fullStartMs ?? visibleStart;
+  const fullEnd = parentPeriod.fullEndMs ?? visibleEnd;
+  const startIndex = VIMSHOTTARI_ORDER.indexOf(parentPeriod.lord);
   const periods: DashaPeriod[] = [];
-  let cursor = md.startDate.getTime();
+  let cursor = fullStart;
 
   for (let i = 0; i < 9; i++) {
-    const adLord = VIMSHOTTARI_ORDER[(mdStartIdx + i) % 9];
-    const adYears = (DASHA_YEARS[md.lord] * DASHA_YEARS[adLord]) / DASHA_TOTAL_YEARS;
-    const adMs = (adYears / DASHA_YEARS[md.lord]) * mdTotalMs;
-    const end = i === 8 ? md.endDate.getTime() : cursor + adMs;
-    periods.push(makePeriod(adLord, "antardasha", cursor, end, md.lord));
+    const lord = VIMSHOTTARI_ORDER[(startIndex + i) % 9];
+    const end = i === 8 ? fullEnd : cursor + (fullEnd - fullStart) * DASHA_YEARS[lord] / DASHA_TOTAL_YEARS;
+    const clippedStart = Math.max(visibleStart, Math.trunc(cursor));
+    const clippedEnd = Math.min(visibleEnd, Math.trunc(end));
+    if (clippedStart < clippedEnd) {
+      const period = makePeriod(lord, level, clippedStart, clippedEnd, parentLord, grandParent, atMs);
+      if (clippedStart !== Math.trunc(cursor) || clippedEnd !== Math.trunc(end)) {
+        period.fullStartMs = Math.trunc(cursor);
+        period.fullEndMs = Math.trunc(end);
+      }
+      periods.push(period);
+    }
     cursor = end;
   }
   return periods;
 }
 
-export function getPratyantardashas(ad: DashaPeriod, md: DashaPeriod): DashaPeriod[] {
-  const adStartIdx = VIMSHOTTARI_ORDER.indexOf(ad.lord);
-  const adTotalMs = ad.endDate.getTime() - ad.startDate.getTime();
-  const periods: DashaPeriod[] = [];
-  let cursor = ad.startDate.getTime();
+export function getAntardashas(md: DashaPeriod, atMs = Date.now()): DashaPeriod[] {
+  return subdividePeriod(md, "antardasha", md.lord, undefined, atMs);
+}
 
-  for (let i = 0; i < 9; i++) {
-    const pdLord = VIMSHOTTARI_ORDER[(adStartIdx + i) % 9];
-    const pdMs = (DASHA_YEARS[pdLord] / DASHA_TOTAL_YEARS) * adTotalMs;
-    const end = i === 8 ? ad.endDate.getTime() : cursor + pdMs;
-    periods.push(makePeriod(pdLord, "pratyantardasha", cursor, end, ad.lord, md.lord));
-    cursor = end;
-  }
-  return periods;
+export function getPratyantardashas(ad: DashaPeriod, md: DashaPeriod, atMs = Date.now()): DashaPeriod[] {
+  return subdividePeriod(ad, "pratyantardasha", ad.lord, md.lord, atMs);
 }
 
 export function getSookshmadashas(
   pd: DashaPeriod,
   ad: DashaPeriod,
-  md: DashaPeriod
+  md: DashaPeriod,
+  atMs = Date.now()
 ): DashaPeriod[] {
-  const pdStartIdx = VIMSHOTTARI_ORDER.indexOf(pd.lord);
-  const pdTotalMs = pd.endDate.getTime() - pd.startDate.getTime();
-  const periods: DashaPeriod[] = [];
-  let cursor = pd.startDate.getTime();
-
-  for (let i = 0; i < 9; i++) {
-    const sdLord = VIMSHOTTARI_ORDER[(pdStartIdx + i) % 9];
-    const sdMs = (DASHA_YEARS[sdLord] / DASHA_TOTAL_YEARS) * pdTotalMs;
-    const end = i === 8 ? pd.endDate.getTime() : cursor + sdMs;
-    periods.push(makePeriod(sdLord, "sookshma", cursor, end, pd.lord, ad.lord));
-    cursor = end;
-  }
-  return periods;
+  return subdividePeriod(pd, "sookshma", pd.lord, ad.lord, atMs);
 }
 
 export function getPranadashas(
   sd: DashaPeriod,
   pd: DashaPeriod,
   ad: DashaPeriod,
-  md: DashaPeriod
+  md: DashaPeriod,
+  atMs = Date.now()
 ): DashaPeriod[] {
-  const sdStartIdx = VIMSHOTTARI_ORDER.indexOf(sd.lord);
-  const sdTotalMs = sd.endDate.getTime() - sd.startDate.getTime();
-  const periods: DashaPeriod[] = [];
-  let cursor = sd.startDate.getTime();
-
-  for (let i = 0; i < 9; i++) {
-    const pranaLord = VIMSHOTTARI_ORDER[(sdStartIdx + i) % 9];
-    const pranaMs = (DASHA_YEARS[pranaLord] / DASHA_TOTAL_YEARS) * sdTotalMs;
-    const end = i === 8 ? sd.endDate.getTime() : cursor + pranaMs;
-    periods.push(makePeriod(pranaLord, "prana", cursor, end, sd.lord, pd.lord));
-    cursor = end;
-  }
-  return periods;
+  return subdividePeriod(sd, "prana", sd.lord, pd.lord, atMs);
 }
 
 export function getCurrentDashaHierarchy5Levels(
@@ -246,20 +238,19 @@ export function getCurrentDashaHierarchy5Levels(
   atDate: Date = new Date()
 ) {
   const atMs = atDate.getTime();
-  const mds = getMahadashas(birthDate, nak);
-  const currentMD = mds.find((p) => atMs >= p.startDate.getTime() && atMs < p.endDate.getTime()) ?? mds[0];
+  if (!Number.isFinite(atMs) || !Number.isFinite(birthDate.getTime())) {
+    throw new RangeError("Dasha dates must be valid");
+  }
+  const currentMD = getMahadashas(birthDate, nak, atMs).find((period) => period.isActive);
+  if (!currentMD) throw new RangeError("No Dasha period exists at the requested date");
 
-  const ads = getAntardashas(currentMD);
-  const currentAD = ads.find((p) => atMs >= p.startDate.getTime() && atMs < p.endDate.getTime()) ?? ads[0];
-
-  const pds = getPratyantardashas(currentAD, currentMD);
-  const currentPD = pds.find((p) => atMs >= p.startDate.getTime() && atMs < p.endDate.getTime()) ?? pds[0];
-
-  const sds = getSookshmadashas(currentPD, currentAD, currentMD);
-  const currentSD = sds.find((p) => atMs >= p.startDate.getTime() && atMs < p.endDate.getTime()) ?? sds[0];
-
-  const pranas = getPranadashas(currentSD, currentPD, currentAD, currentMD);
-  const currentPrana = pranas.find((p) => atMs >= p.startDate.getTime() && atMs < p.endDate.getTime()) ?? pranas[0];
+  const currentAD = getAntardashas(currentMD, atMs).find((period) => period.isActive);
+  const currentPD = currentAD && getPratyantardashas(currentAD, currentMD, atMs).find((period) => period.isActive);
+  const currentSD = currentPD && currentAD && getSookshmadashas(currentPD, currentAD, currentMD, atMs).find((period) => period.isActive);
+  const currentPrana = currentSD && currentPD && currentAD && getPranadashas(currentSD, currentPD, currentAD, currentMD, atMs).find((period) => period.isActive);
+  if (!currentAD || !currentPD || !currentSD || !currentPrana) {
+    throw new RangeError("Dasha hierarchy is unavailable at the requested date");
+  }
 
   return {
     mahadasha: currentMD,
@@ -271,12 +262,16 @@ export function getCurrentDashaHierarchy5Levels(
 }
 
 export function buildDashaTree(birthDate: Date, nak: NakshatraInfo): DashaTree {
-  const timeline = getMahadashas(birthDate, nak);
-  const currentMD = timeline.find(p => p.isActive) ?? timeline[0];
-  const antardashas = getAntardashas(currentMD);
-  const currentAD = antardashas.find(p => p.isActive) ?? antardashas[0];
-  const pratyantardashas = getPratyantardashas(currentAD, currentMD);
-  const currentPD = pratyantardashas.find(p => p.isActive) ?? pratyantardashas[0];
+  const now = Date.now();
+  const timeline = getMahadashas(birthDate, nak, now);
+  const currentMD = timeline.find(p => p.isActive);
+  if (!currentMD) throw new RangeError("No Dasha period exists at the current date");
+  const antardashas = getAntardashas(currentMD, now);
+  const currentAD = antardashas.find(p => p.isActive);
+  if (!currentAD) throw new RangeError("Current Antardasha is unavailable");
+  const pratyantardashas = getPratyantardashas(currentAD, currentMD, now);
+  const currentPD = pratyantardashas.find(p => p.isActive);
+  if (!currentPD) throw new RangeError("Current Pratyantardasha is unavailable");
 
   return {
     current: { mahadasha: currentMD, antardasha: currentAD, pratyantardasha: currentPD },
@@ -304,6 +299,9 @@ const NAVTARA_ADVICE: Record<string, string> = {
 export function getNavtara(janmaNakshatra: Nakshatra, todayNakshatraName: string): NavtaraResult {
   const janmaIdx = NAKSHATRAS.indexOf(janmaNakshatra);
   const todayIdx = NAKSHATRAS.indexOf(todayNakshatraName as Nakshatra);
+  if (janmaIdx < 0 || todayIdx < 0) {
+    throw new RangeError("Navtara requires valid birth and transit Nakshatras");
+  }
   let distance = todayIdx - janmaIdx;
   if (distance < 0) distance += 27;
   const taraPosition = distance % 9;
@@ -350,7 +348,7 @@ export const LORD_YEARS_DESC: Record<DashaLord, string> = {
 export function buildDashaTreeFromChart(chart: ChartData): DashaTree {
   const moonSidereal = chart.planets.Moon.lon;
   const nak = getNakshatraFromLongitude(moonSidereal);
-  const birthDate = new Date(`${chart.dob}T${chart.tob}`);
+  const birthDate = new Date(parseLocalDateToUtcMs(chart.dob, chart.tob, chart.tz ?? 5.5));
   return buildDashaTree(birthDate, nak);
 }
 

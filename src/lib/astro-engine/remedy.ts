@@ -434,7 +434,7 @@ export function calculateRemedies(chart: ChartData): RemedyResult {
   // ── Active dasha planets ──────────────────────────────────────────
   const activeMD = chart.dashas.find(d => d.active) || chart.dashas[0];
   const activeAD = chart.antardasha.find(d => d.active) || chart.antardasha[0];
-  const pratyantardasha = activeAD ? buildAntarDasha(activeAD.planet, activeAD.start, activeAD.yrs) : [];
+  const pratyantardasha = activeAD ? buildAntarDasha(activeAD.planet, activeAD.start, activeAD.yrs, activeAD.fullStartMs) : [];
   const activePD = pratyantardasha.find(d => d.active) || pratyantardasha[0];
   const dashaActivePlanet = activeMD?.planet || "";
   const antardashaActivePlanet = activeAD?.planet || "";

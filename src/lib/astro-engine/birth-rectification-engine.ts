@@ -1,3 +1,4 @@
+import { getMahadashaFullStart } from "./calculations";
 // ============================================================================
 // ASTROLIFE — BIRTH TIME RECTIFICATION (BTR) & NASHTA JATAKA ENGINE v1.0
 // Combines:
@@ -910,7 +911,11 @@ export function evaluatePrenatalEpoch(
     : Math.round((baseGestation + daysOffset) * 10) / 10;
 
   const safeTob = birthTob.length === 5 ? birthTob + ":00" : birthTob;
-  const birthDateObj = new Date(`${birthDob}T${safeTob}+05:30`);
+  const safeTz = typeof tz === "number" && Number.isFinite(tz) ? tz : 5.5;
+  const sign = safeTz >= 0 ? "+" : "-";
+  const absMins = Math.round(Math.abs(safeTz) * 60);
+  const tzStr = `${sign}${String(Math.floor(absMins / 60)).padStart(2, "0")}:${String(absMins % 60).padStart(2, "0")}`;
+  const birthDateObj = new Date(`${birthDob}T${safeTob}${tzStr}`);
   const conceptionMs = birthDateObj.getTime() - gestationDays * 86400 * 1000;
   const conceptionDateEstimated = new Date(conceptionMs).toISOString().slice(0, 10);
 
@@ -1144,7 +1149,7 @@ function evaluateEventAgainstDasha(
   }
 
   // Find active Antardasha
-  const adList = buildAntarDasha(md.planet, md.start, md.yrs);
+  const adList = buildAntarDasha(md.planet, md.start, md.yrs, getMahadashaFullStart(md));
   const ad = adList.find(
     (a) => eventTime >= a.start.getTime() && eventTime <= a.end.getTime()
   ) || adList[0];

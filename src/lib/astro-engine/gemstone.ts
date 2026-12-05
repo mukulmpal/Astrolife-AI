@@ -1295,8 +1295,8 @@ function normalizeSign(value: unknown): ZodiacSign {
   }
 
   const n = safeNumber(value, 0);
-  if (n >= 0 && n <= 11) return SIGNS[Math.round(n)] ?? "Aries";
-  if (n >= 1 && n <= 12) return SIGNS[Math.round(n - 1)] ?? "Aries";
+  if (Number.isInteger(n) && n >= 0 && n <= 11) return SIGNS[n] ?? "Aries";
+  if (Number.isInteger(n) && n >= 1 && n <= 12) return SIGNS[n - 1] ?? "Aries";
   return SIGNS[Math.floor(mod(n, 360) / 30)] ?? "Aries";
 }
 
@@ -1383,18 +1383,23 @@ function getPlanetSign(source: unknown, planetName: string): ZodiacSign {
   const planet = asDict(
     planetName === "Ascendant" ? getAscendantObject(source) : getPlanetObject(source, planetName)
   );
-  return normalizeSign(
+  const directSign =
     planet?.signName ??
-      planet?.rashiName ??
-      planet?.zodiacSign ??
-      planet?.sign ??
-      planet?.rashi ??
-      planet?.signIndex ??
-      planet?.rashiIndex ??
-      planet?.longitude ??
-      planet?.lon ??
-      planet?.degree
-  );
+    planet?.rashiName ??
+    planet?.zodiacSign ??
+    planet?.sign ??
+    planet?.rashi ??
+    planet?.signIndex ??
+    planet?.rashiIndex;
+  if (directSign !== undefined && directSign !== null) {
+    return normalizeSign(directSign);
+  }
+  const lonVal = planet?.longitude ?? planet?.lon ?? planet?.degree;
+  if (lonVal !== undefined && lonVal !== null) {
+    const lon = safeNumber(lonVal, 0);
+    return SIGNS[Math.floor(mod(lon, 360) / 30)] ?? "Aries";
+  }
+  return "Aries";
 }
 
 function getPlanetDegree(source: unknown, planetName: string) {
@@ -1438,18 +1443,26 @@ export function buildNatalChartFromAnyChart(input: unknown): NatalChart {
   const root = getRoot(input);
   const asc = asDict(getAscendantObject(root));
 
-  const ascendant = normalizeSign(
+  const directAsc =
     asc?.signName ??
-      asc?.rashiName ??
-      asc?.zodiacSign ??
-      asc?.sign ??
-      asc?.rashi ??
-      root?.lagnaSign ??
-      root?.lagnaRashi ??
-      root?.ascendantSign ??
-      root?.ascendantRashi ??
-      root?.lagR
-  );
+    asc?.rashiName ??
+    asc?.zodiacSign ??
+    asc?.sign ??
+    asc?.rashi ??
+    asc?.signIndex ??
+    asc?.rashiIndex ??
+    root?.lagnaSign ??
+    root?.lagnaRashi ??
+    root?.ascendantSign ??
+    root?.ascendantRashi ??
+    root?.lagR;
+  const ascLon = asc?.longitude ?? asc?.lon ?? root?.lagnaLon ?? root?.ascendantLon;
+  const ascendant =
+    directAsc !== undefined && directAsc !== null
+      ? normalizeSign(directAsc)
+      : ascLon !== undefined && ascLon !== null
+        ? SIGNS[Math.floor(mod(safeNumber(ascLon, 0), 360) / 30)] ?? "Aries"
+        : "Aries";
 
   const ascendantDegree = getPlanetDegree(root, "Ascendant");
 

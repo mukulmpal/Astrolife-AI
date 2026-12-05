@@ -59,7 +59,8 @@ function planetToSnapshot(planet: PlanetData | undefined) {
 }
 
 function getD9LagnaSign(lagnaLon: number): Sign {
-  return asSign(Math.floor((lagnaLon % 360) / (360 / 108)));
+  const navIdx = Math.floor(((((lagnaLon % 360) + 360) % 360) + 1e-9) / (360 / 108)) % 12;
+  return (navIdx + 1) as Sign;
 }
 
 function planetToNavamshaSnapshot(planet: PlanetData | undefined, d9Ascendant: Sign) {

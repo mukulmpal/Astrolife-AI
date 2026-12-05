@@ -1,3 +1,4 @@
+import { getMahadashaFullStart } from "./calculations";
 /**
  * AstroLife – 9-Month Marriage Window Scanner
  * Scans next 9 months, evaluating all timing parameters per month
@@ -55,7 +56,7 @@ function getAntardashaForDate(chart: ChartData, targetDate: Date): {
   if (!md) return { mahadasha: "Venus", antardasha: "Saturn" };
 
   // Build antardasha sequence for that MD period
-  const adSeq = buildAntarDasha(md.planet, new Date(md.start), md.yrs);
+  const adSeq = buildAntarDasha(md.planet, new Date(md.start), md.yrs, getMahadashaFullStart(md));
   const ad = adSeq.find(d => {
     const s = new Date(d.start).getTime();
     const e = new Date(d.end).getTime();

@@ -134,7 +134,7 @@ export function evaluateNakshatraRemedyDossier(
     : `Ghar-parivaar me shanti banaye rakhein aur bade-buzurgon ka niyamit aashirwad lein.`;
 
   const section5 = nakshatraGuide
-    ? `Sabse bada aur turant asar dikhane wala upay: ${nakshatraGuide.primaryRemedyHinglish} Iske sath hi: ${nakshatraGuide.secondaryRemedyHinglish} Pashu-pakshi aur prakriti ki seva ke liye: ${nakshatraGuide.naturePashuSevaHinglish}`
+    ? `Sabse bada aur turant asar dikhane wala upay: ${nakshatraGuide.primaryRemedyHinglish} Iske sath hi: ${nakshatraGuide.secondaryRemedyHinglish} Pashu-pakshi aur prakriti ki seva ke liye: ${nakshatraGuide.naturePashuSevaHinglish} (Global/Secular Alternative: Agar paas me mandir ya gaushala na ho, toh kisi bhi community kitchen, food bank, ya licensed animal shelter me seva/daan karna bhi barabar shubh hai.)`
     : `Zarooratmand logon ki madad karein aur pashu-pakshiyon ke liye paani-ann ka prabandh karein.`;
 
   return {

@@ -1,3 +1,4 @@
+import { classifyZodiacPada } from "./zodiac-pada";
 // ============================================================
 // ASTROLIFE DIVISIONAL CHARTS ENGINE v3.0
 // Complete Shodashavarga (16) + D-30 Trimshamsha + D-60 Shastiamsha
@@ -85,7 +86,8 @@ function getD6(lon:number): number {
   const sign = Math.floor(md(lon,360)/30);
   const deg  = md(lon,360) % 30;
   const part = Math.floor(deg/5);
-  return md(sign + part, 12);
+  // BPHS Shashthamsha (D-6): Odd signs start from Aries (0), Even signs from Libra (6)
+  return md((sign % 2 === 0 ? 0 : 6) + part, 12);
 }
 
 function getD7(lon:number): number {
@@ -105,7 +107,7 @@ function getD8(lon:number): number {
 }
 
 function getD9(lon:number): number {
-  return Math.floor(md(lon,360) / (360/108)) % 12;
+  return classifyZodiacPada(lon).padaIndex % 12;
 }
 
 function getD10(lon:number): number {
@@ -144,7 +146,10 @@ function getD20(lon:number): number {
   const sign = Math.floor(md(lon,360)/30);
   const deg  = md(lon,360) % 30;
   const part = Math.floor(deg/1.5);
-  return sign % 2 === 0 ? part % 12 : md(8 + part, 12);
+  // BPHS Vimsamsha (D-20): Movable from Aries (0), Fixed from Sagittarius (8), Dual from Leo (4)
+  const type = sign % 3;
+  const start = type === 0 ? 0 : type === 1 ? 8 : 4;
+  return md(start + part, 12);
 }
 
 function getD24(lon:number): number {

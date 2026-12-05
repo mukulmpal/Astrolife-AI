@@ -1,3 +1,4 @@
+import { classifyZodiacPada } from "./zodiac-pada";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // ══════════════════════════════════════════════════════════════
 // ASTROLIFE — KP System Engine
@@ -554,7 +555,7 @@ function signIndexFrom(value: unknown) {
 }
 
 function getNakIndex(lon: number) {
-  return Math.min(26, Math.floor(md(lon, 360) / (360 / 27)));
+  return classifyZodiacPada(lon).nakshatraIndex;
 }
 
 export function getNakshatra(lon: number): string {
@@ -566,16 +567,12 @@ export function getStarLord(lon: number): KPPlanet {
 }
 
 export function getPada(lon: number): number {
-  const nakSize = 360 / 27;
-  const rem = md(lon, 360) - getNakIndex(lon) * nakSize;
-  return Math.min(4, Math.floor(rem / (nakSize / 4)) + 1);
+  return classifyZodiacPada(lon).pada;
 }
 
 export function getSubLord(lon: number): KPPlanet {
   const nakSize = 360 / 27;
-  const lonN = md(lon, 360);
-  const nakIdx = Math.floor(lonN / nakSize);
-  const rem = lonN - nakIdx * nakSize;
+  const { nakshatraIndex: nakIdx, degreeInNakshatra: rem } = classifyZodiacPada(lon);
   const starLord = NAK_LORDS[nakIdx] ?? "Ketu";
   const startIdx = DASHA_ORDER.indexOf(starLord);
 
@@ -594,9 +591,7 @@ export function getSubLord(lon: number): KPPlanet {
 
 export function getSubSubLord(lon: number): KPPlanet {
   const nakSize = 360 / 27;
-  const lonN = md(lon, 360);
-  const nakIdx = Math.floor(lonN / nakSize);
-  const rem = lonN - nakIdx * nakSize;
+  const { nakshatraIndex: nakIdx, degreeInNakshatra: rem } = classifyZodiacPada(lon);
   const starLord = NAK_LORDS[nakIdx] ?? "Ketu";
   const startIdx = DASHA_ORDER.indexOf(starLord);
 
@@ -1383,17 +1378,30 @@ function evaluateTopic(topic: EventTopic, input: NatalKPInput, rows: KPRow[], cu
 }
 
 
-function buildKPSixMonthForecast(significators: SignificatorSet[]): KPForecastMonth[] {
+function buildKPSixMonthForecast(
+  significators: SignificatorSet[],
+  ctx?: {
+    input?: KPNormInput;
+    dashaActivations?: Record<string, any>;
+    transitConfirmations?: Record<string, any>;
+  }
+): KPForecastMonth[] {
   const sorted = [...significators].sort((a, b) => b.score - a.score);
-  const today = new Date();
+  const tzHours = ctx?.input?.tz ?? 5.5;
+  const shiftedNow = new Date(Date.now() + tzHours * 3600000);
+  const baseYear = shiftedNow.getUTCFullYear();
+  const baseMonth = shiftedNow.getUTCMonth();
+
+  const natalSunLon = ctx?.input?.planets?.Sun?.lon ?? 0;
+  const lagnaHouseBase = Math.floor(md(ctx?.input?.lagnaLon ?? 0, 360) / 30);
 
   const pick = (topic: string) => {
     return significators.find((item) => item.topic === topic) ?? sorted[0];
   };
 
   return Array.from({ length: 6 }).map((_, index) => {
-    const start = new Date(today.getFullYear(), today.getMonth() + index, 1);
-    const end = new Date(today.getFullYear(), today.getMonth() + index + 1, 0);
+    const start = new Date(Date.UTC(baseYear, baseMonth + index, 1));
+    const end = new Date(Date.UTC(baseYear, baseMonth + index + 1, 0));
 
     const event =
       index % 3 === 0
@@ -1405,20 +1413,43 @@ function buildKPSixMonthForecast(significators: SignificatorSet[]): KPForecastMo
     const month = start.toLocaleDateString("en-IN", {
       month: "long",
       year: "numeric",
+      timeZone: "UTC",
     });
 
     const period = `${start.toLocaleDateString("en-IN", {
       day: "2-digit",
       month: "short",
       year: "numeric",
+      timeZone: "UTC",
     })} - ${end.toLocaleDateString("en-IN", {
       day: "2-digit",
       month: "short",
       year: "numeric",
+      timeZone: "UTC",
     })}`;
 
-    const scoreShift = index === 0 ? 0 : index % 2 === 0 ? -5 : 4;
-    const score = Math.max(18, Math.min(84, (event?.score ?? 50) + scoreShift));
+    // Dynamic chart-specific monthly modulation:
+    // 1) Progressive monthly solar sign transit across chart houses (1..12)
+    // 2) Active Dasha + Transit confirmation signals for the month's topic
+    const approxTransitSunLon = md(natalSunLon + (baseMonth + index) * 29.5 + 14.5, 360);
+    const transitSunSign = Math.floor(approxTransitSunLon / 30);
+    const transitHouse = md(transitSunSign - lagnaHouseBase, 12) + 1;
+    const isPosTransit = event?.positiveHouses?.includes(transitHouse);
+    const isNegTransit = event?.negativeHouses?.includes(transitHouse);
+
+    const tc = event ? ctx?.transitConfirmations?.[event.topic] : undefined;
+    const da = event ? ctx?.dashaActivations?.[event.topic] : undefined;
+    const tcBonus = tc?.status === "CONFIRMED" ? 6 : tc?.status === "PARTIAL" ? 3 : tc?.status === "DENIED" ? -6 : 0;
+    const daBonus = da?.activationScore ? Math.round((da.activationScore - 50) / 10) : 0;
+    const karakaPlanet = event?.karaka ? ctx?.input?.planets?.[event.karaka] : undefined;
+    const karakaArc = karakaPlanet ? Math.round(Math.cos(((approxTransitSunLon - karakaPlanet.lon) * Math.PI) / 180) * 4) : 0;
+
+    const scoreShift =
+      (isPosTransit ? 5 : isNegTransit ? -5 : 0) +
+      tcBonus +
+      daBonus +
+      karakaArc;
+    const score = Math.max(18, Math.min(84, Math.round((event?.score ?? 50) + scoreShift)));
 
     const verdict: KPForecastMonth["verdict"] =
       score >= 72 ? "strong" : score >= 55 ? "moderate" : score >= 38 ? "weak" : "blocked";
@@ -1502,7 +1533,6 @@ export function runKPEngine(rawInput: unknown): KPEngineResult {
   const sorted = [...significators].sort((a, b) => b.score - a.score);
   const strongestEvent = sorted[0] ?? null;
   const weakestEvent = sorted[sorted.length - 1] ?? null;
-  const forecast = buildKPSixMonthForecast(significators);
 
   // ──────────────────────────────────────────────────────────────────────────
   // PHASE 2I: PREDICTIVE ENGINE FOUNDATION (2I-A, 2I-B, 2I-C)
@@ -1689,10 +1719,16 @@ export function runKPEngine(rawInput: unknown): KPEngineResult {
         rpSnapshot,
       });
       (predictiveEvidence as any).predictiveSynthesis = predictiveSynthesis;
-    } catch {
-      // Gracefully omit if birth dates cannot be parsed
+    } catch (err) {
+      console.warn("[KP Engine] Predictive dasha/transit fallback:", err);
     }
   }
+
+  const forecast = buildKPSixMonthForecast(significators, {
+    input,
+    dashaActivations,
+    transitConfirmations,
+  });
 
   return {
     input,

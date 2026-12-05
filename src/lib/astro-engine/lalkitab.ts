@@ -254,7 +254,7 @@ const OWN_SIGNS: Record<string,number[]> = {
 };
 
 function formatLKDate(date: Date) {
-  return date.toLocaleDateString("en-IN", { day: "numeric", month: "numeric", year: "numeric" });
+  return date.toLocaleDateString("en-IN", { day: "numeric", month: "numeric", year: "numeric", timeZone: "UTC" });
 }
 
 function parseLKDate(value: string) {
@@ -263,7 +263,7 @@ function parseLKDate(value: string) {
   const iso = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
   if (iso) {
     const [, y, m, d] = iso;
-    return new Date(Number(y), Number(m) - 1, Number(d));
+    return new Date(Date.UTC(Number(y), Number(m) - 1, Number(d)));
   }
 
   const slash = raw.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})$/);
@@ -274,19 +274,27 @@ function parseLKDate(value: string) {
     const y = Number(yearRaw.length === 2 ? `20${yearRaw}` : yearRaw);
     const day = b > 12 ? b : a;
     const month = b > 12 ? a : b;
-    return new Date(y, month - 1, day);
+    return new Date(Date.UTC(y, month - 1, day));
   }
 
-  return new Date(raw);
+  const parsed = new Date(raw);
+  return Number.isNaN(parsed.getTime())
+    ? parsed
+    : new Date(Date.UTC(parsed.getUTCFullYear(), parsed.getUTCMonth(), parsed.getUTCDate()));
 }
 
 function getRunningVarsh(dob: string, target = new Date()) {
   const birth = parseLKDate(dob);
-  const birthdayThisYear = new Date(target.getFullYear(), birth.getMonth(), birth.getDate());
-  const startYear = target >= birthdayThisYear ? target.getFullYear() : target.getFullYear() - 1;
-  const startDate = new Date(startYear, birth.getMonth(), birth.getDate());
-  const endDate = new Date(startYear + 1, birth.getMonth(), birth.getDate());
-  const completedYears = startYear - birth.getFullYear();
+  const shiftedTarget = new Date(target.getTime() + 5.5 * 3600000);
+  const tYear = shiftedTarget.getUTCFullYear();
+  const tMonth = shiftedTarget.getUTCMonth();
+  const tDay = shiftedTarget.getUTCDate();
+  const targetDayUtc = Date.UTC(tYear, tMonth, tDay);
+  const birthdayThisYear = Date.UTC(tYear, birth.getUTCMonth(), birth.getUTCDate());
+  const startYear = targetDayUtc >= birthdayThisYear ? tYear : tYear - 1;
+  const startDate = new Date(Date.UTC(startYear, birth.getUTCMonth(), birth.getUTCDate()));
+  const endDate = new Date(Date.UTC(startYear + 1, birth.getUTCMonth(), birth.getUTCDate()));
+  const completedYears = startYear - birth.getUTCFullYear();
   return { startYear, startDate, endDate, completedYears };
 }
 

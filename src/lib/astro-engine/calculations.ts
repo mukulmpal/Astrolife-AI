@@ -1,3 +1,5 @@
+import { getAntardashas, type DashaLord, type DashaPeriod } from "./dasha";
+import { classifyZodiacPada } from "./zodiac-pada";
 // ============================================================
 // ASTROLIFE CALCULATION ENGINE v3.0
 // Planets: Moshier ephemeris (same model Swiss Ephemeris uses as its
@@ -87,6 +89,7 @@ export interface DashaEntry {
   end: Date;
   yrs: number;
   active?: boolean;
+  fullStartMs?: number;
 }
 
 // ── Constants ─────────────────────────────────────────────────
@@ -277,20 +280,44 @@ export function convertLongitudeBetweenAyanamshas(
   return _n(converted);
 }
 
+export function parseLocalDateToUtcMs(dob: string, tob = "12:00", tz = 5.5): number {
+  const safeTz = typeof tz === "number" && Number.isFinite(tz) ? tz : 5.5;
+  const dateMatch = String(dob || "").trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  if (dateMatch) {
+    const [, y, m, d] = dateMatch;
+    const timeParts = String(tob || "12:00").trim().split(":").map(Number);
+    const h = Number.isFinite(timeParts[0]) ? timeParts[0] : 12;
+    const mn = Number.isFinite(timeParts[1]) ? timeParts[1] : 0;
+    const sec = Number.isFinite(timeParts[2]) ? timeParts[2] : 0;
+    return Date.UTC(Number(y), Number(m) - 1, Number(d), h, mn, sec) - safeTz * 3600_000;
+  }
+  const fallback = new Date(`${dob}T${tob || "12:00"}`).getTime();
+  return Number.isFinite(fallback) ? fallback : Date.now();
+}
+
+export function formatZonedDateIso(date: Date, tz = 5.5): string {
+  const safeTz = typeof tz === "number" && Number.isFinite(tz) ? tz : 5.5;
+  const shifted = new Date(date.getTime() + safeTz * 3600_000);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${shifted.getUTCFullYear()}-${pad(shifted.getUTCMonth() + 1)}-${pad(shifted.getUTCDate())}`;
+}
+
+export function formatZonedTime(date: Date, tz = 5.5): string {
+  const safeTz = typeof tz === "number" && Number.isFinite(tz) ? tz : 5.5;
+  const shifted = new Date(date.getTime() + safeTz * 3600_000);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${pad(shifted.getUTCHours())}:${pad(shifted.getUTCMinutes())}:${pad(shifted.getUTCSeconds())}`;
+}
+
 // ── Nakshatra lookup ──────────────────────────────────────────
 export function getNak(lon: number) {
-  const i    = Math.floor(md(lon, 360) / (360 / 27));
-  const pada = Math.floor((md(lon, 360) % (360 / 27)) / (360 / 108)) + 1;
+  const { nakshatraIndex: i, pada } = classifyZodiacPada(lon);
   return { name: NAK[i], lord: NLRD[i], pada, idx: i };
 }
 
 // ── Navamsha rashi ────────────────────────────────────────────
 function getNavamsha(lon: number): string {
-  const r     = Math.floor(md(lon, 360) / 30);
-  const d2    = md(lon, 360) % 30;
-  const part  = Math.floor(d2 / (30 / 9));
-  const starts = [0, 9, 6, 3, 0, 9, 6, 3, 0, 9, 6, 3];
-  return RASHIS[md(starts[r] + part, 12)];
+  return RASHIS[classifyZodiacPada(lon).padaIndex % 12];
 }
 
 // ── Planet dignity ────────────────────────────────────────────
@@ -454,14 +481,13 @@ function buildHouseCusps(lagnaLon: number): HouseCuspData[] {
 }
   
 // ── Vimshottari Dasha ─────────────────────────────────────────
-export function buildDashaSeq(moonLon: number, dob: string, tob: string): DashaEntry[] {
+export function buildDashaSeq(moonLon: number, dob: string, tob: string, tz = 5.5): DashaEntry[] {
   const nak     = getNak(moonLon);
   const lIdx    = DO.indexOf(nak.lord);
-  const nakStart = nak.idx * (360 / 27);
-  const posInNak = md(moonLon, 360) - nakStart;
+  const { degreeInNakshatra: posInNak } = classifyZodiacPada(moonLon);
   const nakPct   = posInNak / (360 / 27);
   const remFrac  = 1 - nakPct;
-  const dobDate  = new Date(`${dob}T${tob}`);
+  const dobDate  = new Date(parseLocalDateToUtcMs(dob, tob, tz));
   const seq: DashaEntry[] = [];
   let cursor = new Date(dobDate);
   const now = new Date();
@@ -478,34 +504,44 @@ export function buildDashaSeq(moonLon: number, dob: string, tob: string): DashaE
       end,
       yrs,
       active: cursor <= now && now < end,
+      ...(i === 0 ? { fullStartMs: Math.trunc(end.getTime() - planetYrs * 365.25 * 24 * 3600 * 1000) } : {}),
     });
     cursor = new Date(end);
   }
   return seq;
 }
 
-export function buildAntarDasha(md_planet: string, mdStart: Date, mdYrs: number): DashaEntry[] {
-  const mi  = DO.indexOf(md_planet);
-  const seq: DashaEntry[] = [];
-  let cur   = new Date(mdStart);
-  const now = new Date();
+export function buildAntarDasha(md_planet: string, mdStart: Date, mdYrs: number, fullStartMs?: number): DashaEntry[] {
+  const startMs = new Date(mdStart).getTime();
+  const endMs = Math.trunc(startMs + mdYrs * 365.25 * 24 * 3600 * 1000);
+  const period: DashaPeriod = {
+    lord: md_planet as DashaLord,
+    level: "mahadasha",
+    startDate: new Date(startMs),
+    endDate: new Date(endMs),
+    durationDays: (endMs - startMs) / 86400000,
+    isActive: false,
+    progressPercent: 0,
+    daysRemaining: 0,
+    ...(fullStartMs !== undefined ? { fullStartMs, fullEndMs: endMs } : {}),
+  };
+  return getAntardashas(period).map((ad) => ({
+    planet: ad.lord,
+    start: ad.startDate,
+    end: ad.endDate,
+    yrs: ad.durationDays / 365.25,
+    active: ad.isActive,
+    ...(ad.fullStartMs !== undefined ? { fullStartMs: ad.fullStartMs } : {}),
+  }));
+}
 
-  for (let i = 0; i < 9; i++) {
-    const pi  = md(mi + i, 9);
-    const p   = DO[pi];
-    const pYrs = DY[p] ?? 0;
-    const yrs = (mdYrs * pYrs) / 120;
-    const end = new Date(cur.getTime() + yrs * 365.25 * 24 * 3600 * 1000);
-    seq.push({
-      planet: p,
-      start: new Date(cur),
-      end,
-      yrs,
-      active: cur <= now && now < end,
-    });
-    cur = new Date(end);
-  }
-  return seq;
+export function getMahadashaFullStart(md: DashaEntry): number {
+  if (typeof md.fullStartMs === "number" && Number.isFinite(md.fullStartMs)) return md.fullStartMs;
+  const start = new Date(md.start).getTime();
+  const fullYears = DY[md.planet];
+  return Number.isFinite(fullYears)
+    ? Math.trunc(start - Math.max(0, fullYears - md.yrs) * 365.25 * 24 * 3600 * 1000)
+    : start;
 }
 
 // ── City coordinates lookup ───────────────────────────────────
@@ -674,10 +710,10 @@ export function calculateChart(
     };
   });
 
-  // Build Dasha sequence
-  const dashas    = buildDashaSeq(rawPlanets.Moon, dob, tob);
+  // Build Dasha sequence (timezone-accurate UTC anchor)
+  const dashas    = buildDashaSeq(rawPlanets.Moon, dob, tob, tz);
   const activeMD  = dashas.find(d => d.active) || dashas[0];
-  const antardasha = buildAntarDasha(activeMD.planet, activeMD.start, activeMD.yrs);
+  const antardasha = buildAntarDasha(activeMD.planet, activeMD.start, activeMD.yrs, getMahadashaFullStart(activeMD));
 
   // Provenance & Lunar Boundary checks
   const timeScaleInfo = buildTimeScaleProvenance(jd);

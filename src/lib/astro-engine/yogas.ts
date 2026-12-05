@@ -78,6 +78,17 @@ function isDebilitated(p: string, sign: string) {
   const d: Record<string,string> = {Sun:"Libra",Moon:"Scorpio",Mars:"Cancer",Mercury:"Pisces",Jupiter:"Capricorn",Venus:"Virgo",Saturn:"Aries"};
   return d[p] === sign;
 }
+function getD9SignNum(lon: number) {
+  return Math.floor(md(lon + 1e-9, 360) / (360 / 108)) % 12;
+}
+const EXALT_LORD_IN_SIGN: Record<string, string> = {
+  Aries: "Sun",
+  Cancer: "Jupiter",
+  Virgo: "Mercury",
+  Libra: "Saturn",
+  Capricorn: "Mars",
+  Pisces: "Venus",
+};
 
 function getLord(house: number, lagnaNum: number, P: Record<string,PD>): PD|null {
   const sign = SIGNS[(lagnaNum + house - 1) % 12];
@@ -197,7 +208,7 @@ export function detectYogas(
   add("Vargottama Raja Yoga","Raja Yogas",
     "Lagna lord is vargottama — same sign in both D-1 and D-9 chart.",
     "Extra strength to lagna lord. Consistent results across all divisional charts. Stable personality that achieves its goals steadily.",
-    76, (() => { const l1 = L(1); return !!l1 && l1.signNum === (lagnaNum + 0) % 12; })(),
+    76, (() => { const l1 = L(1); return !!l1 && getD9SignNum(l1.lon) === l1.signNum; })(),
     [],"premium",true);
 
   add("Uttama Raja Yoga","Raja Yogas",
@@ -253,7 +264,18 @@ export function detectYogas(
   add("Neecha Bhanga Raja Yoga","Raja Yogas",
     "A debilitated planet's weakness is cancelled by specific planetary conditions.",
     "Initial struggles and setbacks followed by eventual great rise. Stronger than regular placements after age 30. Remarkable comeback story.",
-    76, Object.entries(P).some(([k,v])=>isDebilitated(k,v.sign)&&!!L(v.signNum+1)),
+    76, Object.entries(P).some(([k,v]) => {
+      if (!isDebilitated(k, v.sign)) return false;
+      const disp = P[SIGN_LORDS[v.sign]];
+      const exLordName = EXALT_LORD_IN_SIGN[v.sign];
+      const exLord = exLordName ? P[exLordName] : null;
+      const fromMoonKendra = (pd: PD | undefined | null) => !!pd && !!P.Moon && isK(md(pd.house - P.Moon.house, 12) + 1);
+      const dispStrong = !!disp && (isK(disp.house) || fromMoonKendra(disp));
+      const exStrong = !!exLord && (isK(exLord.house) || fromMoonKendra(exLord));
+      const aspectedByDisp = !!disp && (conj(v, disp) || md(disp.house - v.house, 12) === 6);
+      const d9Exalted = isExalted(k, SIGNS[getD9SignNum(v.lon)]);
+      return dispStrong || exStrong || aspectedByDisp || d9Exalted;
+    }),
     [],"premium");
 
   add("Viparita Raja Yoga","Raja Yogas",
@@ -440,7 +462,12 @@ export function detectYogas(
   add("Delayed Marriage Yoga","Marriage Yogas",
     "Saturn aspects or occupies the 7th house, or 7th lord is in Saturn's sign.",
     "Marriage happens later in life — typically after 28-30. Karmic lessons around partnerships. When it comes, it is stable and mature.",
-    45, !!P.Saturn&&(P.Saturn.house===7||[7].includes(md(P.Saturn.house+6,12)+1)),
+    45, (() => {
+      const l7 = L(7);
+      const satAspectsOrInH7 = !!P.Saturn && [0, 2, 6, 9].includes(md(7 - P.Saturn.house, 12));
+      const l7InSatSign = !!l7 && (l7.sign === "Capricorn" || l7.sign === "Aquarius");
+      return satAspectsOrInH7 || l7InSatSign;
+    })(),
     ["Saturn"],"premium");
 
   add("Marriage Delay by Saturn","Marriage Yogas",
@@ -527,7 +554,13 @@ export function detectYogas(
   add("Guru Kripa Yoga","Career Yogas",
     "Jupiter aspects the 10th lord or 10th house from its position.",
     "Jupiter's blessing on career — wisdom, ethics, and dharma guide professional life. Success through righteous conduct.",
-    68, !!P.Jupiter&&(md(P.Jupiter.house+8,12)+1===10||md(P.Jupiter.house+4,12)+1===10||md(P.Jupiter.house,12)+1===10),
+    68, (() => {
+      if (!P.Jupiter) return false;
+      const l10 = L(10);
+      const aspectsH10 = [0, 4, 6, 8].includes(md(10 - P.Jupiter.house, 12));
+      const aspectsL10 = !!l10 && [0, 4, 6, 8].includes(md(l10.house - P.Jupiter.house, 12));
+      return aspectsH10 || aspectsL10;
+    })(),
     ["Jupiter"],"premium");
 
   add("Lagna-Putra Raja Yoga","Career Yogas",
@@ -602,16 +635,24 @@ export function detectYogas(
     76, !!P.Moon&&["Taurus","Cancer"].includes(P.Moon.sign)&&isKT(P.Moon.house),
     ["Moon"],"premium",true);
 
+  const sunMoonAngularSep =
+    !!P.Moon && !!P.Sun
+      ? (() => {
+          const d = md(P.Moon.lon - P.Sun.lon, 360);
+          return Math.min(d, 360 - d);
+        })()
+      : null;
+
   add("Purnima Support Yoga","Chandra Yogas",
     "Moon is full or near full (born close to Purnima — full moon).",
     "Strong mental clarity, emotional balance, and public support. Full moon energy provides stability, intuition, and charisma.",
-    68, !!P.Moon&&!!P.Sun&&md(Math.abs(P.Moon.lon-P.Sun.lon),360)>150,
+    68, sunMoonAngularSep !== null && sunMoonAngularSep > 150,
     ["Moon","Sun"],"premium");
 
   add("Amavasya Influence Yoga","Chandra Yogas",
     "Moon is very close to Sun (new moon birth — Amavasya).",
     "Deeply introspective, private nature. Strong inner life but may struggle with public expression. Spiritual depth and sensitivity.",
-    45, !!P.Moon&&!!P.Sun&&md(Math.abs(P.Moon.lon-P.Sun.lon),360)<15,
+    45, sunMoonAngularSep !== null && sunMoonAngularSep < 15,
     ["Moon","Sun"],"premium");
 
   add("Shukla Paksha Growth Yoga","Chandra Yogas",

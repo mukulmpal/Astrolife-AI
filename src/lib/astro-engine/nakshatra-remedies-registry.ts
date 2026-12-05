@@ -200,9 +200,9 @@ export const NAKSHATRA_HUMAN_REGISTRY: Record<number, HumanNakshatraGuide> = {
     personalityStoryHinglish:
       "Punarvasu ka matlab hai wapas apna kho-ya hua samman paana. Aap daani, saral aur dharmik mann ke insaan hain. Kitni bhi badi haar ho, aap fir se khade ho jaate hain.",
     livingArchetypeStoryHinglish:
-      "Bhagwan Shri Ram aur Bhishma Pitamah ka janm isi nakshatra me hua tha! Ram ji ko Manthara (jo vikalang thi) ki vajah se vanvaas mila, aur Bhishma Pitamah ko Shikhandi ke kaaran shareer chhodna pada.",
+      "Bhagwan Shri Ram aur Bhishma Pitamah ka janm isi nakshatra me hua tha! Pauranik kathaon ke anusar Punarvasu hamein sabhi vyaktiyon — chahe koi bhi sharirik ya samajik sthiti ho — unke prati poori karuna, vinamrata aur samman sikhata hai.",
     karmicTrapHinglish:
-      "DIVYANG WARNING: Kisi bhi sharirik kasht bhugat rahe ya divyang (vikalang/differently-abled) vyakti ka apman karna ya unka mazaak banana bhayanak durbhagya laata hai.",
+      "AHANKAR & APMAN WARNING: Kisi bhi vyakti — visheshkar buzurgon ya divyang (differently-abled) logon — ka apman karna, unka mazaak banana ya madad na karna karmic asantulan laata hai.",
     conductGuardrailHinglish:
       "Divyang logon se hamesha aashirwad lein, unki madad karein. Guru aur teachers ka poora aadar karein.",
     primaryRemedyHinglish:
@@ -258,11 +258,11 @@ export const NAKSHATRA_HUMAN_REGISTRY: Record<number, HumanNakshatraGuide> = {
     conductGuardrailHinglish:
       "Zubaan par control rakhein. Kisi ke marm-sthan par chot na karein aur badle ki aag se bachein.",
     primaryRemedyHinglish:
-      "Saperon ke paas bandhe saanp ko khareed kar jungle me azaad karwayein, ya Naag mandir jakar matha tekein.",
+      "Classical Book Mention: Purani granthon me saperon ke paas bandhe saanp ko chhudakar azaad karne ka ullekh milta hai, par [Legal Caution — Wildlife Protection Act, 1972]: Bharat me saanp pakadna, khareedna ya saperon se vyapaar karna gair-kanooni hai (isse pakadne ko badhava milta hai). Isliye safe & legal alternative ke roop me Naag Mandir / Shiva Mandir me dudh-jal arpit karein, ya authorized wildlife rescue NGO / forest helpline ko support karein.",
     secondaryRemedyHinglish:
-      "Gareeb sadhu-santo ya be-sahara buzurg ko garam kambal daan karein.",
+      "Gareeb sadhu-santo, community shelter ya be-sahara buzurgon ko garam kambal daan karein.",
     naturePashuSevaHinglish:
-      "Sarpa azaadi, van-jeev suraksha, aur vaani me mithaas.",
+      "Authorized van-jeev sanrakshan sanstha ko sahyog, prakriti suraksha, aur vaani me mithaas.",
     timingAndMuhuratHinglish: "Wednesday shaam ya Nag Panchami/Amavasya.",
     materials: ["Blanket (Garam kambal)", "Sarpa mandir puja"],
     goldenRuleHinglish: "Kathor vaani se kisi ka man mat dukhana aur ghamand mat karna.",
@@ -382,7 +382,7 @@ export const NAKSHATRA_HUMAN_REGISTRY: Record<number, HumanNakshatraGuide> = {
     tattva: "Vayu",
     archetypeTitle: "Vishwakarma Ki Sundarta (The Architect of Wonders)",
     personalityStoryHinglish:
-      "Mangal ka nakshatra aur Vishwakarma ji ki urja. Aapko sundarta, architecture, design, painting, kavita aur chamak-damak bohot lubhati hai. Jab Chitra lagna me udit ho (jaise aitihasik netao me), to ye 'Mad Men' jaisi nirbheek, aakramak aur poore system ko reset karne wali taaqat deta hai. Aap har jagah perfection chahte hain.",
+      "Mangal ka nakshatra aur Vishwakarma ji ki urja. Aapko sundarta, architecture, design, painting, kavita aur chamak-damak bohot lubhati hai. Jab Chitra lagna me udit ho (jaise aitihasik netao me), to ye bold pioneer aur poore system ko naye sire se gadhne wali nirbheek taaqat deta hai. Aap har jagah perfection chahte hain.",
     livingArchetypeStoryHinglish:
       "Tvashtar (The Celestial Artisan). Chamakdaar moti jaisi sundarta create karne ki kshamata aur shashtra-nirmaan ka krodh.",
     karmicTrapHinglish:
@@ -462,7 +462,7 @@ export const NAKSHATRA_HUMAN_REGISTRY: Record<number, HumanNakshatraGuide> = {
     personalityStoryHinglish:
       "Shani ka sabse kathin aur tapasvi nakshatra. Yahan insaan aam janta ke beech se nikal kar aisi tapasya karta hai ki bade se bada raja bhi unke aage sir jhukata hai. Struggle inki taqat ban jaata hai.",
     livingArchetypeStoryHinglish:
-      "Prime Minister Narendra Modi ji ka janm isi nakshatra me hua hai! Unka pehla sambodhan 'Mitro' hota hai, jo Anuradha ke Mitra Devta ka mukhya prateek hai.",
+      "Anuradha ke adhishthatri devta 'Mitra' hain — jo sache gathbandhan, sabka saath aur vishwas ke prateek hain. Badi leadership aur lok-samman 'Mitrata' aur team ko saath lekar chalne se milta hai.",
     karmicTrapHinglish:
       "Akela chalne ki koshish karna, doston ko chhod dena aur paani ko vyarth bahana (Anuradha Scorpio jal rashi me hai).",
     conductGuardrailHinglish:

@@ -1534,7 +1534,7 @@ export function runVastuPurushaMandalaEngine(
     elementalBalancingGuides,
     toiletNeEmergencyProtocol: {
       status: "CRITICAL_DEFECT",
-      strictWarning: "ईशान कोण (North-East) में टॉयलेट होना सबसे बड़ा वास्तु दोष है। इसे कटर (Cutter) से कभी न काटें! कटर से काटने पर जिनकी गुरु की दशा चल रही हो अथवा गुरु पीड़ित हो, उनकी तत्काल ब्रेन सर्जरी (Brain Surgery) का योग बन जाता है।",
+      strictWarning: "पारंपरिक वास्तु शास्त्र में ईशान कोण (North-East) में टॉयलेट होना महत्वपूर्ण वास्तु दोष माना जाता है, जिसे बिना कटर चलाए संतुलित करने की सलाह दी जाती है। [Medical Disclaimer: ग्रंथों में गुरु-पीड़ा या मस्तिष्क-तनाव संबंधी प्राचीन चेतावनी केवल सांकेतिक ऊर्जा-असंतुलन दर्शाती है, यह कोई चिकित्सीय (Medical/Brain Surgery) निदान नहीं है — किसी भी स्वास्थ्य समस्या हेतु योग्य डॉक्टर से परामर्श लें।]",
       remedySteps: [
         "यदि संभव हो तो टॉयलेट सीट को पूरी तरह डिमॉलिश (हटा) कर दें।",
         "यदि डिमॉलिश करना असंभव हो, तो कटर का प्रयोग कदापि न करें।",
@@ -1771,17 +1771,17 @@ export const MASTER_CLINICAL_PROBLEM_DIAGNOSTICS: ClinicalProblemDiagnostic[] = 
   },
   {
     id: "MALE_PROGENY_DESIRE",
-    problemTitleHi: "पुत्र संतान प्राप्ति की गुप्त अभिलाषा (Male Progeny / Boy Conception Wish)",
-    problemTitleEn: "Male Child Progeny Key",
+    problemTitleHi: "संतान सुख एवं कुल-वृद्धि अभिलाषा (Progeny Blessing & Legal Disclaimer)",
+    problemTitleEn: "Healthy Progeny & Family Continuity (PCPNDT Compliant Note)",
     targetDevataId: "N3",
     targetDevataName: "Mukhya (मुख्य देवता)",
     governingPlanet: "Mars",
     zone: "North / N3",
-    shastricDiagnosis: "यदि परिवार में केवल कन्या संतति हो रही हो और कुल वृद्धि हेतु पुत्र संतान की विशेष कामना हो, तो उत्तर दिशा का N3 मुख्य पद इसे सक्रिय करने का साक्षात सामर्थ्य रखता है।",
+    shastricDiagnosis: "पारंपरिक वास्तु ग्रंथों में N3 मुख्य पद को संतान व कुल-वृद्धि से जोड़ा गया है (पुस्तकों में इसे पुत्र/वंश अभिलाषा के संदर्भ में बताया गया है)। [Legal Caution — PCPNDT Act, 1994]: भारतीय कानून के तहत लिंग-निर्धारण या किसी विशेष लिंग (boy/girl) का चयन पूर्णतः गैर-कानूनी व दंडनीय है। आधुनिक दृष्टिकोण से पुत्र और पुत्री दोनों समान रूप से कुल का गौरव बढ़ाते हैं — इसे केवल स्वस्थ संतान-सुख की कामना मानें।",
     actionProtocol: "ACTIVATE",
-    physicalRemedyHi: "N3 मुख्य देवता के पद पर एक हंसते हुए नवजात शिशु (Baby Boy) का चित्र लगाएं अथवा एल्युमिनियम पात्र में माखन-मिश्री का भोग 11 दिन अर्पित रखें।",
+    physicalRemedyHi: "शास्त्रीय वास्तु ग्रंथों के अनुसार N3 मुख्य देवता के पद पर प्रसन्न मुद्रा में नवजात शिशु का चित्र व माखन-मिश्री भोग अर्पित करने का उल्लेख मिलता है; आधुनिक व कानून-सम्मत (PCPNDT Act compliant) विकल्प के रूप में इसे किसी भेदभाव के बिना स्वस्थ संतान, मातृ-शिशु आरोग्य व पारिवारिक कल्याण की प्रार्थना के रूप में करें।",
     springDirective: "ANTICLOCKWISE_OPEN",
-    offeringDetails: "N3 पद को पूर्ण स्वच्छ व हल्का रखें, यहाँ माखन-मिश्री अर्पित करने से मुख्य देवता अति प्रसन्न होते हैं।",
+    offeringDetails: "N3 पद को स्वच्छ रखें और केवल स्वस्थ, गुणवान संतान (पुत्र या पुत्री समान भाव) व गर्भ-आरोग्य हेतु सकारात्मक प्रार्थना करें।",
   },
   {
     id: "FEMALE_CONCEPTION_INFERTILITY",

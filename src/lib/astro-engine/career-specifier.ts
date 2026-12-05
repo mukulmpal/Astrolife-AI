@@ -70,7 +70,7 @@ export function evaluateCareerSpecifier(input: CareerSpecifierInput): CareerSpec
   // Leadership Archetypes from Rising Nakshatra
   let leadership = undefined;
   if (risingNakshatra === "Chitra" || risingNakshatra === "Dhanishta" || risingNakshatra === "Mrigashira") {
-    leadership = `मंगल नक्षत्र लग्न (${risingNakshatra}): 'Mad Men' डिसरप्टर आर्केटाइप। समाज की स्थापित परंपराओं, आलोचना या परिणामों की परवाह किए बिना अपने लक्ष्य के लिए पूरी व्यवस्था को रीसेट करने की निर्भीक, आक्रामक प्रवृत्ति।`;
+    leadership = `मंगल नक्षत्र लग्न (${risingNakshatra}): 'Bold Pioneer' डिसरप्टर आर्केटाइप। समाज की स्थापित परंपराओं, आलोचना या परिणामों की परवाह किए बिना अपने लक्ष्य के लिए पूरी व्यवस्था को नए सिरे से गढ़ने की निर्भीक प्रवृत्ति।`;
   } else if (risingNakshatra === "Swati" && moonNakshatra === "Ashlesha") {
     leadership = "स्वाति लग्न + आश्लेषा चंद्रमा: कूटनीतिक सर्पिलाकार तपस्वी (Gandhi Archetype)। बाहर से अहिंसक व सादा, किंतु भीतर से विरोधियों को अपनी नैतिक व रणनीतिक पकड़ से लाचार कर देने वाला महा-रणनीतिकार।";
   }

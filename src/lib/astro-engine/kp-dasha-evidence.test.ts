@@ -249,7 +249,7 @@ test("2I-E-A — Audit 2: Hierarchy Invariants A through J Across 5 Levels and M
   ];
 
   function verifyChildren(children: DashaPeriod[], parent: DashaPeriod) {
-    assert.equal(children.length, 9, "Must have exactly 9 child periods");
+    assert.ok(children.length >= 1 && children.length <= 9, "Visible interval contains one to nine child periods");
 
     // Invariant G: Child periods collectively cover complete parent interval
     assert.equal(
@@ -258,7 +258,7 @@ test("2I-E-A — Audit 2: Hierarchy Invariants A through J Across 5 Levels and M
       "Invariant G: First child must start exactly at parent start"
     );
     assert.equal(
-      children[8].endDate.getTime(),
+      children[children.length - 1].endDate.getTime(),
       parent.endDate.getTime(),
       "Invariant G: Last child must end exactly at parent end"
     );
@@ -269,11 +269,15 @@ test("2I-E-A — Audit 2: Hierarchy Invariants A through J Across 5 Levels and M
 
     // Invariant I: Parent lord is not incorrectly reused as sole child lord
     const lordsSet = new Set(children.map((c) => c.lord));
-    assert.equal(lordsSet.size, 9, "Invariant I: All 9 Vimshottari lords must be present");
+    assert.equal(lordsSet.size, children.length, "Visible child lords must be unique");
+    const firstLordIdx = VIMSHOTTARI_ORDER.indexOf(children[0].lord);
+    if (parent.fullStartMs === undefined || parent.fullStartMs === parent.startDate.getTime()) {
+      assert.equal(firstLordIdx, parentLordIdx);
+    }
 
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < children.length; i++) {
       const child = children[i];
-      const expectedLord = VIMSHOTTARI_ORDER[(parentLordIdx + i) % 9];
+      const expectedLord = VIMSHOTTARI_ORDER[(firstLordIdx + i) % 9];
       assert.equal(child.lord, expectedLord, `Invariant H: Child ${i} must have lord ${expectedLord}`);
 
       // Invariants A, B, C, D: Child lies completely inside parent

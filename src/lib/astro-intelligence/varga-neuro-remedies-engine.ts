@@ -820,8 +820,8 @@ export function evaluateVargaNeuroKarmicProfile(
     shastricEssence: "पाराशरी सूक्ष्म फलित का विशेष परिप्रेक्ष्य"
   };
 
-  const natalLagnaNum = natalChart.lagnaNum || 1;
-  const vargaLagnaNum = varga.lagnaNum || 1;
+  const natalLagnaNum = typeof natalChart.lagnaNum === "number" ? natalChart.lagnaNum : 0;
+  const vargaLagnaNum = typeof varga.lagnaNum === "number" ? varga.lagnaNum : 0;
   const houseOffsetFromNatal = md(vargaLagnaNum - natalLagnaNum, 12) + 1;
 
   // 1. Detect Critical Karmic Latent Points (Kharesh 22nd Drekkana, 64th Navamsha, Pushkar Navamshas)

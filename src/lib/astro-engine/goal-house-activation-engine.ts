@@ -272,7 +272,10 @@ export function evaluatePlanetToHouseHits(chart: ChartData | null | undefined): 
 
   for (const pl of planets) {
     if (!pl || pl.lon === undefined) continue;
-    const plSignNum = pl.signNum || Math.floor(pl.lon / 30) + 1;
+    // Always derive 1..12 sign cleanly from pl.sign or pl.lon (avoid mixing 0-based signNum with 1-based maps)
+    const plSignNum = pl.sign
+      ? getSignNumber(pl.sign)
+      : Math.floor((((pl.lon % 360) + 360) % 360) / 30) + 1;
     const plDegInSign = pl.degree !== undefined ? pl.degree : pl.lon % 30;
     const plCompound = calculateCompoundDegree(plSignNum, plDegInSign);
 

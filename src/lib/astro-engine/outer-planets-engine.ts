@@ -88,8 +88,8 @@ export const OUTER_PLANETS_CONFIG: Record<OuterPlanetKey, PlanetDignityRules> = 
     higherOctaveOf: 'Mercury (Cosmic Mind, Intuition, Invention)',
     cycleYears: 84.01,
     meanDailyMotionArcSec: 42.21,
-    retrogradeElongationFromSun: 257.0, // ~103° behind Sun
-    directElongationFromSun: 103.0,
+    retrogradeElongationFromSun: 103.0, // ~103° east of Sun (first station)
+    directElongationFromSun: 257.0, // ~257° (second station, ~103° west of Sun)
     stationaryDaysWindow: 10,
     retrogradeDurationDays: 150,
     natureWeight: 0.0, // Malefic nature (Mars-like suddenness)
@@ -109,8 +109,8 @@ export const OUTER_PLANETS_CONFIG: Record<OuterPlanetKey, PlanetDignityRules> = 
     higherOctaveOf: 'Venus (Universal Love, Mysticism, Divine Art)',
     cycleYears: 164.8,
     meanDailyMotionArcSec: 21.53,
-    retrogradeElongationFromSun: 259.0, // ~101° behind Sun
-    directElongationFromSun: 111.0,
+    retrogradeElongationFromSun: 101.0, // ~101° east of Sun (first station)
+    directElongationFromSun: 259.0, // ~259° (second station, ~101° west of Sun)
     stationaryDaysWindow: 10,
     retrogradeDurationDays: 159,
     natureWeight: 1.0, // Benefic (Jupiter-like, spiritual transcendence)
@@ -130,8 +130,8 @@ export const OUTER_PLANETS_CONFIG: Record<OuterPlanetKey, PlanetDignityRules> = 
     higherOctaveOf: 'Mars (Kundalini, Collective Will, Transformation)',
     cycleYears: 247.7,
     meanDailyMotionArcSec: 14.53,
-    retrogradeElongationFromSun: 260.0,
-    directElongationFromSun: 100.0,
+    retrogradeElongationFromSun: 100.0,
+    directElongationFromSun: 260.0,
     stationaryDaysWindow: 7,
     retrogradeDurationDays: 160,
     natureWeight: 0.25, // Neutral / Dual (Lord Shiva: Creator & Destroyer)
@@ -287,8 +287,8 @@ export function evaluateMotionState(
     if (Math.abs(distFromSun - rTrig) <= 2.0 || Math.abs(distFromSun - dTrig) <= 2.0) {
       return 'STATIONARY';
     }
-    // Between direct angle and retrograde angle
-    if (distFromSun >= rTrig || distFromSun <= dTrig) {
+    // Outer planet is retrograde across the opposition arc [rTrig .. 180° .. dTrig]
+    if (distFromSun >= rTrig && distFromSun <= dTrig) {
       return 'RETROGRADE';
     }
   }
@@ -605,7 +605,7 @@ export function evaluateOuterPlanet(
   const norm360 = (d: number) => ((d % 360) + 360) % 360;
 
   const siderealLon = norm360(tropicalLon - ayanamsa);
-  const activeLon = coordinateSystem === 'sidereal' ? siderealLon : tropicalLon;
+  const activeLon = norm360(coordinateSystem === 'sidereal' ? siderealLon : tropicalLon);
 
   const rashiIndex = Math.floor(activeLon / 30) + 1;
   const degreeInRashi = Number((activeLon % 30).toFixed(2));

@@ -227,13 +227,13 @@ export function calculateShadbala(
     let cheshtaVirupas: number;
     let cheshtaTxt: string;
 
-    const sunLon = planets.Sun?.lon || 0;
+    const sunLon = planets.Sun?.lon ?? 0;
     const angSep = Math.min(
       Math.abs(pd.lon - sunLon),
       360 - Math.abs(pd.lon - sunLon)
     );
 
-    if (pd.dignity?.includes("Combust") || angSep < 8) {
+    if (planet !== "Sun" && (pd.dignity?.includes("Combust") || angSep < 8)) {
       cheshtaBala = 1;
       cheshtaVirupas = 10;
       cheshtaTxt = "सूर्य के अत्यंत निकट होने से अस्त (Combust) प्रभाव — चेष्टा बल न्यूनतम (10 विरूपा)।";
@@ -257,13 +257,13 @@ export function calculateShadbala(
 
     ["Jupiter", "Venus", "Saturn", "Mars"].forEach((asp) => {
       if (asp === planet || !planets[asp]) return;
-      const dist = Math.abs(planets[asp].house - pd.house);
-      const normDist = Math.min(dist, 12 - dist);
+      // Forward house distance from aspecting planet to target (0..11)
+      const fwdDist = ((pd.house - planets[asp].house) % 12 + 12) % 12;
       const hasAspect =
-        normDist === 6 ||
-        (asp === "Jupiter" && [4, 8].includes(normDist)) ||
-        (asp === "Mars" && [3, 7].includes(normDist)) ||
-        (asp === "Saturn" && [2, 9].includes(normDist));
+        fwdDist === 6 ||
+        (asp === "Jupiter" && (fwdDist === 4 || fwdDist === 8)) ||
+        (asp === "Mars" && (fwdDist === 3 || fwdDist === 7)) ||
+        (asp === "Saturn" && (fwdDist === 2 || fwdDist === 9));
       if (hasAspect) {
         if (benefics.includes(asp)) drikVirupas += 12;
         else drikVirupas -= 8;

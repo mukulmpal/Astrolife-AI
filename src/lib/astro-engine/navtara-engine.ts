@@ -598,11 +598,14 @@ export function auditDashaNavtara(
     if (patternSeverity === "Concern" && !isADConcern) {
       adStatus = "Relief Window";
       adExplanation = `Antardasha of ${currentAD} falls in supportive ${adTara.name} Tara (#${adTaraNum}), offering a constructive relief and resolution phase within the heavier overarching Mahadasha.`;
-    } else if (patternSeverity === "Concern" && isADConcern) {
+    } else if (isADConcern) {
       adStatus = "Heightened Concern";
-      adExplanation = `Antardasha of ${currentAD} also falls in ${adTara.name} Tara (#${adTaraNum}), concentrating friction. Maintain strategic conservatism.`;
+      adExplanation =
+        patternSeverity === "Concern"
+          ? `Antardasha of ${currentAD} also falls in ${adTara.name} Tara (#${adTaraNum}), concentrating friction. Maintain strategic conservatism.`
+          : `Antardasha of ${currentAD} falls in cautionary ${adTara.name} Tara (#${adTaraNum}) inside a ${patternSeverity.toLowerCase()} Mahadasha, creating a localized friction sub-period. Pace major commitments carefully.`;
     } else {
-      adStatus = isADConcern ? "Relief Window" : "Harmonious Amplification";
+      adStatus = "Harmonious Amplification";
       adExplanation = `Antardasha of ${currentAD} operates through ${adTara.name} Tara (#${adTaraNum}), channeling current life themes through ${adNak.primaryQuality}.`;
     }
 

@@ -16,9 +16,9 @@
  * ============================================================================
  */
 
-import { calculatePanchang, type PanchangResult } from "./panchang";
-import { getJD, computePlanets, computeRetro } from "./calculations";
-import { getNavtara } from "./dasha";
+import { calculatePanchang } from "./panchang";
+import { getJD, computePlanets } from "./calculations";
+import { getNavtara, NAKSHATRAS } from "./dasha";
 
 export type MuhuratCategory = "marriage" | "business" | "griha_pravesh" | "vehicle" | "travel";
 
@@ -32,6 +32,8 @@ export interface MuhuratCriterion {
 
 export interface MuhuratWindow {
   date: string; // YYYY-MM-DD
+  evaluatedAt: string;
+  evaluatedLocalTime: string;
   weekday: string;
   panchangSummary: {
     tithi: string;
@@ -65,7 +67,7 @@ const INAUSPICIOUS_YOGAS = new Set([
   "Vishkambha", "Atiganda", "Shula", "Ganda", "Vyaghata", "Vajra", "Vyatipata", "Parigha", "Vaidhriti"
 ]);
 
-const RIKTA_TITHIS = new Set([4, 9, 14, 19, 24, 29]); // Chaturthi, Navami, Chaturdashi of both pakshas + Amavasya
+const RIKTA_TITHIS = new Set([4, 9, 14, 19, 24, 29]); // Chaturthi, Navami and Chaturdashi of both pakshas
 
 const CATEGORY_RULES: Record<
   MuhuratCategory,
@@ -153,15 +155,19 @@ export function evaluateDateMuhurat(
   location = { lat: 28.6139, lon: 77.2090 },
   natalMoonNakshatra?: string
 ): MuhuratWindow {
-  const panchang = calculatePanchang(date, tz, location, { includeEndTimes: false });
-  const yyyy = date.getFullYear();
-  const mm = String(date.getMonth() + 1).padStart(2, "0");
-  const dd = String(date.getDate()).padStart(2, "0");
+  const safeTz = typeof tz === "number" && Number.isFinite(tz) && tz >= -12 && tz <= 14 ? tz : 5.5;
+  const panchang = calculatePanchang(date, safeTz, location, { includeEndTimes: false });
+  const shifted = new Date(date.getTime() + safeTz * 3600_000);
+  const yyyy = shifted.getUTCFullYear();
+  const mm = String(shifted.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(shifted.getUTCDate()).padStart(2, "0");
   const dateStr = `${yyyy}-${mm}-${dd}`;
 
-  const jd = getJD(dateStr, "12:00", tz);
+  const hh = String(shifted.getUTCHours()).padStart(2, "0");
+  const min = String(shifted.getUTCMinutes()).padStart(2, "0");
+  const sec = String(shifted.getUTCSeconds()).padStart(2, "0");
+  const jd = getJD(dateStr, `${hh}:${min}:${sec}`, safeTz);
   const { isJupiterCombust, isVenusCombust } = checkCombustion(jd);
-  const retro = computeRetro(jd);
 
   const rules = CATEGORY_RULES[category];
   const criteria: MuhuratCriterion[] = [];
@@ -169,14 +175,15 @@ export function evaluateDateMuhurat(
 
   // 1. TITHI EVALUATION
   const tithiNum = panchang.tithiNumber;
+  const tithiName = tithiNum === 15 ? "Purnima (15/30)" : tithiNum === 30 ? "Amavasya (30/30)" : panchang.tithi;
   const isRikta = RIKTA_TITHIS.has(tithiNum);
-  const isAmavasya = tithiNum === 30 || panchang.tithi.toLowerCase().includes("amavasya");
+  const isAmavasya = tithiNum === 30;
 
   if (isAmavasya) {
     score -= 35;
     criteria.push({
       factor: "Tithi",
-      name: panchang.tithi,
+      name: tithiName,
       status: "fail",
       detail: "Amavasya (New Moon) lacks lunar solar illumination; forbidden for major life beginnings.",
       citation: "Brihat Samhita Ch. 98, Sloka 4",
@@ -185,7 +192,7 @@ export function evaluateDateMuhurat(
     score -= 25;
     criteria.push({
       factor: "Tithi",
-      name: panchang.tithi,
+      name: tithiName,
       status: "fail",
       detail: "Rikta Tithi (empty day) produces friction, delay, and depletion.",
       citation: "Muhurta Chintamani Ch. 1, Sloka 19",
@@ -194,9 +201,9 @@ export function evaluateDateMuhurat(
     score += 15;
     criteria.push({
       factor: "Tithi",
-      name: panchang.tithi,
+      name: tithiName,
       status: "pass",
-      detail: `${panchang.paksha} Paksha ${panchang.tithi} is favorable and constructive for initiation.`,
+      detail: `${panchang.paksha} Paksha ${tithiName} is favorable and constructive for initiation.`,
       citation: "Kalaprakasika Ch. 2",
     });
   }
@@ -276,7 +283,7 @@ export function evaluateDateMuhurat(
     });
   }
 
-  // 5. PLANETARY COMBUSTION & RETROGRADE (GURU & SHUKRA)
+  // 5. PLANETARY COMBUSTION (GURU & SHUKRA)
   if (category === "marriage") {
     if (isJupiterCombust || isVenusCombust) {
       score -= 30;
@@ -300,40 +307,39 @@ export function evaluateDateMuhurat(
 
   // 6. PERSONAL TARA BALA (If User's Birth Moon Nakshatra Provided)
   let isPersonalized = false;
-  if (natalMoonNakshatra) {
-    try {
-      const tara = getNavtara(natalMoonNakshatra as any, nakName as any);
-      isPersonalized = true;
+  const normalizedNatal = typeof natalMoonNakshatra === "string" ? natalMoonNakshatra.trim().toLowerCase() : "";
+  const natalNakshatra = NAKSHATRAS.find((name) => name.toLowerCase() === normalizedNatal);
+  const transitNakshatra = NAKSHATRAS.find((name) => name === nakName);
+  if (natalNakshatra && transitNakshatra) {
+    const tara = getNavtara(natalNakshatra, transitNakshatra);
+    isPersonalized = true;
 
-      if (tara.nature === "benefic" || (tara as any).type === "good") {
-        score += 15;
-        criteria.push({
-          factor: "Navtara",
-          name: `${tara.taraName} Tara`,
-          status: "pass",
-          detail: `Personal lunar transit aligns as ${tara.taraName} (${tara.meaning}). Peak personal harmony.`,
-          citation: "Personalized Jaimini Tara Bala Framework",
-        });
-      } else if (tara.nature === "malefic" || (tara as any).type === "bad") {
-        score -= 20;
-        criteria.push({
-          factor: "Navtara",
-          name: `${tara.taraName} Tara`,
-          status: "fail",
-          detail: `Personal transit falls in ${tara.taraName} (${tara.meaning}). Increased probability of obstacles.`,
-          citation: "Personalized Tara Bala Guard",
-        });
-      } else {
-        criteria.push({
-          factor: "Navtara",
-          name: `${tara.taraName} Tara`,
-          status: "caution",
-          detail: `Personal transit is ${tara.taraName}: balanced and routine energy.`,
-          citation: "Personalized Navtara",
-        });
-      }
-    } catch {
-      // Graceful fallback if nakshatra name variance
+    if (tara.nature === "benefic" || tara.nature === "highly_benefic") {
+      score += 15;
+      criteria.push({
+        factor: "Navtara",
+        name: `${tara.taraName} Tara`,
+        status: "pass",
+        detail: `Personal lunar transit aligns as ${tara.taraName} (${tara.meaning}). Peak personal harmony.`,
+        citation: "Personalized Jaimini Tara Bala Framework",
+      });
+    } else if (tara.nature === "malefic") {
+      score -= 20;
+      criteria.push({
+        factor: "Navtara",
+        name: `${tara.taraName} Tara`,
+        status: "fail",
+        detail: `Personal transit falls in ${tara.taraName} (${tara.meaning}). Increased probability of obstacles.`,
+        citation: "Personalized Tara Bala Guard",
+      });
+    } else {
+      criteria.push({
+        factor: "Navtara",
+        name: `${tara.taraName} Tara`,
+        status: "caution",
+        detail: `Personal transit is ${tara.taraName}: balanced and routine energy.`,
+        citation: "Personalized Navtara",
+      });
     }
   }
 
@@ -353,13 +359,15 @@ export function evaluateDateMuhurat(
     badgeColor = "#ef4444"; // Red
   }
 
-  const bestTimeOfDay = `Abhijit Muhurta (${panchang.abhijitMuhurta.start} – ${panchang.abhijitMuhurta.end})`;
+  const bestTimeOfDay = `Abhijit Muhurta (${panchang.abhijitMuhurta.start} – ${panchang.abhijitMuhurta.end}); interval not ranked`;
 
   return {
     date: dateStr,
+    evaluatedAt: date.toISOString(),
+    evaluatedLocalTime: `${hh}:${min}:${sec}`,
     weekday,
     panchangSummary: {
-      tithi: panchang.tithi,
+      tithi: tithiName,
       nakshatra: panchang.nakshatra,
       yoga: panchang.yoga,
       karana: panchang.karana,
@@ -371,8 +379,71 @@ export function evaluateDateMuhurat(
     badgeColor,
     bestTimeOfDay,
     criteria,
-    shastraSummary: `${rules.title} on ${weekday}, ${dateStr} scored ${finalScore}/100 based on ${panchang.tithi}, ${panchang.nakshatra}, and ${panchang.yoga}.`,
+    shastraSummary: `${rules.title} on ${weekday}, ${dateStr} at ${hh}:${min}:${sec} (UTC${safeTz >= 0 ? "+" : ""}${safeTz}) scored ${finalScore}/100 based on ${tithiName}, ${panchang.nakshatra}, and ${panchang.yoga}.`,
     isPersonalized,
+  };
+}
+
+export type AbhijitAssessment =
+  | { status: "unavailable"; reason: string }
+  | { status: "sampled"; start: string; end: string; samples: number; minScore: number; maxScore: number; failedFactors: string[]; rahuOverlap: boolean; changedFactors: string[] };
+
+/** Checks the displayed, minute-rounded interval at one-minute sample points. */
+export function assessAbhijitInterval(
+  date: Date,
+  category: MuhuratCategory,
+  tz = 5.5,
+  location = { lat: 28.6139, lon: 77.2090 },
+  natalMoonNakshatra?: string,
+): AbhijitAssessment {
+  const safeTz = typeof tz === "number" && Number.isFinite(tz) && tz >= -12 && tz <= 14 ? tz : 5.5;
+  if (!Number.isFinite(date.getTime()) || !Number.isFinite(location.lat) || !Number.isFinite(location.lon) ||
+      Math.abs(location.lat) > 90 || Math.abs(location.lon) > 180) {
+    return { status: "unavailable", reason: "Valid date and coordinates are required." };
+  }
+  const panchang = calculatePanchang(date, safeTz, location, { includeEndTimes: false });
+  if (panchang.sunriseAssumed.includes("regional approx")) {
+    return { status: "unavailable", reason: "Local sunrise and sunset could not be calculated." };
+  }
+  const parseMinutes = (time: string) => {
+    if (!/^\d{2}:\d{2}$/.test(time)) return NaN;
+    const [hours, minutes] = time.split(":").map(Number);
+    return hours < 24 && minutes < 60 ? hours * 60 + minutes : NaN;
+  };
+  const start = parseMinutes(panchang.abhijitMuhurta.start);
+  const end = parseMinutes(panchang.abhijitMuhurta.end);
+  const rahuStart = parseMinutes(panchang.rahuKaal.start);
+  const rahuEnd = parseMinutes(panchang.rahuKaal.end);
+  if (![start, end, rahuStart, rahuEnd].every(Number.isFinite) || end <= start || rahuEnd <= rahuStart) {
+    return { status: "unavailable", reason: "The local interval could not be resolved." };
+  }
+  const shifted = new Date(date.getTime() + safeTz * 3600000);
+  const localMidnightUtc = Date.UTC(shifted.getUTCFullYear(), shifted.getUTCMonth(), shifted.getUTCDate()) - safeTz * 3600000;
+  let minScore = 100;
+  let maxScore = 0;
+  const failedFactors = new Set<string>();
+  const observed = new Map<string, Set<string>>();
+  for (let minute = start; minute < end; minute++) {
+    const sample = evaluateDateMuhurat(new Date(localMidnightUtc + minute * 60000), category, safeTz, location, natalMoonNakshatra);
+    minScore = Math.min(minScore, sample.score);
+    maxScore = Math.max(maxScore, sample.score);
+    for (const criterion of sample.criteria) {
+      if (criterion.status === "fail") failedFactors.add(criterion.factor);
+      const values = observed.get(criterion.factor) ?? new Set<string>();
+      values.add(`${criterion.name}|${criterion.status}`);
+      observed.set(criterion.factor, values);
+    }
+  }
+  return {
+    status: "sampled",
+    start: panchang.abhijitMuhurta.start,
+    end: panchang.abhijitMuhurta.end,
+    samples: end - start,
+    minScore,
+    maxScore,
+    failedFactors: [...failedFactors],
+    rahuOverlap: start < rahuEnd && rahuStart < end,
+    changedFactors: [...observed].filter(([, values]) => values.size > 1).map(([factor]) => factor),
   };
 }
 
@@ -388,11 +459,8 @@ export function scanAuspiciousMuhurats(options: MuhuratScanOptions): MuhuratWind
   } = options;
 
   const results: MuhuratWindow[] = [];
-  const cur = new Date(startDate);
-
   for (let i = 0; i < daysToScan; i++) {
-    const evalDate = new Date(cur);
-    evalDate.setDate(cur.getDate() + i);
+    const evalDate = new Date(startDate.getTime() + i * 86400000);
 
     const window = evaluateDateMuhurat(evalDate, category, tz, location, natalMoonNakshatra);
     results.push(window);

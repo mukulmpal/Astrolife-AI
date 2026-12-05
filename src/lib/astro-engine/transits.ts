@@ -1,3 +1,4 @@
+import { formatZonedDateIso } from "./calculations";
 import { assertTransitReportContract } from "./contracts";
 import {
   PLANETS as CORE_PLANETS,
@@ -210,7 +211,7 @@ export function calculateTransitReport(params: {
   const date = params.date ?? new Date();
   const base = params.base ?? "lagna";
   const { input: coreInput, missingLongitudePlanets } = buildCoreInput(params.chart);
-  const dateStr = date.toISOString().split("T")[0];
+  const dateStr = formatZonedDateIso(date, typeof params.chart.tz === "number" ? params.chart.tz : 5.5);
   const core = runTransitEngine(coreInput, base, dateStr, {
     includeIngresses: false,
     includeConjunctions: params.includeConjunctions,

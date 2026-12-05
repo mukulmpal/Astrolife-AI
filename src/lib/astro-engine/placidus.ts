@@ -57,8 +57,9 @@ const _n = (x: number) => ((x % 360) + 360) % 360;
 
 function getNak(lon: number) {
   const norm = _n(lon);
-  const idx = Math.floor(norm / (360 / 27));
-  const pada = Math.floor((norm % (360 / 27)) / (360 / 108)) + 1;
+  const totalPadas = Math.floor(((norm + 1e-9) * 108) / 360) % 108;
+  const idx = Math.floor(totalPadas / 4) % 27;
+  const pada = (totalPadas % 4) + 1;
   return {
     name: NAKSHATRAS[idx] ?? "Ashwini",
     lord: NAKSHATRA_LORDS[idx] ?? "Ketu",
@@ -168,17 +169,44 @@ export interface PlacidusCuspData {
   source: "placidus";
 }
 
+function computeNutationLongitude(T: number): number {
+  const D = _n(297.85036 + 445267.11148 * T - 0.0019142 * T * T);
+  const M = _n(357.52772 + 35999.05034 * T - 0.0001603 * T * T);
+  const Mp = _n(134.96298 + 477198.867398 * T + 0.0086972 * T * T);
+  const F = _n(93.27191 + 483202.017538 * T - 0.0036825 * T * T);
+  const Om = _n(125.04452 - 1934.136261 * T + 0.0020708 * T * T);
+  const terms: number[][] = [
+    [-171996 - 174.2 * T, 0, 0, 0, 0, 1],
+    [-13187 - 1.6 * T, -2, 0, 0, 2, 2],
+    [-2274 - 0.2 * T, 0, 0, 0, 2, 2],
+    [2062 + 0.2 * T, 0, 0, 0, 0, 2],
+    [1426 - 3.4 * T, 0, 1, 0, 0, 0],
+    [712 + 0.1 * T, 1, 0, 0, 0, 0],
+    [-517 + 1.2 * T, -2, 1, 0, 2, 2],
+    [-386 - 0.4 * T, 0, 0, 1, 2, 2],
+    [-301, 1, 0, 0, 2, 2],
+  ];
+  const args = [D, M, Mp, F, Om];
+  let dpsi = 0;
+  for (const [si, ...mults] of terms) {
+    const arg = _r(mults.reduce((s, c, idx) => s + c * args[idx], 0));
+    dpsi += si * Math.sin(arg);
+  }
+  return (dpsi * 0.0001) / 3600;
+}
+
 /**
- * Computes KP Krishnamurti Ayanamsha (Chitrapaksha baseline with KP correction).
+ * Computes KP Krishnamurti Ayanamsha (Chitrapaksha baseline with KP correction + IAU 1980 Nutation).
  * At standard epoch 1900.0, KP ayanamsha is 22° 22' 24".
  */
 export function computeKPAyanamsha(jd: number): number {
   const T = (jd - 2451545.0) / 36525;
-  // Precession + IAU 1980 Nutation
   const precession = 23.85045 + 1.3972 * T + 0.000139 * T * T;
+  const epsR = _r(23.4392911 - 0.0130042 * T);
+  const nutation = computeNutationLongitude(T) * Math.cos(epsR);
   // KP Krishnamurti offset is approx -0.098° (-5'53") relative to Lahiri
   const kpOffset = -0.098056;
-  return precession + kpOffset;
+  return precession + nutation + kpOffset;
 }
 
 /**
@@ -195,11 +223,13 @@ export function computePlacidusCusps(
   const T2 = T * T;
   const T3 = T2 * T;
 
-  // Greenwich Apparent Sidereal Time (GAST)
+  // Greenwich Apparent Sidereal Time (GAST = GMST + equation of equinoxes)
   const GMST = _n(280.46061837 + 360.98564736629 * (jd - 2451545) + 0.000387933 * T2 - T3 / 38710000);
   const eps = 23.4392911 - 0.0130042 * T; // True Obliquity
   const epsR = _r(eps);
-  const LST = _n(GMST + lonG);
+  const eqEq = computeNutationLongitude(T) * Math.cos(epsR);
+  const GAST = _n(GMST + eqEq);
+  const LST = _n(GAST + lonG);
   const ramc = LST;
   const phi = _r(lat);
 

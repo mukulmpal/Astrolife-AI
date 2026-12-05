@@ -1,4 +1,5 @@
-import type { ChartData } from "./calculations";
+import { classifyZodiacPada } from "./zodiac-pada";
+import { parseLocalDateToUtcMs, type ChartData } from "./calculations";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -945,7 +946,7 @@ function md(n: number, m: number): number {
 
 // Navamsha (D9) Sign Number: 108 navamshas across 360° (each is 3°20' = 3.333333°)
 export function getNavamshaSignNum(lon: number): number {
-  return Math.floor(md(lon, 360) / (360 / 108)) % 12;
+  return classifyZodiacPada(lon).padaIndex % 12;
 }
 
 // ── Chara Karakas (Degree-Wise, Strictly Excludes Rahu/Ketu) ───────────────────
@@ -1092,7 +1093,8 @@ export function calculateCharaDasha(
 ): CharaDashaPeriod[] {
   const lagnaNum = Math.floor(md(chart.lagnaLon, 360) / 30);
   const { isDirect } = getCharaDashaDirection(lagnaNum);
-  const birthDate = new Date(`${chart.dob}T${chart.tob ?? "12:00"}`);
+  const birthMs = parseLocalDateToUtcMs(chart.dob, chart.tob ?? "12:00", chart.tz ?? 5.5);
+  const birthDate = Number.isFinite(birthMs) ? new Date(birthMs) : new Date(`${chart.dob}T${chart.tob ?? "12:00"}`);
   const now = new Date();
 
   const karakas = karakasInput ?? calculateKarakas(chart.planets);
@@ -1109,7 +1111,7 @@ export function calculateCharaDasha(
     const yrs = charaDashaYears(signNum, chart.planets);
     const start = new Date(cursor);
     const end = new Date(cursor);
-    end.setFullYear(end.getFullYear() + yrs);
+    end.setUTCFullYear(end.getUTCFullYear() + yrs);
 
     const isActive = now >= start && now < end;
     const totalMs = end.getTime() - start.getTime();
@@ -1143,10 +1145,10 @@ export function calculateCharaDasha(
 
 export function calculateCharaDashaAD(
   mdPeriod: CharaDashaPeriod,
-  chart: ChartData
+  _chart: ChartData
 ): CharaDashaAD[] {
-  const lagnaNum = Math.floor(md(chart.lagnaLon, 360) / 30);
-  const { isDirect } = getCharaDashaDirection(lagnaNum);
+  // Classical Jaimini Chara Dasha AD direction follows Savya/Apasavya nature of the Mahadasha sign
+  const { isDirect } = getCharaDashaDirection(mdPeriod.signNum);
   const adYears = mdPeriod.years / 12;
   const now = new Date();
   const ads: CharaDashaAD[] = [];
@@ -1199,8 +1201,18 @@ export function calculateKarakamsha(
   chart: ChartData,
   karakas: Karaka[]
 ): KarakamshaKundali {
-  const ak = karakas.find(k => k.role === "AK") ?? karakas[0];
-  const akLon = chart.planets[ak.planet]?.lon ?? (ak.signNum * 30 + ak.degreeInSign);
+  const fallbackSignNum = Math.floor(md(chart.lagnaLon ?? 0, 360) / 30);
+  const ak: Karaka = karakas.find(k => k.role === "AK") ?? karakas[0] ?? {
+    role: "AK",
+    planet: "Sun",
+    degreeInSign: md(chart.lagnaLon ?? 0, 30),
+    signNum: fallbackSignNum,
+    sign: RASHIS[fallbackSignNum] ?? "Aries",
+    meaning: "Atmakaraka (fallback)",
+    signifies: "Soul purpose",
+    notes: "Derived fallback when planet list is empty",
+  };
+  const akLon = chart.planets?.[ak.planet]?.lon ?? (ak.signNum * 30 + ak.degreeInSign);
 
   // STEP 1 & 2: Identify AK planet in D1, then find its D9 (Navamsha) sign
   const d9SignNum = getNavamshaSignNum(akLon);

@@ -361,8 +361,8 @@ function getBinduScore(bindus: number | undefined): number {
 function getD9Score(
   planet: string, pd: PD, d9Signs: Record<string,number> | undefined
 ): { bonus: number; vargottama: boolean; d9Exalted: boolean } {
-  if (!d9Signs?.[planet]) return { bonus:0, vargottama:false, d9Exalted:false };
-  const d9Sign = d9Signs[planet];
+  const d9Sign = d9Signs?.[planet];
+  if (d9Sign === undefined || d9Sign === null) return { bonus:0, vargottama:false, d9Exalted:false };
   if (d9Sign === pd.signNum) return { bonus:+10, vargottama:true, d9Exalted:false }; // Vargottama
   if (EXALT_SIGN[planet] === d9Sign) return { bonus:+6, vargottama:false, d9Exalted:true }; // Exalted in D9
   // Debilitated in D9: suppress

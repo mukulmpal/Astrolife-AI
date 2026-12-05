@@ -1,3 +1,4 @@
+import { classifyZodiacPada } from "./zodiac-pada";
 // src/lib/astro-engine/ayanamsa-config.ts
 // AstroLife — Precision Ayanamsa Configuration & Boundary Detection Engine
 // Seamlessly interfaces Lahiri (Chitrapaksha) and KP (Krishnamurti) frames
@@ -41,7 +42,6 @@ export interface NakshatraCoordinate {
 }
 
 const NAK_SPAN = 360 / 27; // 13.333333333333334° (13°20')
-const PADA_SPAN = NAK_SPAN / 4; // 3.3333333333333335° (3°20')
 
 const _n = (deg: number) => ((deg % 360) + 360) % 360;
 
@@ -82,8 +82,8 @@ export function evaluateBoundaryProximity(
     jd
   );
 
-  const lahiriIdx = Math.floor(normLahiri / NAK_SPAN);
-  const kpIdx = Math.floor(kpLon / NAK_SPAN);
+  const lahiriIdx = classifyZodiacPada(normLahiri).nakshatraIndex;
+  const kpIdx = classifyZodiacPada(kpLon).nakshatraIndex;
 
   const lahiriNak = getNakshatraById(lahiriIdx + 1);
   const kpNak = getNakshatraById(kpIdx + 1);
@@ -141,11 +141,8 @@ export function resolveNakshatraCoordinate(
           jd
         );
 
-  const nakIdx = Math.min(26, Math.floor(adjustedLon / NAK_SPAN));
+  const { nakshatraIndex: nakIdx, degreeInNakshatra: degInNak, pada } = classifyZodiacPada(adjustedLon);
   const nakshatra = getNakshatraById(nakIdx + 1);
-
-  const degInNak = adjustedLon - nakIdx * NAK_SPAN;
-  const pada = Math.min(4, Math.floor(degInNak / PADA_SPAN) + 1);
 
   const totalMinutes = degInNak * 60;
   const minutes = Math.floor(totalMinutes % 60);

@@ -7,7 +7,7 @@
 //           D6 Shasthamsa Cross-Verification, Safe Tone Guardrails
 // ============================================================
 
-import { type ChartData, computePlanets, getJD } from "./calculations";
+import { type ChartData, computePlanets, formatZonedDateIso, getJD, parseLocalDateToUtcMs } from "./calculations";
 import { getCurrentDashaHierarchy5Levels, getNakshatraFromLongitude, NAVTARA } from "./dasha";
 import {
   PLANETARY_SNAN_AUSHADHI,
@@ -1209,8 +1209,9 @@ export function calculateMedical(chart: ChartData, targetDate: Date = new Date()
   let transitHouses: Record<string, number> = {};
   let transitLons: Record<string, number> = {};
   try {
-    const dateStr = targetDate.toISOString().split("T")[0];
-    const jd = getJD(dateStr, "12:00", chart.tz ?? 5.5);
+    const tz = typeof chart.tz === "number" && Number.isFinite(chart.tz) ? chart.tz : 5.5;
+    const dateStr = formatZonedDateIso(targetDate, tz);
+    const jd = getJD(dateStr, "12:00", tz);
     const raw = computePlanets(jd);
     transitLons = raw;
     const lagnaSign = chart.lagnaNum;
@@ -1228,7 +1229,7 @@ export function calculateMedical(chart: ChartData, targetDate: Date = new Date()
   let pdLord: string | undefined;
 
   try {
-    const birthDate = new Date(`${chart.dob}T${chart.tob}`);
+    const birthDate = new Date(parseLocalDateToUtcMs(chart.dob, chart.tob, chart.tz ?? 5.5));
     const moonNak = getNakshatraFromLongitude(chart.planets.Moon.lon);
     const hierarchy = getCurrentDashaHierarchy5Levels(birthDate, moonNak, targetDate);
     mdLord = hierarchy.mahadasha.lord;

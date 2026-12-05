@@ -59,9 +59,12 @@ test("Outer Planets Engine — detects Stationary and Retrograde motion states",
   const retroState = evaluateMotionState("URANUS", 100, sunLon, -0.015);
   assert.equal(retroState, "RETROGRADE");
 
-  // Elongation triggers (Uranus trigger at 257° and 103°)
-  const retroByAngle = evaluateMotionState("URANUS", 280, sunLon);
-  assert.equal(retroByAngle, "RETROGRADE");
+  // Elongation triggers (Uranus opposition arc: 103° to 257° from Sun)
+  const retroAtOpposition = evaluateMotionState("URANUS", 180, sunLon);
+  assert.equal(retroAtOpposition, "RETROGRADE");
+
+  const directAtConjunction = evaluateMotionState("URANUS", 0, sunLon);
+  assert.equal(directAtConjunction, "DIRECT");
 
   const stationByAngle = evaluateMotionState("URANUS", 257.5, sunLon);
   assert.equal(stationByAngle, "STATIONARY");

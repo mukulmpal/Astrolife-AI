@@ -86,16 +86,37 @@ export interface TransitCalculationOutput {
   isDashaLordActiveInTransit: boolean;
 }
 
+function parseTimezoneOffsetHours(raw: unknown): number {
+  if (typeof raw === "number" && Number.isFinite(raw) && raw >= -12 && raw <= 14) return raw;
+  if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    const match = trimmed.match(/^([+-]?)(\d{1,2}):(\d{2})$/);
+    if (match) {
+      const sign = match[1] === "-" ? -1 : 1;
+      const hrs = Number(match[2]);
+      const mins = Number(match[3]);
+      if (Number.isFinite(hrs) && Number.isFinite(mins)) return sign * (hrs + mins / 60);
+    }
+    const asNum = Number(trimmed);
+    if (Number.isFinite(asNum) && asNum >= -12 && asNum <= 14) return asNum;
+  }
+  return 5.5;
+}
+
 export function calculateTransitRippleData(
   natal: NatalInput,
   options?: TransitCalculationOptions
 ): TransitCalculationOutput {
-  const scanDate = options?.scanDate || getTodayDateString();
-  const ephemTime = options?.ephemerisTime || "12:00:00";
+  const tzNum = parseTimezoneOffsetHours(natal.timezone);
+  const dateObj = new Date();
+  const shifted = new Date(dateObj.getTime() + tzNum * 3600_000);
+  const zonedToday = `${shifted.getUTCFullYear()}-${String(shifted.getUTCMonth() + 1).padStart(2, "0")}-${String(shifted.getUTCDate()).padStart(2, "0")}`;
+  const zonedTime = `${String(shifted.getUTCHours()).padStart(2, "0")}:${String(shifted.getUTCMinutes()).padStart(2, "0")}:${String(shifted.getUTCSeconds()).padStart(2, "0")}`;
+
+  const scanDate = options?.scanDate || zonedToday;
+  const ephemTime = options?.ephemerisTime || (options?.scanDate ? "12:00:00" : zonedTime);
   const selectedPlanet = options?.selectedPlanet || "Saturn";
   const rahuKetuProfile = options?.rahuKetuProfile || "5_7_9";
-
-  const tzNum = Number(natal.timezone) || 5.5;
 
   // 1. Calculate Ephemeris for Transit Date
   const transitChart: ChartData = calculateChart(

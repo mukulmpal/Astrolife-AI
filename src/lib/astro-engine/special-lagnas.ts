@@ -782,13 +782,16 @@ export function calculateVarnadaLagna(chart: ChartData, hl: SpecialLagnaItem): V
   };
 }
 
-// ── Pranapada Lagna (Life Force & Cellular Stamina) ───────────────────────────
+// ── Pranapada Lagna (Life Force & Cellular Stamina — BPHS Ch.3 v.71-74) ──────
 export function calculatePranapadaLagna(
   sunAtSunrise: number,
   minutesSinceSunrise: number,
   chart: ChartData
 ): PranapadaLagnaAnalysis {
-  const ppLon = mod(sunAtSunrise + minutesSinceSunrise * 2.0, 360);
+  // 1 Vighatika = 0.4 min; BPHS: vighatikas / 15 signs = minutes / 6 signs = minutes * 5.0°
+  const sunSignModality = signFromLon(sunAtSunrise) % 3; // 0=Movable, 1=Fixed, 2=Dual
+  const modalityOffset = sunSignModality === 0 ? 0 : sunSignModality === 1 ? 240 : 120;
+  const ppLon = mod(sunAtSunrise + modalityOffset + minutesSinceSunrise * 5.0, 360);
   const signNum = signFromLon(ppLon);
   const sign = RASHIS[signNum];
   const house = houseFromSign(chart.lagnaNum, signNum);
@@ -1179,10 +1182,21 @@ export function calculateSpecialLagnas(rawChart: ChartData): SpecialLagnaResult 
 
   const birthLocalParts = tob.split(":").map(Number);
   const birthLocal = (birthLocalParts[0] || 0) + (birthLocalParts[1] || 0) / 60;
-  const sunriseLocalRaw = calcSunriseLocal(dob, lat, lon, tz);
-  const minutesSinceSunrise = (birthLocal - sunriseLocalRaw + (birthLocal < sunriseLocalRaw ? 24 : 0)) * 60;
+  const todaySunriseRaw = calcSunriseLocal(dob, lat, lon, tz);
+  const isPreSunrise = birthLocal < todaySunriseRaw;
+  let sunriseDob = dob;
+  let sunriseLocalRaw = todaySunriseRaw;
+  if (isPreSunrise) {
+    const [y0, m0, d0] = dob.split("-").map(Number);
+    if (Number.isFinite(y0) && Number.isFinite(m0) && Number.isFinite(d0)) {
+      const prevDt = new Date(Date.UTC(y0, m0 - 1, d0 - 1));
+      sunriseDob = `${prevDt.getUTCFullYear()}-${String(prevDt.getUTCMonth() + 1).padStart(2, "0")}-${String(prevDt.getUTCDate()).padStart(2, "0")}`;
+      sunriseLocalRaw = calcSunriseLocal(sunriseDob, lat, lon, tz);
+    }
+  }
+  const minutesSinceSunrise = (birthLocal - sunriseLocalRaw + (isPreSunrise ? 24 : 0)) * 60;
   const sunriseLocal = decimalToTime(sunriseLocalRaw);
-  const sunAtSunrise = computePlanets(getJD(dob, sunriseLocal, tz)).Sun;
+  const sunAtSunrise = computePlanets(getJD(sunriseDob, sunriseLocal, tz)).Sun;
 
   // 1. Full 12 Arudha Padas
   const arudhaItems: SpecialLagnaItem[] = Array.from({ length: 12 }, (_, i) => {
