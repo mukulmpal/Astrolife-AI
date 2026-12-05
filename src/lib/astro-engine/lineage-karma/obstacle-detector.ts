@@ -18,7 +18,6 @@ export function detectLineageObstacles(chart: ChartData): ObstacleDiagnosis[] {
   const sun = planets.Sun;
   const moon = planets.Moon;
   const mars = planets.Mars;
-  const mercury = planets.Mercury;
   const jupiter = planets.Jupiter;
   const venus = planets.Venus;
   const saturn = planets.Saturn;

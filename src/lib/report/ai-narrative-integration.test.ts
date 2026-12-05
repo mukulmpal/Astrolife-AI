@@ -38,7 +38,6 @@ import { CANONICAL_AUDIT_CHART_PARAMS } from "../astro-engine/kp-evidence-graph-
 import { buildKPPredictiveEvidenceContract } from "../astro-engine/kp-production-contract";
 import {
   buildEvidenceFirstSection,
-  type EvidenceFirstSection,
   type FivePartNarrative,
 } from "./evidence-first-report";
 import { buildWhyAmISeeingThis } from "./explainability";

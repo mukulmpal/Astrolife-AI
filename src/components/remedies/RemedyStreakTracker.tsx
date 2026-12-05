@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useMemo, useSyncExternalStore } from "react";
 import { computeRemedyStreak, toLocalDateKey } from "@/lib/remedies/remedy-streak";
 
 export interface DailyRemedyHabit {
@@ -16,26 +16,47 @@ interface RemedyStreakTrackerProps {
   habits: DailyRemedyHabit[];
 }
 
+const SERVER_SNAPSHOT = "__server_snapshot__";
+const EMPTY_SNAPSHOT = "__empty_snapshot__";
+
+function subscribeToEntries(storageKey: string, onStoreChange: () => void) {
+  const handleStorage = (event: StorageEvent) => {
+    if (event.key === storageKey || event.key === null) onStoreChange();
+  };
+  window.addEventListener("storage", handleStorage);
+  window.addEventListener("astrolife:remedy-streak-change", onStoreChange);
+  return () => {
+    window.removeEventListener("storage", handleStorage);
+    window.removeEventListener("astrolife:remedy-streak-change", onStoreChange);
+  };
+}
+
 export function RemedyStreakTracker({ chartKey, dashaActive, habits }: RemedyStreakTrackerProps) {
   const storageKey = `astrolife_remedy_streak_v1_${chartKey || "default"}`;
-  const [entriesByDate, setEntriesByDate] = useState<Record<string, string[]>>({});
-  const [hydrated, setHydrated] = useState(false);
-
-  useEffect(() => {
+  const subscribe = useCallback(
+    (onStoreChange: () => void) => subscribeToEntries(storageKey, onStoreChange),
+    [storageKey]
+  );
+  const getSnapshot = useCallback(() => {
     try {
-      const raw = localStorage.getItem(storageKey);
-      if (raw) {
-        const parsed = JSON.parse(raw) as Record<string, string[]>;
-        if (parsed && typeof parsed === "object") {
-          setEntriesByDate(parsed);
-        }
-      }
+      return localStorage.getItem(storageKey) ?? EMPTY_SNAPSHOT;
     } catch {
-      // ignore storage errors
-    } finally {
-      setHydrated(true);
+      return EMPTY_SNAPSHOT;
     }
   }, [storageKey]);
+  const snapshot = useSyncExternalStore(subscribe, getSnapshot, () => SERVER_SNAPSHOT);
+  const hydrated = snapshot !== SERVER_SNAPSHOT;
+  const entriesByDate = useMemo<Record<string, string[]>>(() => {
+    if (snapshot === SERVER_SNAPSHOT || snapshot === EMPTY_SNAPSHOT) return {};
+    try {
+      const parsed: unknown = JSON.parse(snapshot);
+      return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+        ? parsed as Record<string, string[]>
+        : {};
+    } catch {
+      return {};
+    }
+  }, [snapshot]);
 
   const todayKey = toLocalDateKey();
   const streak = useMemo(() => computeRemedyStreak(entriesByDate, new Date(), 7), [entriesByDate]);
@@ -43,19 +64,17 @@ export function RemedyStreakTracker({ chartKey, dashaActive, habits }: RemedyStr
   const pct7Day = Math.min(100, Math.round((streak.last7Days.filter((d) => d.completed).length / 7) * 100));
 
   const toggleHabit = (habitId: string) => {
-    setEntriesByDate((prev) => {
-      const existing = prev[todayKey] || [];
-      const nextList = existing.includes(habitId)
-        ? existing.filter((id) => id !== habitId)
-        : [...existing, habitId];
-      const next = { ...prev, [todayKey]: nextList };
-      try {
-        localStorage.setItem(storageKey, JSON.stringify(next));
-      } catch {
-        // ignore quota issues
-      }
-      return next;
-    });
+    const existing = entriesByDate[todayKey] || [];
+    const nextList = existing.includes(habitId)
+      ? existing.filter((id) => id !== habitId)
+      : [...existing, habitId];
+    const next = { ...entriesByDate, [todayKey]: nextList };
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(next));
+      window.dispatchEvent(new Event("astrolife:remedy-streak-change"));
+    } catch {
+      // ignore quota issues
+    }
   };
 
   return (

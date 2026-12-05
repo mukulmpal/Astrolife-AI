@@ -15,13 +15,7 @@ import { calculateChart } from "./calculations";
 import { runKPEngine, KPPlanet } from "./kp";
 import {
   extractNodeRepresentations,
-  build4FoldHouseSignificators,
 } from "./kp-significators";
-import {
-  evaluateCuspPromise,
-  evaluateAllCuspPromises,
-} from "./kp-cusp-promise";
-
 const ALL_KP_PLANETS: KPPlanet[] = [
   "Sun",
   "Moon",

@@ -1,4 +1,5 @@
 import { computePlanets, getJD, type ChartData, type PlanetData } from "./calculations";
+import { resolveActiveDashaPeriods } from "./dasha";
 
 export type SpecialLagnaKey =
   | "AL" | "UL" | "A1" | "A2" | "A3" | "A4" | "A5" | "A6" | "A7" | "A8" | "A9" | "A10" | "A11" | "A12"
@@ -1061,8 +1062,9 @@ export function evaluateDashaActivation(
   chart: ChartData,
   specialItems: SpecialLagnaItem[]
 ): ActiveDashaActivation | undefined {
-  const activeMD = chart.dashas?.find((d) => d.active) ?? chart.dashas?.[0];
-  const activeAD = chart.antardasha?.find((a) => a.active);
+  const dashaResolution = resolveActiveDashaPeriods({ mahadashas: chart.dashas, antardashas: chart.antardasha, asOf: new Date() });
+  const activeMD = dashaResolution.mahadasha;
+  const activeAD = dashaResolution.antardasha;
 
   if (!activeMD) return undefined;
 
@@ -1157,16 +1159,20 @@ export function generateSpecialLagnaNarrative(
 
 // ── Master Function ───────────────────────────────────────────────────────────
 export function calculateSpecialLagnas(rawChart: ChartData): SpecialLagnaResult {
-  const tob = rawChart.tob || (rawChart as any).meta?.tob || "12:00";
-  const dob = rawChart.dob || (rawChart as any).meta?.dob || "1990-01-01";
-  const lat = rawChart.lat ?? (rawChart as any).meta?.lat ?? 28.6139;
-  const lon = rawChart.lon ?? (rawChart as any).meta?.lon ?? 77.2090;
-  const tz = rawChart.tz ?? (rawChart as any).meta?.tz ?? 5.5;
-  const lagnaLon = rawChart.lagnaLon ?? ((rawChart as any).lagna?.longitude ?? 0);
+  const legacyChart = rawChart as ChartData & {
+    meta?: { tob?: string; dob?: string; lat?: number; lon?: number; tz?: number };
+    lagna?: { longitude?: number; signNum?: number };
+  };
+  const tob = rawChart.tob || legacyChart.meta?.tob || "12:00";
+  const dob = rawChart.dob || legacyChart.meta?.dob || "1990-01-01";
+  const lat = rawChart.lat ?? legacyChart.meta?.lat ?? 28.6139;
+  const lon = rawChart.lon ?? legacyChart.meta?.lon ?? 77.2090;
+  const tz = rawChart.tz ?? legacyChart.meta?.tz ?? 5.5;
+  const lagnaLon = rawChart.lagnaLon ?? legacyChart.lagna?.longitude ?? 0;
   const lagnaNum = rawChart.lagnaNum !== undefined
     ? rawChart.lagnaNum
-    : (rawChart as any).lagna?.signNum !== undefined
-      ? (rawChart as any).lagna.signNum - 1
+    : legacyChart.lagna?.signNum !== undefined
+      ? legacyChart.lagna.signNum - 1
       : Math.floor(mod(lagnaLon, 360) / 30);
 
   const chart: ChartData = {

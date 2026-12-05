@@ -24,10 +24,10 @@ import {
 } from "../navtara-remedies";
 import {
   evaluateDashaActivationWindows,
-  evaluateTransitGrahaTaraBala,
 } from "../transit-trigger";
-import { getNakshatraById, getNakshatraByName } from "../nakshatra-data";
+import {  getNakshatraByName } from "../nakshatra-data";
 import type { ChartData } from "../calculations";
+import { calculateChart } from "../calculations";
 
 describe("Navtara Master Engine — 5 Known Cases & Core Precision", () => {
   // ── Case 1: Lord Krishna (Rohini Janma Nakshatra) ──────────────────────────
@@ -61,27 +61,17 @@ describe("Navtara Master Engine — 5 Known Cases & Core Precision", () => {
     assert.equal(taraNum, 7, "Swati from Ashlesha must be Tara #7 (Vadha)");
 
     // Mock Chart with Ashlesha Moon and Swati Rahu
-    const mockChart: ChartData = {
-      name: "Yogesh Ji Mock",
-      dob: "1975-08-10",
-      tob: "14:00",
-      city: "Delhi",
-      lat: 28.6139,
-      lon: 77.209,
-      tz: 5.5,
-      jd: 2442635.0,
-      lagnaLon: 210.0,
-      lagnaRashi: "Scorpio",
-      lagnaNum: 7,
-      planets: {
-        Moon: { longitude: 115.0, rashi: "Cancer", house: 9, isRetrograde: false }, // Ashlesha
-        Rahu: { longitude: 195.0, rashi: "Libra", house: 12, isRetrograde: false }, // Swati (Rahu NL)
-      } as any,
-      houseCusps: [],
-      houseSystem: "degree-equal-bhava",
-      dashas: [{ planet: "Rahu", start: new Date("2016-01-01"), end: new Date("2034-01-01"), yrs: 18, active: true }],
-      antardasha: [],
-    };
+    const mockChart: ChartData = calculateChart("Yogesh Ji Mock", "1975-08-10", "14:00", "Delhi", 28.6139, 77.209, 5.5);
+    mockChart.lagnaLon = 210;
+    mockChart.lagnaRashi = "Scorpio";
+    mockChart.lagnaNum = 7;
+    mockChart.planets.Moon.lon = 115;
+    mockChart.planets.Moon.sign = "Cancer";
+    mockChart.planets.Moon.house = 9;
+    mockChart.planets.Rahu.lon = 195;
+    mockChart.planets.Rahu.sign = "Libra";
+    mockChart.planets.Rahu.house = 12;
+    mockChart.dashas = [{ planet: "Rahu", start: new Date("2016-01-01"), end: new Date("2034-01-01"), yrs: 18, active: true }];
 
     const audit = auditDashaNavtara(ashlesha.id, mockChart, "Lahiri_Chitrapaksha", "Rahu");
     assert.equal(audit.pattern, "DOUBLE_CONCERN", "Pattern must be DOUBLE_CONCERN when both are Vadha");
@@ -117,29 +107,15 @@ describe("Navtara Master Engine — 5 Known Cases & Core Precision", () => {
   // ── Case 4: Aquarius Lagna Benchmark (Purva Phalguni Moon, Sun in Jyeshtha) ──
   it("Case 4 — Benchmark Chart: Purva Phalguni Moon with Sun in Jyeshtha", () => {
     // Benchmark Chart: Moon at Leo ~15.63° (Purva Phalguni), Sun at Scorpio 20.40° (Jyeshtha)
-    const mockBenchmarkChart: ChartData = {
-      name: "Aquarius Benchmark Chart",
-      dob: "1993-12-06",
-      tob: "12:45",
-      city: "Jaipur",
-      lat: 26.9124,
-      lon: 75.7873,
-      tz: 5.5,
-      jd: 2449328.802083,
-      lagnaLon: 318.35,
-      lagnaRashi: "Aquarius",
-      lagnaNum: 10,
-      planets: {
-        Moon: { longitude: 135.73, rashi: "Leo", house: 7, isRetrograde: false }, // Purva Phalguni #11
-        Sun: { longitude: 230.51, rashi: "Scorpio", house: 10, isRetrograde: false }, // Jyeshtha #18
-        Mars: { longitude: 236.07, rashi: "Scorpio", house: 10, isRetrograde: false }, // Jyeshtha #18
-        Mercury: { longitude: 215.21, rashi: "Scorpio", house: 10, isRetrograde: false }, // Anuradha #17
-      } as any,
-      houseCusps: [],
-      houseSystem: "degree-equal-bhava",
-      dashas: [{ planet: "Mars", start: new Date("2020-01-01"), end: new Date("2027-01-01"), yrs: 7, active: true }],
-      antardasha: [],
-    };
+    const mockBenchmarkChart: ChartData = calculateChart("Aquarius Benchmark Chart", "1993-12-06", "12:45", "Jaipur", 26.9124, 75.7873, 5.5);
+    mockBenchmarkChart.lagnaLon = 318.35;
+    mockBenchmarkChart.lagnaRashi = "Aquarius";
+    mockBenchmarkChart.lagnaNum = 10;
+    Object.assign(mockBenchmarkChart.planets.Moon, { lon: 135.73, sign: "Leo", house: 7 });
+    Object.assign(mockBenchmarkChart.planets.Sun, { lon: 230.51, sign: "Scorpio", house: 10 });
+    Object.assign(mockBenchmarkChart.planets.Mars, { lon: 236.07, sign: "Scorpio", house: 10 });
+    Object.assign(mockBenchmarkChart.planets.Mercury, { lon: 215.21, sign: "Scorpio", house: 10 });
+    mockBenchmarkChart.dashas = [{ planet: "Mars", start: new Date("2020-01-01"), end: new Date("2027-01-01"), yrs: 7, active: true }];
 
     const intel = runNavtaraIntelligence(mockBenchmarkChart, "Lahiri_Chitrapaksha");
     assert.equal(intel.birthNakshatra.name, "Purva Phalguni");

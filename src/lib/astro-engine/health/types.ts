@@ -14,7 +14,7 @@
 
 import type { KPPlanet } from "../kp";
 
-export type DoshaType = "Vata" | "Pitta" | "Kapha" | "Tridosha" | "Vata-Pitta" | "Pitta-Kapha" | "Vata-Kapha";
+export type DoshaType = "Vata" | "Pitta" | "Kapha" | "Tridosha" | "Vata-Pitta" | "Pitta-Kapha" | "Vata-Kapha" | "Kapha-Vata" | "Pitta-Vata";
 
 export type HealthCategory =
   | "constitution"      // 1st house vitality, defense, resilience
@@ -82,6 +82,9 @@ export interface SpecialClassicalGuideline {
   actionableAdvice: string;
 }
 
+/** Additional transcript-derived safety or interpretation guidance. */
+export type SpecialTranscriptGuideline = SpecialClassicalGuideline;
+
 export interface MedicalRule {
   id: string;
   name: string;
@@ -100,7 +103,7 @@ export interface MedicalRule {
   clinicalGuidance: string;
   severityWeight: number; // 1 to 10
   recoveryEffect: number; // -5 to +10
-  status: "Canon_KP" | "Parampara_Verified" | "Traditional_Classical";
+  status: "Canon_KP" | "Parampara_Verified" | "Traditional_Classical" | "Transcript_Verified";
   medicalSafety: "Non_Diagnostic" | "High_Sensitivity_Advisory";
 }
 

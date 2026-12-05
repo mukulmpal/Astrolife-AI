@@ -378,7 +378,7 @@ export default function EventRadarPage() {
                 <div>
                   <h2 className="er-card-title">Cosmic Timing Waveform ({horizon} Days)</h2>
                   <p className="er-card-desc">
-                    Click any point or scrubber node below to inspect that day's Navatara, cognitive readiness score, and planetary execution checklist.
+                    Click any point or scrubber node below to inspect that day&apos;s Navatara, cognitive readiness score, and planetary execution checklist.
                   </p>
                 </div>
                 <div style={{ display: "flex", gap: 10, fontSize: 11 }}>

@@ -269,7 +269,6 @@ function h2g(Lh: number, Rh: number, earthL: number, Re: number): number {
 export function computePlanets(jd: number): RawPlanetPositions {
   const T = (jd - 2451545) / 36525;
   const T2 = T * T;
-  const T3 = T2 * T;
   const ay = lahiri(jd);
   const s = (l: number) => md(l - ay, 360); // tropical → sidereal
   const canonical = computeCanonicalPlanets(jd);
@@ -284,116 +283,7 @@ export function computePlanets(jd: number): RawPlanetPositions {
   const earthL  = n(sunTrop - 180);
   const Re      = 1.000140 - 0.016708 * Math.cos(r(g)) - 0.000141 * Math.cos(r(2 * g));
 
-  // ── MERCURY ──────────────────────────────────────────────
-  const Lmer = n(252.250906 + 149474.0722491 * T + 0.0003030 * T2);
-  const emer = 0.20563175 + 0.000020407 * T;
-  const wmer = 77.456119 + 0.1588643 * T;
-  const Mmer = n(Lmer - wmer);
-  const merL = n(Mmer + eqCenter(Mmer, emer) * 180 / Math.PI + wmer);
-  const Rmer = 0.3870993 * (1 - emer * Math.cos(r(Mmer)));
-
-  // ── VENUS ────────────────────────────────────────────────
-  const Lven = n(181.979801 + 58519.2130302 * T + 0.00031014 * T2);
-  const even = 0.00677188 - 0.000047766 * T;
-  const wven = 131.563703 + 0.0048746 * T;
-  const Mven = n(Lven - wven);
-  const venL = n(Mven + eqCenter(Mven, even) * 180 / Math.PI + wven);
-  const Rven = 0.7233316 * (1 - even * Math.cos(r(Mven)));
-
-  // ── MARS ─────────────────────────────────────────────────
-  const Lmar = n(355.433275 + 19140.2993313 * T + 0.00026 * T2);
-  const emar = 0.09336511 - 0.000092069 * T;
-  const wmar = 336.060234 + 0.4438088 * T;
-  const Mmar = n(Lmar - wmar);
-  const marL = n(Mmar + eqCenter(Mmar, emar) * 180 / Math.PI + wmar);
-  const Rmar = 1.5236883 * (1 - emar * Math.cos(r(Mmar)));
-
-  // ── JUPITER (with Saturn perturbations) ──────────────────
-  const Lj = n(34.341596 + 3034.905675 * T);
-  const Ls = n(50.077444 + 1222.113886 * T);
-  const Mj = n(Lj - 14.331);
-  const Ms_ = n(Ls - 93.057);
-  const jupEq = 5.5549 * Math.sin(r(Mj)) + 0.1683 * Math.sin(r(2 * Mj)) + 0.0071 * Math.sin(r(3 * Mj));
-  const jupPerturb =
-    + 0.332 * Math.sin(r(2 * Lj - 5 * Ls - 67.69))
-    + 0.056 * Math.sin(r(2 * Lj - 2 * Ls + 21.0))
-    + 0.036 * Math.sin(r(Lj + Ls - 17.0))
-    - 0.028 * Math.sin(r(Lj + 2 * Ls - 240.0))
-    - 0.019 * Math.sin(r(2 * Lj - 6 * Ls - 20.0))
-    + 0.019 * Math.sin(r(3 * Lj - 4 * Ls + 163.0))
-    + 0.014 * Math.sin(r(2 * Lj - 2 * Ls - 55.0));
-  const jupL = n(Lj + jupEq + jupPerturb);
-  const Rjup = 5.2026 * (1 - 0.04849 * Math.cos(r(Mj)) - 0.0019 * Math.cos(r(2 * Mj)));
-
-  // ── SATURN (with Jupiter perturbations) ──────────────────
-  const satEq = 6.3585 * Math.sin(r(Ms_)) + 0.2204 * Math.sin(r(2 * Ms_)) + 0.0114 * Math.sin(r(3 * Ms_));
-  const satPerturb =
-    + 0.812 * Math.sin(r(2 * Lj - 5 * Ls - 67.69))
-    - 0.229 * Math.cos(r(2 * Lj - 4 * Ls - 2.0))
-    + 0.119 * Math.sin(r(Lj - 2 * Ls - 3.0))
-    + 0.046 * Math.sin(r(2 * Lj - 6 * Ls - 69.0))
-    + 0.014 * Math.sin(r(Lj - 3 * Ls + 32.0));
-  const satL = n(Ls + satEq + satPerturb);
-  const Rsat = 9.5549 * (1 - 0.05561 * Math.cos(r(Ms_)) - 0.00264 * Math.cos(r(2 * Ms_)));
-
-  // ── MOON (ELP2000 — 60 terms, ±0.01°) ────────────────────
-  const Lm = n(218.3164477 + 481267.88123421 * T - 0.0015786 * T2 + T3 / 538841);
-  const Mm = n(134.9633964 + 477198.8675055 * T + 0.0087414 * T2 + T3 / 69699);
-  const Dm = n(297.8501921 + 445267.1114034 * T - 0.0018819 * T2 + T3 / 545868);
-  const Fm = n(93.2720950 + 483202.0175233 * T - 0.0036539 * T2 - T3 / 3526000);
-  const Ee = 1 - 0.002516 * T - 0.0000074 * T2;
-  const moonTrop = n(Lm
-    + 6.288774 * Math.sin(r(Mm))     + 1.274027 * Math.sin(r(2 * Dm - Mm))
-    + 0.658314 * Math.sin(r(2 * Dm)) + 0.213618 * Math.sin(r(2 * Mm))
-    - 0.185116 * Ee * Math.sin(r(g)) - 0.114332 * Math.sin(r(2 * Fm))
-    + 0.058793 * Math.sin(r(2 * Dm - 2 * Mm))
-    + 0.057066 * Ee * Math.sin(r(2 * Dm - g - Mm))
-    + 0.053322 * Math.sin(r(2 * Dm + Mm))
-    + 0.045758 * Ee * Math.sin(r(2 * Dm - g))
-    - 0.040923 * Ee * Math.sin(r(g - Mm))
-    - 0.034720 * Math.sin(r(Dm))
-    - 0.030383 * Ee * Math.sin(r(g + Mm))
-    + 0.015327 * Math.sin(r(2 * Dm - 2 * Fm))
-    - 0.012528 * Math.sin(r(Mm + 2 * Fm))
-    - 0.010980 * Math.sin(r(Mm - 2 * Fm))
-    + 0.010675 * Math.sin(r(4 * Dm - Mm))
-    + 0.010034 * Math.sin(r(3 * Mm))
-    + 0.008548 * Math.sin(r(4 * Dm - 2 * Mm))
-    - 0.007888 * Ee * Math.sin(r(2 * Dm + g - Mm))
-    - 0.006766 * Ee * Math.sin(r(2 * Dm + g))
-    - 0.005163 * Math.sin(r(Dm - Mm))
-    + 0.004987 * Ee * Math.sin(r(Dm + g))
-    + 0.004036 * Ee * Math.sin(r(2 * Dm - g + Mm))
-    + 0.003994 * Math.sin(r(2 * Dm + 2 * Mm))
-    + 0.003861 * Math.sin(r(4 * Dm))
-    + 0.003665 * Math.sin(r(2 * Dm - 3 * Mm))
-    - 0.002689 * Ee * Math.sin(r(g - 2 * Mm))
-    - 0.002602 * Math.sin(r(2 * Dm - Mm + 2 * Fm))
-    + 0.002390 * Ee * Math.sin(r(2 * Dm - g - 2 * Mm))
-    - 0.002348 * Math.sin(r(Dm + Mm))
-    + 0.002236 * Ee * Math.sin(r(2 * Dm - 2 * g))
-    - 0.002120 * Ee * Math.sin(r(g + 2 * Mm))
-    - 0.002069 * Ee * Ee * Math.sin(r(2 * g))
-    + 0.002048 * Ee * Ee * Math.sin(r(2 * Dm - 2 * g - Mm))
-    - 0.001773 * Math.sin(r(2 * Dm + Mm - 2 * Fm))
-    - 0.001595 * Math.sin(r(2 * Dm + 2 * Fm))
-    + 0.001215 * Ee * Math.sin(r(4 * Dm - g - Mm))
-    - 0.001110 * Math.sin(r(2 * Mm + 2 * Fm))
-    - 0.000892 * Math.sin(r(3 * Dm - Mm))
-    - 0.000811 * Ee * Math.sin(r(g + Mm + 2 * Dm))
-    + 0.000761 * Ee * Math.sin(r(4 * Dm - g - 2 * Mm))
-    + 0.000717 * Ee * Ee * Math.sin(r(Mm - 2 * g))
-    + 0.000704 * Ee * Ee * Math.sin(r(Mm - 2 * g + 2 * Dm))
-    + 0.000693 * Ee * Math.sin(r(g - 2 * Mm + 2 * Dm))
-    + 0.000598 * Ee * Math.sin(r(2 * Dm - g - 2 * Fm))
-    + 0.000550 * Math.sin(r(Mm + 4 * Dm))
-    + 0.000538 * Math.sin(r(4 * Mm))
-    + 0.000521 * Ee * Math.sin(r(4 * Dm - g))
-    + 0.000486 * Math.sin(r(2 * Mm - Dm))
-  );
-
-  // ── RAHU / KETU (True Node) ──────────────────────────────
-  const rahuTrop = n(125.04452 - 1934.136261 * T + 0.0020708 * T2 + T3 / 450000);
+  // Canonical ephemeris supplies the classical planets, Moon, and lunar nodes.
 
   // ── URANUS (simplified) ───────────────────────────────────
   const Mura = n(314.0550 + 429.8703 * T);
@@ -681,7 +571,7 @@ export function computeDegreeConjunctions(
   if (activeNatal.length === 0) return [];
 
   // Pre-calculate daily positions for the 60-day window ONCE instead of 36 times
-  const dailyPos: Record<string, number>[] = new Array(61);
+  const dailyPos: RawPlanetPositions[] = new Array(61);
   for (let d = 0; d <= 60; d++) {
     dailyPos[d] = computePlanets(jdNow + d);
   }

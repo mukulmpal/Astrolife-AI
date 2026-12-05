@@ -43,7 +43,7 @@ export function getCurrentTheme(): (typeof DAY_THEMES)[keyof typeof DAY_THEMES] 
       const pinned = window.localStorage.getItem('astroTheme');
       if (pinned) {
         const full = pinned.startsWith('theme-') ? pinned : `theme-${pinned}`;
-        if (Object.values(DAY_THEMES).includes(full as any)) {
+        if (Object.values(DAY_THEMES).some((theme) => theme === full)) {
           return full as (typeof DAY_THEMES)[keyof typeof DAY_THEMES];
         }
       }

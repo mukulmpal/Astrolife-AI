@@ -18,7 +18,12 @@ import {
 import type {
   KPPredictiveEvidence,
   KPPointEvidence,
+  KPEventPromiseResult,
 } from "./kp-evidence-types";
+import type { KPDashaActivationResult } from "./kp-dasha-activation";
+import type { KPTransitConfirmationResult } from "./kp-transit-confirmation";
+import type { KPRulingPlanetsConfirmationResult, KPRulingPlanetsSnapshot } from "./kp-ruling-planets";
+import type { KPPredictiveSynthesisResult } from "./kp-conflict-resolver";
 import { build4FoldHouseSignificators } from "./kp-significators";
 import { evaluateAllCuspPromises } from "./kp-cusp-promise";
 import { evaluateAllEventRules } from "./kp-event-promise";
@@ -109,6 +114,7 @@ export interface KPPlanetInput {
 export interface NatalKPInput {
   lagR: number;
   lagLon: number;
+  tz?: number;
   planets: Record<string, KPPlanetInput>;
   cuspSource: "provided" | "degree-equal-bhava" | "whole-sign-fallback" | "placidus";
   bhavaMode: "provided" | "degree-equal-bhava" | "whole-sign" | "placidus";
@@ -215,12 +221,12 @@ export interface KPEngineResult {
   weakestEvent: SignificatorSet | null;
   coordinateProvenance?: KPCoordinateProvenance;
   predictiveEvidence?: KPPredictiveEvidence;
-  eventPromises?: Record<string, any>;
-  dashaActivations?: Record<string, any>;
-  transitConfirmations?: Record<string, any>;
-  rulingPlanetsSnapshot?: any;
-  rulingPlanetsConfirmations?: Record<string, any>;
-  predictiveSynthesis?: Record<string, any>;
+  eventPromises?: Record<string, KPEventPromiseResult>;
+  dashaActivations?: Record<string, KPDashaActivationResult>;
+  transitConfirmations?: Record<string, KPTransitConfirmationResult>;
+  rulingPlanetsSnapshot?: KPRulingPlanetsSnapshot;
+  rulingPlanetsConfirmations?: Record<string, KPRulingPlanetsConfirmationResult>;
+  predictiveSynthesis?: Record<string, KPPredictiveSynthesisResult>;
 }
 
 const DASHA_ORDER: KPPlanet[] = [
@@ -1028,6 +1034,7 @@ export function normalizeToKPInput(input: unknown): NatalKPInput {
   return {
     lagR,
     lagLon,
+    tz: safeNumber(sourceObj.tz ?? inputObj.tz, 5.5),
     planets,
     cuspSource: hasPlacidusCusps
       ? "placidus"
@@ -1381,7 +1388,7 @@ function evaluateTopic(topic: EventTopic, input: NatalKPInput, rows: KPRow[], cu
 function buildKPSixMonthForecast(
   significators: SignificatorSet[],
   ctx?: {
-    input?: KPNormInput;
+    input?: NatalKPInput;
     dashaActivations?: Record<string, any>;
     transitConfirmations?: Record<string, any>;
   }
@@ -1393,7 +1400,7 @@ function buildKPSixMonthForecast(
   const baseMonth = shiftedNow.getUTCMonth();
 
   const natalSunLon = ctx?.input?.planets?.Sun?.lon ?? 0;
-  const lagnaHouseBase = Math.floor(md(ctx?.input?.lagnaLon ?? 0, 360) / 30);
+  const lagnaHouseBase = Math.floor(md(ctx?.input?.lagLon ?? 0, 360) / 30);
 
   const pick = (topic: string) => {
     return significators.find((item) => item.topic === topic) ?? sorted[0];

@@ -99,7 +99,7 @@ const ASPECT_RULES: AspectRule[] = [
         (p1 === "Mars" && p2 === "Rahu")
       );
     },
-    educationalConcept: (p1, p2) => ({
+    educationalConcept: () => ({
       title: "Samasaptaka: 180° Direct Planetary Opposition",
       sanskritTerm: "समसप्तक दृष्टि (Samasaptaka Drishti)",
       howItWorks:

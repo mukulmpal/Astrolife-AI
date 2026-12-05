@@ -13,11 +13,9 @@
  * ============================================================================
  */
 
-import { HOUSE_NAMES } from "./aspect-profiles";
 import type {
   ChapterNarrative,
   HouseImpactDetail,
-  TransitPlanet,
 } from "./types";
 import type { TransitCalculationOutput } from "./transit-calculator";
 import {
@@ -290,9 +288,9 @@ export function buildChapterNarrative(
     epicenter: {
       planet: selectedPlanet,
       house: epicenterHouse,
-      sign: selPos?.rashi || 0,
+      sign: selPos ? selPos.signIndex + 1 : 0,
       signName: selPos?.signName || "Aries",
-      degrees: selPos?.degreeInRashi || 0,
+      degrees: selPos?.degreeInSign || 0,
     },
     aspectRays: selectedPlanetRipples.drishtiHits.map((h) => ({
       targetHouse: h.targetHouse,

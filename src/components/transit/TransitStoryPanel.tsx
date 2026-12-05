@@ -34,7 +34,6 @@ export function TransitStoryPanel({
     houseImpacts,
     defensiveCautions,
     offensiveOpportunities,
-    navataraIntelligence,
     sattvicUpaya,
   } = narrative;
 
@@ -43,8 +42,6 @@ export function TransitStoryPanel({
   const domainCautions = rich.domainCautions;
   const domainActions = rich.domainActions;
   const shastraProof = rich.shastraProof;
-
-  const { dailyTransitMoon } = navataraIntelligence;
 
   // Filter house impacts if user clicked a specific house
   const displayedImpacts = selectedHouse

@@ -1,5 +1,5 @@
 import type { PlanetName } from "../../transits";
-import type { PulseTrigger, AspectEvidence, LifeArea } from "../types";
+import type { PulseTrigger } from "../types";
 import { angularDiff, MEAN_DAILY_SPEED } from "./planetary-conflict";
 
 export interface HitPair {

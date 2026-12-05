@@ -7,6 +7,7 @@ import { getMahadashaFullStart } from "./calculations";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 import { calculateChart, buildAntarDasha, type ChartData } from "./calculations";
+import { resolveActiveDashaPeriods } from "./dasha";
 import { analyzeMarriageTimingKNRao, type MarriageTimingInput, type TimingParameter, type BonusLayer } from "./marriage-timing-kn-rao";
 import { buildJaiminiChart } from "./jaimini";
 
@@ -45,26 +46,14 @@ function getAntardashaForDate(chart: ChartData, targetDate: Date): {
   mahadasha: string;
   antardasha: string;
 } {
-  // Find mahadasha active on targetDate
-  let md = chart.dashas.find(d => {
-    const s = new Date(d.start).getTime();
-    const e = new Date(d.end).getTime();
-    const t = targetDate.getTime();
-    return s <= t && t < e;
-  });
-  if (!md) md = chart.dashas.find(d => d.active) ?? chart.dashas[0];
-  if (!md) return { mahadasha: "Venus", antardasha: "Saturn" };
+  if (!Number.isFinite(targetDate.getTime())) return { mahadasha: "Unavailable", antardasha: "Unavailable" };
+  const md = resolveActiveDashaPeriods({ mahadashas: chart.dashas, asOf: targetDate }).mahadasha;
+  if (!md) return { mahadasha: "Unavailable", antardasha: "Unavailable" };
 
   // Build antardasha sequence for that MD period
-  const adSeq = buildAntarDasha(md.planet, new Date(md.start), md.yrs, getMahadashaFullStart(md));
-  const ad = adSeq.find(d => {
-    const s = new Date(d.start).getTime();
-    const e = new Date(d.end).getTime();
-    const t = targetDate.getTime();
-    return s <= t && t < e;
-  }) ?? adSeq[0];
-
-  return { mahadasha: md.planet, antardasha: ad?.planet ?? "Saturn" };
+  const adSeq = buildAntarDasha(md.planet, new Date(md.start), md.yrs, getMahadashaFullStart(md), targetDate.getTime());
+  const resolution = resolveActiveDashaPeriods({ mahadashas: [md], antardashas: adSeq, asOf: targetDate });
+  return { mahadasha: md.planet, antardasha: resolution.antardasha?.planet ?? "Unavailable" };
 }
 
 // ── Output Type ───────────────────────────────────────────────

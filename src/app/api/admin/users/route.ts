@@ -12,7 +12,7 @@ async function verifyAdminCaller() {
   return user;
 }
 
-export async function GET(req: NextRequest) {
+export async function GET() {
   try {
     const adminUser = await verifyAdminCaller();
     if (!adminUser) {

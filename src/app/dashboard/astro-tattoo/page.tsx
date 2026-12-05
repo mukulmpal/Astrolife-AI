@@ -7,7 +7,6 @@ import { PremiumFeature } from "@/components/premium-feature";
 import { useUserChart, buildChart, type BirthDetails } from "@/lib/user-chart";
 import {
   generateAstroTattooAudit,
-  GOAL_DEFINITIONS,
   MASTER_PLANET_TATTOO_PALETTE,
   ANATOMICAL_SIGNS,
   type BiologicalGender,
@@ -93,7 +92,7 @@ export default function AstroTattooPage() {
           { label: "Lagna", value: chartLagna.signName, tone: "gold" },
           { label: "Lateralization", value: gender === "female" ? "Left (वाम)" : "Right (दक्षिण)", tone: "blue" },
           { label: "Active Driver", value: prescription.activatingPlanet.name, tone: "green" },
-          { label: "Untenanted", value: prescription.activatingPlanet.isUntenanted ? "Yes (100% Direct)" : "Via Star Lord", tone: prescription.activatingPlanet.isUntenanted ? "gold" : "neutral" },
+          { label: "Untenanted", value: prescription.activatingPlanet.isUntenanted ? "Yes (100% Direct)" : "Via Star Lord", tone: prescription.activatingPlanet.isUntenanted ? "gold" : "violet" },
         ]}
       />
 

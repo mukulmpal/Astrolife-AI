@@ -1,9 +1,13 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useSyncExternalStore } from "react";
 import Link from "next/link";
 
 import { usePathname, useRouter } from "next/navigation";
+
+const subscribeToMount = () => () => {};
+const getMountedSnapshot = () => true;
+const getServerMountedSnapshot = () => false;
 
 import {
   LayoutDashboard, CircleDot, Bot, TrendingUp,
@@ -109,7 +113,7 @@ export function DashboardSidebar({ mobileOpen = false, onCloseMobile }: Dashboar
   const pathname = usePathname();
   const router = useRouter();
   const { birth } = useUserChart();
-  const [mounted, setMounted] = useState(false);
+  const mounted = useSyncExternalStore(subscribeToMount, getMountedSnapshot, getServerMountedSnapshot);
   const [isAdmin, setIsAdmin] = useState(false);
   const userName = mounted && birth.name ? birth.name.split(" ")[0] : "Seeker";
   const { isElite, userTier } = useUserTier();
@@ -141,7 +145,6 @@ export function DashboardSidebar({ mobileOpen = false, onCloseMobile }: Dashboar
   }, [search, isAdmin]);
 
   useEffect(() => {
-    setMounted(true);
     const supabase = createClient();
     supabase.auth.getUser().then((res: { data: { user: { email?: string | null } | null } }) => {
       if (res?.data?.user?.email && isAdminUser(res.data.user.email)) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useEffect } from "react";
+import { useMemo, useState } from "react";
 import type { ChartData } from "@/lib/astro-engine/calculations";
 import {
   getMahadashas,
@@ -8,7 +8,7 @@ import {
   getPratyantardashas,
   getSookshmadashas,
   getPranadashas,
-  getCurrentDashaHierarchy5Levels,
+  resolveUniqueDashaPeriod,
   getNakshatraFromLongitude,
   LORD_COLOR,
   LORD_ICON,
@@ -128,38 +128,52 @@ export function VimshottariFiveLevelExplorer({
   initialPeriod,
   className = "",
 }: VimshottariFiveLevelExplorerProps) {
-  const { nak, birthDate, mahadashas, active5 } = useMemo(() => {
+  const [asOfMs] = useState(() => Date.now());
+  const { mahadashas, active5 } = useMemo(() => {
     const moonLon =
       (chart.planets?.Moon as { lon?: number; longitude?: number })?.lon ??
       (chart.planets?.Moon as { lon?: number; longitude?: number })?.longitude ??
       0;
     const nakInfo = getNakshatraFromLongitude(moonLon);
     const bDate = new Date(`${chart.dob}T${chart.tob}`);
-    const mds = getMahadashas(bDate, nakInfo);
-    const act5 = getCurrentDashaHierarchy5Levels(bDate, nakInfo, new Date());
-    return { nak: nakInfo, birthDate: bDate, mahadashas: mds, active5: act5 };
-  }, [chart]);
+    const now = asOfMs;
+    const mds = getMahadashas(bDate, nakInfo, now);
+    const md = resolveUniqueDashaPeriod(mds, now);
+    const ad = md ? resolveUniqueDashaPeriod(getAntardashas(md, now), now) : undefined;
+    const pd = md && ad
+      ? resolveUniqueDashaPeriod(getPratyantardashas(ad, md, now), now)
+      : undefined;
+    const sd = md && ad && pd
+      ? resolveUniqueDashaPeriod(getSookshmadashas(pd, ad, md, now), now)
+      : undefined;
+    const prana = md && ad && pd && sd
+      ? resolveUniqueDashaPeriod(getPranadashas(sd, pd, ad, md, now), now)
+      : undefined;
+    const act5 = {
+      mahadasha: md,
+      antardasha: ad,
+      pratyantardasha: pd,
+      sookshma: sd,
+      prana,
+    };
+    return { mahadashas: mds, active5: act5 };
+  }, [chart, asOfMs]);
 
-  const [level, setLevel] = useState<1 | 2 | 3 | 4 | 5>(1);
-  const [selectedMD, setSelectedMD] = useState<DashaPeriod>(active5.mahadasha);
-  const [selectedAD, setSelectedAD] = useState<DashaPeriod | null>(active5.antardasha);
-  const [selectedPD, setSelectedPD] = useState<DashaPeriod | null>(active5.pratyantardasha);
-  const [selectedSD, setSelectedSD] = useState<DashaPeriod | null>(active5.sookshma);
-
-  // Sync if initialPeriod is passed
-  useEffect(() => {
-    if (initialPeriod) {
-      if (initialPeriod.level === "mahadasha") {
-        setSelectedMD(initialPeriod);
-        setLevel(2);
-      } else if (initialPeriod.level === "antardasha") {
-        const parentMD = mahadashas.find((m) => m.lord === initialPeriod.parent) ?? active5.mahadasha;
-        setSelectedMD(parentMD);
-        setSelectedAD(initialPeriod);
-        setLevel(3);
-      }
-    }
-  }, [initialPeriod, mahadashas, active5]);
+  const [level, setLevel] = useState<1 | 2 | 3 | 4 | 5>(
+    initialPeriod?.level === "mahadasha" ? 2 : initialPeriod?.level === "antardasha" ? 3 : 1
+  );
+  const initialMD = active5.mahadasha ?? mahadashas.find((period) => period.isActive) ?? mahadashas[0];
+  const initialSelectedMD = initialPeriod?.level === "mahadasha"
+    ? initialPeriod
+    : initialPeriod?.level === "antardasha"
+      ? mahadashas.find((period) => period.lord === initialPeriod.parent) ?? initialMD
+      : initialMD;
+  const [selectedMD, setSelectedMD] = useState<DashaPeriod | null>(initialSelectedMD ?? null);
+  const [selectedAD, setSelectedAD] = useState<DashaPeriod | null>(
+    initialPeriod?.level === "antardasha" ? initialPeriod : active5.antardasha ?? null
+  );
+  const [selectedPD, setSelectedPD] = useState<DashaPeriod | null>(active5.pratyantardasha ?? null);
+  const [selectedSD, setSelectedSD] = useState<DashaPeriod | null>(active5.sookshma ?? null);
 
   // Compute periods for current level
   const currentPeriods = useMemo(() => {
@@ -183,11 +197,13 @@ export function VimshottariFiveLevelExplorer({
 
   // Jump to Current Active Path
   const jumpToActive = () => {
+    if (!active5.mahadasha) return;
     setSelectedMD(active5.mahadasha);
-    setSelectedAD(active5.antardasha);
-    setSelectedPD(active5.pratyantardasha);
-    setSelectedSD(active5.sookshma);
-    setLevel(5);
+    setSelectedAD(active5.antardasha ?? null);
+    setSelectedPD(active5.pratyantardasha ?? null);
+    setSelectedSD(active5.sookshma ?? null);
+    const deepestLevel = active5.prana ? 5 : active5.sookshma ? 4 : active5.pratyantardasha ? 3 : active5.antardasha ? 2 : 1;
+    setLevel(deepestLevel);
   };
 
   // Drill down from row click
@@ -249,7 +265,7 @@ export function VimshottariFiveLevelExplorer({
             border: "1px solid rgba(184, 134, 11, 0.4)",
           }}
         >
-          <span>⚡ वर्तमान सक्रिय 5-स्तरीय दशा</span>
+          <span>⚡ वर्तमान सक्रिय दशा</span>
           <span className="text-[10px] opacity-90">(Jump to Active)</span>
         </button>
       </div>
@@ -259,6 +275,11 @@ export function VimshottariFiveLevelExplorer({
         <div className="text-[10px] uppercase font-bold text-[#8C827A] tracking-wider mb-2">
           ⚡ आज की तिथि पर सक्रिय विंशोत्तरी श्रृंखला (Active Vimshottari Vector):
         </div>
+        {!active5.prana && (
+          <p className="text-xs text-amber-800 mb-2" role="status">
+            इस चार्ट और तारीख के लिए पूरी सूक्ष्म दशा श्रृंखला उपलब्ध नहीं है। उपलब्ध स्तर दिखाए गए हैं; बाकी स्तरों के लिए नीचे की अवधि सूची देखें।
+          </p>
+        )}
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center">
           {[
             { tag: "1. महादशा", p: active5.mahadasha, lvl: 1 },
@@ -266,15 +287,16 @@ export function VimshottariFiveLevelExplorer({
             { tag: "3. प्रत्यंतर", p: active5.pratyantardasha, lvl: 3 },
             { tag: "4. सूक्ष्म", p: active5.sookshma, lvl: 4 },
             { tag: "5. प्राण", p: active5.prana, lvl: 5 },
-          ].map(({ tag, p, lvl }) => (
+          ].filter((entry): entry is typeof entry & { p: DashaPeriod } => Boolean(entry.p)).map(({ tag, p, lvl }) => (
             <button
               key={tag}
               type="button"
               onClick={() => {
+                if (!active5.mahadasha) return;
                 setSelectedMD(active5.mahadasha);
-                if (lvl >= 2) setSelectedAD(active5.antardasha);
-                if (lvl >= 3) setSelectedPD(active5.pratyantardasha);
-                if (lvl >= 4) setSelectedSD(active5.sookshma);
+                setSelectedAD(lvl >= 2 ? active5.antardasha ?? null : null);
+                setSelectedPD(lvl >= 3 ? active5.pratyantardasha ?? null : null);
+                setSelectedSD(lvl >= 4 ? active5.sookshma ?? null : null);
                 setLevel(lvl as 1 | 2 | 3 | 4 | 5);
               }}
               className="p-2 rounded-lg border transition-all text-left group"
@@ -375,7 +397,7 @@ export function VimshottariFiveLevelExplorer({
         {currentPeriods.map((period, index) => {
           const color = LORD_COLOR[period.lord];
           const isCurrentActive = period.isActive;
-          const isPassed = period.endDate.getTime() < Date.now();
+          const isPassed = period.endDate.getTime() < asOfMs;
 
           return (
             <div

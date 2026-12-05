@@ -192,7 +192,7 @@ const REPORT_EDITION_LABEL: Record<ReportOptions["type"], string> = {
 
 
 export default function ReportPage() {
-  const { chart: contextChart, loading, hasUserChart } = useUserChart();
+  const { chart: contextChart, loading } = useUserChart();
   const [savedCharts, setSavedCharts] = useState<SavedChartSummary[]>([]);
   const { userTier: cachedTier, isAdmin } = useUserTier();
   const fullAccess = isFullAccessEnabled();
@@ -211,6 +211,8 @@ export default function ReportPage() {
   const [copied, setCopied]           = useState(false);
   const [latestPalmSessionId, setLatestPalmSessionId] = useState<string | null>(null);
 
+  // URL parameters are applied after hydration so chart calculation never reads browser state during SSR.
+  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     supabase.auth.getUser().then((res: { data: { user: { email?: string | null } | null } }) => {
       if (res?.data?.user?.email) setCurrentUserEmail(res.data.user.email);
@@ -251,6 +253,7 @@ export default function ReportPage() {
       }
     }
   }, []);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   useEffect(() => {
     const loadLatestPalmSession = async () => {

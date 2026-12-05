@@ -78,11 +78,9 @@ function ActiveCard({
           {label}
         </p>
         <DashaProgressCapsule
-          planet={period.lord}
-          startYear={new Date(period.startDate).getFullYear()}
-          endYear={new Date(period.endDate).getFullYear()}
-          exactStartDate={period.startDate}
-          exactEndDate={period.endDate}
+          start={period.startDate}
+          end={period.endDate}
+          label={`${tp(period.lord)} ${label}`}
         />
       </div>
       <div className="flex items-center gap-3.5">

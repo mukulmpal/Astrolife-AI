@@ -46,7 +46,6 @@ export function DashaProgressCapsule({
   const remainingMs = hasValidDates ? Math.max(0, endDate.getTime() - now.getTime()) : 0;
   const remainingDays = hasValidDates ? Math.ceil(remainingMs / (1000 * 60 * 60 * 24)) : Number.NaN;
   const elapsedDays = hasValidDates ? Math.floor(elapsedMs / (1000 * 60 * 60 * 24)) : 0;
-  const totalDays = hasValidDates ? Math.round(totalMs / (1000 * 60 * 60 * 24)) : 0;
 
   const remainingStr = formatRemainingTime(remainingDays);
 

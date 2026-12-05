@@ -5,7 +5,8 @@
 // Synthesized for ANY unique birth chart (Lagna, Moon, Nakshatra, Dashas, Gochar)
 // ============================================================================
 
-import type { ChartData } from "./calculations";
+import { RASHIS, type ChartData, type PlanetData } from "./calculations";
+import { resolveActiveDashaPeriods } from "./dasha";
 import { detectYogas } from "./yogas";
 import { buildJaiminiChart } from "./jaimini";
 import { calculateTransitRippleData } from "./transit-ripple/transit-calculator";
@@ -537,23 +538,19 @@ export function generateMasterKundliDossier(chart: ChartData): MasterDossierResu
   const name = chart.name || "Seeker";
 
   // Helper for resilient planet data access
-  const getPData = (pName: string): any => {
+  const getPData = (pName: string): PlanetData | undefined => {
     if (!p) return undefined;
     if (p[pName]) return p[pName];
     if (p[pName.toLowerCase()]) return p[pName.toLowerCase()];
-    const entry = Object.entries(p).find(
-      ([k, v]: [string, any]) =>
-        k.toLowerCase() === pName.toLowerCase() ||
-        (v?.name && String(v.name).toLowerCase() === pName.toLowerCase()) ||
-        (v?.planet && String(v.planet).toLowerCase() === pName.toLowerCase())
-    );
+    const entry = Object.entries(p).find(([key]) => key.toLowerCase() === pName.toLowerCase());
     return entry ? entry[1] : undefined;
   };
 
   // Lagna Resolution
   const resolveLagna = (): { rashiName: string; lagnaNum: number } => {
     if (typeof chart.lagnaRashi === "string" && chart.lagnaRashi.trim()) {
-      const idx = RASHIS.indexOf(chart.lagnaRashi.trim() as any);
+      const rashi = chart.lagnaRashi.trim();
+      const idx = RASHIS.findIndex((name) => name === rashi);
       return { rashiName: chart.lagnaRashi.trim(), lagnaNum: idx >= 0 ? idx : 0 };
     }
     if (typeof chart.lagnaNum === "number") {
@@ -572,7 +569,7 @@ export function generateMasterKundliDossier(chart: ChartData): MasterDossierResu
   };
 
   const { rashiName: lagnaRashiName, lagnaNum: resolvedLagnaNum } = resolveLagna();
-  const lagnaLord = chart.lagnaLord || SIGN_LORDS[lagnaRashiName] || "Mars";
+  const lagnaLord = SIGN_LORDS[lagnaRashiName] || "Mars";
   const lagnaLordData = getPData(lagnaLord);
   const lagnaLordPlacement = lagnaLordData
     ? `${HOUSE_NAMES_HINDI[lagnaLordData.house] || `House ${lagnaLordData.house}`} (${SIGN_NAMES_HINDI[lagnaLordData.sign] || lagnaLordData.sign})`
@@ -680,17 +677,17 @@ export function generateMasterKundliDossier(chart: ChartData): MasterDossierResu
       nakshatra: pl?.nakshatra || "—",
       pada: pl?.pada || 1,
       retrograde: pl?.retrograde || false,
-      combust: pl?.combust || false,
+      combust: Boolean((pl as (PlanetData & { combust?: boolean }) | undefined)?.combust),
       charaKaraka,
       specialNotes,
     };
   });
 
   // ── 3. DYNAMIC YOGAS DETECTION ──────────────────────────────────────────────
-  const rawYogas = detectYogas(chart.planets as any, resolvedLagnaNum, "elite");
+  const rawYogas = detectYogas(chart.planets, resolvedLagnaNum, "elite");
   const presentYogas = rawYogas.filter((y) => y.present && !y.isDosha);
 
-  let keyYogas = presentYogas.slice(0, 4).map((y) => ({
+  const keyYogas = presentYogas.slice(0, 4).map((y) => ({
     name: y.name,
     sanskritName: `${y.name} योग`,
     type: `${y.category} (${y.rare ? "दुर्लभ राजयोग" : "अत्यंत शुभ योग"})`,
@@ -786,24 +783,27 @@ export function generateMasterKundliDossier(chart: ChartData): MasterDossierResu
   ];
 
   // ── 6. DASHA TIMELINE ───────────────────────────────────────────────────────
-  const activeMD = chart.dashas?.find((d) => d.active) || chart.dashas?.[0];
-  const activeAD = chart.antardasha?.find((a) => a.active) || chart.antardasha?.[0];
+  const dashaAsOf = new Date();
+  const dashaResolution = resolveActiveDashaPeriods({ mahadashas: chart.dashas, antardashas: chart.antardasha, asOf: dashaAsOf });
+  const activeMD = dashaResolution.mahadasha;
+  const activeAD = dashaResolution.antardasha;
 
   const allAntardashas = (chart.antardasha || []).map((ad) => ({
     planet: PLANET_NAMES_HINDI[ad.planet] || ad.planet,
     startDate: ad.start ? formatDateIndian(ad.start) : "—",
     endDate: ad.end ? formatDateIndian(ad.end) : "—",
-    isActive: Boolean(ad.active),
+    isActive: Number.isFinite(new Date(ad.start).getTime()) && Number.isFinite(new Date(ad.end).getTime()) &&
+      dashaAsOf.getTime() >= new Date(ad.start).getTime() && dashaAsOf.getTime() < new Date(ad.end).getTime(),
   }));
 
-  const mdPlanet = activeMD?.planet || "Mars";
-  const adPlanet = activeAD?.planet || "Mars";
+  const mdPlanet = activeMD?.planet || "Unavailable";
+  const adPlanet = activeAD?.planet || "Unavailable";
 
   const mdHindi = PLANET_NAMES_HINDI[mdPlanet] || mdPlanet;
   const adHindi = PLANET_NAMES_HINDI[adPlanet] || adPlanet;
 
   // Find upcoming golden phase
-  const futureADs = (chart.antardasha || []).filter((ad) => !ad.active);
+  const futureADs = (chart.antardasha || []).filter((ad) => new Date(ad.start).getTime() > dashaAsOf.getTime());
   const goldenAD = futureADs.find((ad) => ["Venus", "Jupiter", "Mercury"].includes(ad.planet)) || futureADs[0];
 
   const goldenADPlanet = goldenAD ? (PLANET_NAMES_HINDI[goldenAD.planet] || goldenAD.planet) : "शुभ अंतर्दशा";
@@ -816,7 +816,9 @@ export function generateMasterKundliDossier(chart: ChartData): MasterDossierResu
     activeMahadashaSpan: `${activeMD?.start ? formatDateIndian(activeMD.start) : "आरंभ"} से ${activeMD?.end ? formatDateIndian(activeMD.end) : "पूर्णता"} तक`,
     activeAntardasha: `${adHindi} अंतर्दशा`,
     activeAntardashaSpan: `${activeAD?.start ? formatDateIndian(activeAD.start) : "वर्तमान"} से ${activeAD?.end ? formatDateIndian(activeAD.end) : "समाप्ति"} तक`,
-    currentPhaseInsight: `वर्तमान में सक्रिय ${mdHindi} की महादशा में ${adHindi} की अंतर्दशा आपके जीवन में एक अत्यंत तीव्र और निर्णायक ऊर्जा चक्र संचालित कर रही है। यह समय निष्क्रिय बैठने का नहीं, बल्कि अपने कौशल, संकल्प और सामर्थ्य को केंद्रित करके ठोस धरातल पर परिणाम हासिल करने का है।`,
+    currentPhaseInsight: activeMD && activeAD
+      ? `वर्तमान में सक्रिय ${mdHindi} की महादशा में ${adHindi} की अंतर्दशा आपके जीवन में एक अत्यंत तीव्र और निर्णायक ऊर्जा चक्र संचालित कर रही है। यह समय निष्क्रिय बैठने का नहीं, बल्कि अपने कौशल, संकल्प और सामर्थ्य को केंद्रित करके ठोस धरातल पर परिणाम हासिल करने का है।`
+      : "इस तिथि पर सक्रिय महादशा या अंतर्दशा उपलब्ध नहीं है।",
     upcomingGoldenPhaseTitle: `आगामी स्वर्णिम मोड़: ${goldenADPlanet} अंतर्दशा काल`,
     upcomingGoldenPhaseWindow: goldenADWindow,
     upcomingGoldenPhaseInsight: `यह आगामी कालखंड जीवन में बौद्धिक विस्तार, सुख-साधनों की वृद्धि, प्रतिष्ठा में उछाल और पूर्व में की गई तपस्या के ठोस फल प्राप्त करने का स्वर्णिम समय साबित होगा।`,
@@ -971,10 +973,8 @@ export function generateMasterKundliDossier(chart: ChartData): MasterDossierResu
   const marsHindi = PLANET_NAMES_HINDI["Mars"];
   const mercHindi = PLANET_NAMES_HINDI["Mercury"];
   const jupHindi = PLANET_NAMES_HINDI["Jupiter"];
-  const venHindi = PLANET_NAMES_HINDI["Venus"];
   const satHindi = PLANET_NAMES_HINDI["Saturn"];
   const rahuHindi = PLANET_NAMES_HINDI["Rahu"];
-  const ketuHindi = PLANET_NAMES_HINDI["Ketu"];
 
   const storytellingChapters: StorytellingChapter[] = [
     // ── CHAPTER 1 ─────────────────────────────────────────────────────────────

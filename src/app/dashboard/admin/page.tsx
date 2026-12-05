@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useMemo } from "react";
+import { useCallback, useEffect, useState, useMemo } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { isAdminUser } from "@/lib/access";
 import { calculateChart, type ChartData } from "@/lib/astro-engine/calculations";
@@ -16,7 +16,6 @@ import {
 } from "@/lib/report-package-client";
 import Link from "next/link";
 import {
-  Shield,
   ShieldAlert,
   Sparkles,
   Search,
@@ -30,7 +29,6 @@ import {
   User,
   MapPin,
   Calendar,
-  Compass,
   CheckCircle2,
   Filter,
   X,
@@ -121,23 +119,23 @@ export default function AdminPage() {
 
   // Data states
   const [chatMessages, setChatMessages] = useState<ChatItem[]>([]);
-  const [chatLoading, setChatLoading] = useState(false);
+  const [chatLoading, setChatLoading] = useState(true);
   const [chatSearch, setChatSearch] = useState("");
   const [chatAgentFilter, setChatAgentFilter] = useState("all");
   const [expandedChatId, setExpandedChatId] = useState<string | null>(null);
 
   const [kundlis, setKundlis] = useState<KundliItem[]>([]);
-  const [kundliLoading, setKundliLoading] = useState(false);
+  const [kundliLoading, setKundliLoading] = useState(true);
   const [kundliSearch, setKundliSearch] = useState("");
 
   const [users, setUsers] = useState<UserRecord[]>([]);
-  const [usersLoading, setUsersLoading] = useState(false);
+  const [usersLoading, setUsersLoading] = useState(true);
   const [userSearch, setUserSearch] = useState("");
   const [updatingUserId, setUpdatingUserId] = useState<string | null>(null);
 
   // Report Audit states
   const [reportLogs, setReportLogs] = useState<ReportAuditRecord[]>([]);
-  const [reportsLoading, setReportsLoading] = useState(false);
+  const [reportsLoading, setReportsLoading] = useState(true);
   const [reportSearch, setReportSearch] = useState("");
   const [reportTypeFilter, setReportTypeFilter] = useState<string>("all");
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
@@ -149,10 +147,10 @@ export default function AdminPage() {
 
   const [toast, setToast] = useState<{ message: string; type: "success" | "error" } | null>(null);
 
-  const showToast = (message: string, type: "success" | "error" = "success") => {
+  const showToast = useCallback((message: string, type: "success" | "error" = "success") => {
     setToast({ message, type });
     setTimeout(() => setToast(null), 3500);
-  };
+  }, []);
 
   const handleDownloadPackageDossier = async (chart: ChartData, pkgId: string, pkgTitle: string) => {
     setGeneratingDossierKey(pkgId);
@@ -198,8 +196,7 @@ export default function AdminPage() {
   }, []);
 
   // 2. Load Chats
-  const loadChats = async () => {
-    setChatLoading(true);
+  const loadChats = useCallback(async () => {
     try {
       const res = await fetch("/api/admin/chat-history?limit=250");
       const data = await res.json();
@@ -213,11 +210,10 @@ export default function AdminPage() {
     } finally {
       setChatLoading(false);
     }
-  };
+  }, [showToast]);
 
   // 3. Load Kundlis
-  const loadKundlis = async () => {
-    setKundliLoading(true);
+  const loadKundlis = useCallback(async () => {
     try {
       const res = await fetch("/api/admin/charts?limit=250");
       const data = await res.json();
@@ -231,11 +227,10 @@ export default function AdminPage() {
     } finally {
       setKundliLoading(false);
     }
-  };
+  }, [showToast]);
 
   // 4. Load Users
-  const loadUsers = async () => {
-    setUsersLoading(true);
+  const loadUsers = useCallback(async () => {
     try {
       const res = await fetch("/api/admin/users");
       const data = await res.json();
@@ -249,11 +244,10 @@ export default function AdminPage() {
     } finally {
       setUsersLoading(false);
     }
-  };
+  }, [showToast]);
 
   // 5. Load Report Audit Logs
-  const loadReports = async () => {
-    setReportsLoading(true);
+  const loadReports = useCallback(async () => {
     try {
       const res = await fetch("/api/admin/reports?limit=250");
       const data = await res.json();
@@ -267,8 +261,10 @@ export default function AdminPage() {
     } finally {
       setReportsLoading(false);
     }
-  };
+  }, [showToast]);
 
+  // This effect starts auth-gated network requests; their state updates happen after the fetch promises settle.
+  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     if (authorized) {
       loadChats();
@@ -276,7 +272,8 @@ export default function AdminPage() {
       loadUsers();
       loadReports();
     }
-  }, [authorized]);
+  }, [authorized, loadChats, loadKundlis, loadUsers, loadReports]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const handleCopyCode = (code: string) => {
     try {
@@ -485,10 +482,19 @@ export default function AdminPage() {
           </span>
           <button
             onClick={() => {
-              if (activeTab === "chats") loadChats();
-              else if (activeTab === "kundlis") loadKundlis();
-              else if (activeTab === "users") loadUsers();
-              else loadReports();
+              if (activeTab === "chats") {
+                setChatLoading(true);
+                loadChats();
+              } else if (activeTab === "kundlis") {
+                setKundliLoading(true);
+                loadKundlis();
+              } else if (activeTab === "users") {
+                setUsersLoading(true);
+                loadUsers();
+              } else {
+                setReportsLoading(true);
+                loadReports();
+              }
               showToast("Data refreshed!");
             }}
             style={{
@@ -1908,7 +1914,7 @@ export default function AdminPage() {
                                   win.document.write(html);
                                   win.document.close();
                                 }
-                              } catch (err) {
+                              } catch {
                                 showToast("Error generating preview", "error");
                               }
                             }}

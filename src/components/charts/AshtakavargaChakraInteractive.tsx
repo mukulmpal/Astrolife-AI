@@ -179,7 +179,7 @@ export function AshtakavargaChakraInteractive({
 
           {/* Center Hub */}
           <circle cx={cx} cy={cy} r={innerR - 6} fill="url(#centerGlow)" stroke="rgba(184, 134, 11, 0.4)" strokeWidth="2" />
-          <text x={cx} y={cy - 28} textAnchor="middle" fontSize="10" letterSpacing="1.5" textTransform="uppercase" fill="#C8A030" fontWeight="700">
+          <text x={cx} y={cy - 28} textAnchor="middle" fontSize="10" letterSpacing="1.5" fill="#C8A030" fontWeight="700">
             SARVASHTAKAVARGA
           </text>
           <text x={cx} y={cy + 8} textAnchor="middle" fontSize="38" fontWeight="800" fill="#1A1A1A" fontFamily="Cormorant Garamond, serif">

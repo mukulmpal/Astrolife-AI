@@ -4,7 +4,6 @@
 // 3-Layer Dasha Audit, Birth Star Quality Profile, and Deterministic Rule Trace.
 
 import {
-  NAKSHATRA_DATA,
   getNakshatraById,
   type NakshatraData,
   type ParyayaType,
@@ -16,7 +15,7 @@ import {
   type SupportedAyanamsha,
 } from "./ayanamsa-config";
 import type { ChartData } from "./calculations";
-import type { DashaLord } from "./dasha";
+import { resolveActiveDashaPeriods, type DashaLord } from "./dasha";
 
 // ── Classical 9 Taras Master Data ────────────────────────────────────────────
 
@@ -231,7 +230,7 @@ export interface FullNavtaraIntelligence {
 
 // ── Pure Deterministic Math Helpers ──────────────────────────────────────────
 
-export function getPlanetLon(p: any): number {
+export function getPlanetLon(p: { lon?: number; longitude?: number } | null | undefined): number {
   return typeof p?.lon === "number" ? p.lon : (typeof p?.longitude === "number" ? p.longitude : 0);
 }
 
@@ -587,7 +586,6 @@ export function auditDashaNavtara(
     const adData = chart.planets[currentAD];
     const adCoord = resolveNakshatraCoordinate(getPlanetLon(adData), jd, ayanamsa);
     const adNak = adCoord.nakshatra;
-    const adCountedPos = calculateCountedPosition(birthNakshatraId, adNak.id);
     const adTaraNum = calculateTaraNumber(birthNakshatraId, adNak.id);
     const adTara = CLASSICAL_TARAS[adTaraNum];
     const isADConcern = [3, 5, 7].includes(adTaraNum);
@@ -643,7 +641,8 @@ export function auditDashaNavtara(
 export function runNavtaraIntelligence(
   chart: ChartData,
   ayanamsa: SupportedAyanamsha = "Lahiri_Chitrapaksha",
-  thresholdArcMin = 15
+  thresholdArcMin = 15,
+  asOf: Date = new Date()
 ): FullNavtaraIntelligence {
   const ruleTraces: RuleTraceItem[] = [];
 
@@ -700,8 +699,13 @@ export function runNavtaraIntelligence(
 
   // 5. Audit Current Active Dasha if available
   let dashaAudit: DashaNavtaraAudit | undefined;
-  const activeMD = chart.dashas?.find((d) => d.active)?.planet as DashaLord | undefined;
-  const activeAD = chart.antardasha?.find((a) => a.active)?.planet as DashaLord | undefined;
+  const dashaResolution = resolveActiveDashaPeriods({
+    mahadashas: chart.dashas,
+    antardashas: chart.antardasha,
+    asOf,
+  });
+  const activeMD = dashaResolution.mahadasha?.planet as DashaLord | undefined;
+  const activeAD = dashaResolution.antardasha?.planet as DashaLord | undefined;
 
   if (activeMD) {
     try {

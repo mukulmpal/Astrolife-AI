@@ -24,20 +24,16 @@
 
 import type { ChartData } from "../../astro-engine/calculations";
 import { calculateAshtakavarga } from "../../astro-engine/ashtakavarga";
-import { runAstroVastuHitEngine } from "../../astro-engine/astro-vastu-hit-engine";
 import { calculateKunda } from "../../astro-engine/birth-rectification-engine";
 import type { PackageDossierOptions } from "../package-dossier-html-generator";
 import { getAkvHouseSav, getActiveDashaState, getGenderLateralizationSafe, getPlanetLon, getSeekerAge, resolveGender } from "../dossier-shared-helpers";
 import {
-  ALL_RASHIS,
   ALL_NAKSHATRAS,
-  RASHI_LORDS,
   getPlanetaryDignity,
   getSignLord,
   ordinal,
   signFromHouse,
   withArticle,
-  renderHumanImpactCardHtml
 } from "../../astro/human-translator";
 
 const SIGN_NAMES = [
@@ -71,54 +67,6 @@ function escapeHtml(str: string): string {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#039;");
-}
-
-function computeClassicalDignity(planet: string, sign: string, lon: number): string {
-  const deg = lon % 30;
-  if (planet === "Sun" && sign === "Aries" && deg <= 10) return "Param Uchcha (Deep Exalted)";
-  if (planet === "Sun" && sign === "Aries") return "Uchcha (Exalted)";
-  if (planet === "Sun" && sign === "Libra") return "Neecha (Debilitated)";
-  if (planet === "Sun" && sign === "Leo" && deg <= 20) return "Moolatrikona";
-  if (planet === "Sun" && sign === "Leo") return "Swakshetra (Own House)";
-
-  if (planet === "Moon" && sign === "Taurus" && deg <= 3) return "Param Uchcha (Deep Exalted)";
-  if (planet === "Moon" && sign === "Taurus") return "Uchcha (Exalted)";
-  if (planet === "Moon" && sign === "Scorpio") return "Neecha (Debilitated)";
-  if (planet === "Moon" && sign === "Cancer") return "Swakshetra (Own House)";
-
-  if (planet === "Mars" && sign === "Capricorn" && deg <= 28) return "Param Uchcha (Deep Exalted)";
-  if (planet === "Mars" && sign === "Capricorn") return "Uchcha (Exalted)";
-  if (planet === "Mars" && sign === "Cancer") return "Neecha (Debilitated)";
-  if (planet === "Mars" && (sign === "Aries" || sign === "Scorpio")) return "Swakshetra (Own House)";
-
-  if (planet === "Mercury" && sign === "Virgo" && deg <= 15) return "Param Uchcha (Deep Exalted)";
-  if (planet === "Mercury" && sign === "Virgo") return "Uchcha (Exalted)";
-  if (planet === "Mercury" && sign === "Pisces") return "Neecha (Debilitated)";
-  if (planet === "Mercury" && sign === "Gemini") return "Swakshetra (Own House)";
-
-  if (planet === "Jupiter" && sign === "Cancer" && deg <= 5) return "Param Uchcha (Deep Exalted)";
-  if (planet === "Jupiter" && sign === "Cancer") return "Uchcha (Exalted)";
-  if (planet === "Jupiter" && sign === "Capricorn") return "Neecha (Debilitated)";
-  if (planet === "Jupiter" && (sign === "Sagittarius" || sign === "Pisces")) return "Swakshetra (Own House)";
-
-  if (planet === "Venus" && sign === "Pisces" && deg <= 27) return "Param Uchcha (Deep Exalted)";
-  if (planet === "Venus" && sign === "Pisces") return "Uchcha (Exalted)";
-  if (planet === "Venus" && sign === "Virgo") return "Neecha (Debilitated)";
-  if (planet === "Venus" && (sign === "Taurus" || sign === "Libra")) return "Swakshetra (Own House)";
-
-  if (planet === "Saturn" && sign === "Libra" && deg <= 20) return "Param Uchcha (Deep Exalted)";
-  if (planet === "Saturn" && sign === "Libra") return "Uchcha (Exalted)";
-  if (planet === "Saturn" && sign === "Aries") return "Neecha (Debilitated)";
-  if (planet === "Saturn" && (sign === "Capricorn" || sign === "Aquarius")) return "Swakshetra (Own House)";
-
-  if (planet === "Rahu" && (sign === "Taurus" || sign === "Gemini")) return "Uchcha (Exalted)";
-  if (planet === "Rahu" && sign === "Virgo") return "Moolatrikona";
-  if (planet === "Ketu" && (sign === "Scorpio" || sign === "Sagittarius")) return "Uchcha (Exalted)";
-  if (planet === "Ketu" && sign === "Pisces") return "Moolatrikona";
-
-  const lord = SIGN_LORDS[sign];
-  if (lord === planet) return "Swakshetra (Own House)";
-  return "Mitra Rashi (Friendly Sign)";
 }
 
 function renderNorthIndianSvg(
@@ -196,8 +144,6 @@ export function generateSpaceDestinyDossierHTML(
   const moonNakshatra = moonPlanet?.nakshatra || "Ashwini";
 
   const resolvedGender = resolveGender(options, chart);
-  const subjectGender = resolvedGender || "neutral";
-  const isFemale = resolvedGender === "female";
   const genderLabel =
     resolvedGender === "female"
       ? "Female Gender Polarity Confirmed"
@@ -254,12 +200,6 @@ export function generateSpaceDestinyDossierHTML(
   const transitCycleStr = `${nowYear}–${nextYear}`;
 
   // Engine Calculations
-  let vastuDossier: ReturnType<typeof runAstroVastuHitEngine>;
-  try {
-    vastuDossier = runAstroVastuHitEngine(chart);
-  } catch {
-    vastuDossier = null;
-  }
 
   let kundaData: ReturnType<typeof calculateKunda>;
   try {
@@ -270,9 +210,10 @@ export function generateSpaceDestinyDossierHTML(
 
   const lateral = getGenderLateralizationSafe(resolvedGender);
 
+  const satPiscesHouse = ((11 - lagnaNum + 12) % 12) + 1;
   let savPiscesBindus = 28;
   try {
-    const av = calculateAshtakavarga(chart.planets as any, chart.lagnaNum);
+    const av = calculateAshtakavarga(chart.planets, chart.lagnaNum);
     const houseSav = getAkvHouseSav(av, lagnaNum);
     savPiscesBindus = houseSav[satPiscesHouse - 1] || 28;
   } catch {
@@ -280,18 +221,17 @@ export function generateSpaceDestinyDossierHTML(
   }
 
   const jupCancerHouse = ((3 - lagnaNum + 12) % 12) + 1;
-  const satPiscesHouse = ((11 - lagnaNum + 12) % 12) + 1;
   const moonSignIdx = moonPlanet?.sign ? SIGN_NAMES.indexOf(moonPlanet.sign) : 4;
   const satFromMoon = ((11 - moonSignIdx + 12) % 12) + 1;
   const rahuAquariusHouse = ((10 - lagnaNum + 12) % 12) + 1;
   const ketuLeoHouse = ((4 - lagnaNum + 12) % 12) + 1;
 
   const dashaState = getActiveDashaState(chart);
-  const activeDasha = dashaState.activeDasha || "Rahu";
-  const activeAntar = dashaState.activeAntar || "Jupiter";
+  const activeDasha = dashaState.activeDasha || "Unavailable";
+  const activeAntar = dashaState.activeAntar || "Unavailable";
 
   // Dynamic Kunda trinal check
-  const moonLord = (chart.planets as any)?.["Moon"]?.nakshatraLord || "Moon";
+  const moonLord = chart.planets.Moon?.nakshatraLord || "Moon";
   const moonLon = getPlanetLon(moonPlanet);
   const kundaIdx = ALL_NAKSHATRAS.findIndex(n => n.toLowerCase() === (kundaData.kundaNakshatra || "").toLowerCase());
   const moonNakIdx = ALL_NAKSHATRAS.findIndex(n => n.toLowerCase() === (moonNakshatra || "").toLowerCase());
@@ -333,7 +273,6 @@ export function generateSpaceDestinyDossierHTML(
   }).join("\n");
 
   const tenthSign = signFromHouse(lagnaRashi, 10);
-  const tenthOcc = occupantsInHouse(10);
   const seventhSign = signFromHouse(lagnaRashi, 7);
   const seventhOcc = occupantsInHouse(7);
   const rahuP = chart.planets?.["Rahu"];
@@ -1419,7 +1358,7 @@ body {
         <tr>
           <td><strong>Natal Moon Nakshatra</strong></td>
           <td><strong>${moonNakshatra}</strong></td>
-          <td>Natal Moon Star Sovereign: ${(chart.planets as any)?.["Moon"]?.nakshatraLord || "Primary Luminary"}</td>
+          <td>Natal Moon Star Sovereign: ${chart.planets.Moon?.nakshatraLord || "Primary Luminary"}</td>
         </tr>
         <tr>
           <td><strong>Mathematical Concurrence</strong></td>

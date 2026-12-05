@@ -10,16 +10,11 @@
 import React, { useState } from "react";
 import type { PillarNarrativeData } from "@/lib/astro-engine/pillar-narrative-engine";
 import {
-  BookOpen,
-  Sparkles,
   Copy,
   Check,
-  Compass,
-  ArrowRight,
   ShieldCheck,
   ChevronDown,
   ChevronUp,
-  Clock,
   Calendar,
 } from "lucide-react";
 

@@ -24,19 +24,15 @@
 import type { ChartData } from "../../astro-engine/calculations";
 import type { PackageDossierOptions } from "../package-dossier-html-generator";
 import { getActiveDashaState, getGenderLateralizationSafe, getSeekerAge, resolveGender } from "../dossier-shared-helpers";
-import { calculatePanchang, type PanchangResult } from "../../astro-engine/panchang";
-import { scanAuspiciousMuhurats, type MuhuratWindow } from "../../astro-engine/muhurat";
 import {
   ALL_NAKSHATRAS,
   TARA_NAMES,
   ALL_RASHIS,
-  RASHI_LORDS,
   calculateTaraBala,
   getPlanetHousesOwned,
   getSignLord,
   houseFromLagna,
   ordinal,
-  renderHumanImpactCardHtml,
   signFromHouse
 } from "../../astro/human-translator";
 
@@ -86,7 +82,7 @@ function renderNorthIndianChart(
     if (!pd) continue;
     const abbr = PLANET_ABBR[name] || name.slice(0, 2);
     const house = pd.house >= 1 && pd.house <= 12 ? pd.house : 1;
-    const isRet = pd.retrograde || (pd as any).isRetrograde;
+    const isRet = pd.retrograde;
     houseContents[house].push(abbr + (isRet ? "(R)" : ""));
   }
 
@@ -125,13 +121,9 @@ export function generateGoldenMuhuratDossierHTML(
   const subjectName = escapeHtml(options.customerName || chart.name || "Sacred Seeker");
   const orderId = escapeHtml(options.orderId || `MUH_${Date.now().toString(36).toUpperCase()}`);
   const paymentId = escapeHtml(options.paymentId || `PAY_${Date.now().toString(36).toUpperCase()}`);
-  const isSample = Boolean(options.isSample);
 
   const birthDate = chart.dob || "Recorded";
-  const birthTime = chart.tob || "12:00";
   const birthCity = escapeHtml(chart.city || "New Delhi");
-  const lat = chart.lat !== undefined ? Number(chart.lat).toFixed(4) : "28.6139";
-  const lon = chart.lon !== undefined ? Number(chart.lon).toFixed(4) : "77.2090";
 
   const lagnaRashi = chart.lagnaRashi || SIGN_NAMES[chart.lagnaNum || 0] || "Aries";
   const lagnesh = SIGN_LORDS[lagnaRashi] || "Mars";
@@ -145,8 +137,8 @@ export function generateGoldenMuhuratDossierHTML(
   const seekerAgeStr = typeof seekerAge === "number" ? `${seekerAge} years` : "Recorded";
 
   const dashaState = getActiveDashaState(chart);
-  const activeDasha = dashaState.activeDasha || "Jupiter";
-  const activeAntar = dashaState.activeAntar || "Saturn";
+  const activeDasha = dashaState.activeDasha || "Unavailable";
+  const activeAntar = dashaState.activeAntar || "Unavailable";
 
   const LAGNESH_SOVEREIGN_DAY: Record<string, { day: string; rahuKaal: string }> = {
     Sun: { day: "Sunday", rahuKaal: "04:30 PM to 06:00 PM" },
@@ -376,29 +368,6 @@ export function generateGoldenMuhuratDossierHTML(
       <td><span class="badge-auspicious">${d.tb.taraName} Tara (Pass)</span></td>
       <td><strong>${d.baseScore} / 100</strong></td>
     </tr>`).join("\n");
-
-  // Calculate live Panchang anchor
-  let panchang: PanchangResult;
-  try {
-    panchang = calculatePanchang(new Date("2026-11-24T12:00:00Z"), 5.5, Number(lat), Number(lon));
-  } catch {
-    panchang = {} as any;
-  }
-
-  // Scan realistic upcoming auspicious windows
-  let businessWindows: MuhuratWindow[] = [];
-  try {
-    businessWindows = scanAuspiciousMuhurats({
-      category: "business",
-      startDate: new Date("2026-12-01T00:00:00Z"),
-      daysToScan: 60,
-      tz: 5.5,
-      location: { lat: Number(lat), lon: Number(lon) },
-      natalMoonNakshatra: nakshatra
-    });
-  } catch {
-    businessWindows = [];
-  }
 
   const headerRail = (sectionTitle: string) => `
     <header class="header-rail">

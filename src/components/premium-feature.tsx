@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { isBillingEnforced, isFullAccessEnabled, canAccessTier, SubscriptionTier } from "@/lib/access";
+import { isBillingEnforced, isFullAccessEnabled, canAccessTier } from "@/lib/access";
 import { useUserTier } from "@/context/ChartContext";
 
 type PremiumFeatureProps = {

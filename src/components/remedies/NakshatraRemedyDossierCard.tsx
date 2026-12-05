@@ -10,9 +10,6 @@ import {
   Sparkles,
   HeartHandshake,
   AlertTriangle,
-  Flame,
-  Clock,
-  Compass,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -531,7 +528,7 @@ export function NakshatraRemedyDossierCard({
               <div style={{ display: "grid", gap: 10 }}>
                 {tr.house6PlantRemedies.map((p, idx) => (
                   <div key={idx} style={{ background: "#FFFFFF", padding: "12px 16px", borderRadius: 10, border: "1px solid rgba(0,0,0,0.06)", fontSize: 13 }}>
-                    <strong>{p.planet} ke liye:</strong> {p.plantName} {p.alternative ? `(ya ${p.alternative})` : ""} — {p.careInstructionsHinglish}
+                    <strong>{p.planet} ke liye:</strong> {p.plantName} — {p.careInstructionsHinglish}
                   </div>
                 ))}
               </div>
@@ -573,7 +570,7 @@ export function NakshatraRemedyDossierCard({
               <div style={{ display: "grid", gap: 10 }}>
                 {tr.house12DonationRemedies.map((d, idx) => (
                   <div key={idx} style={{ background: "#FFFFFF", padding: "12px 16px", borderRadius: 10, border: "1px solid rgba(0,0,0,0.06)", fontSize: 13 }}>
-                    <strong>{d.planet} ({d.targetCategory}):</strong> {d.donationTypeHinglish} <em>({d.spiritualMeaningHinglish})</em>
+                    <strong>{d.planet} ({d.targetCategory}):</strong> {d.donationTypeHinglish} <em>({d.warningHinglish})</em>
                   </div>
                 ))}
               </div>

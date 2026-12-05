@@ -531,17 +531,13 @@ export function getNavamshaAnalysis(d9: DivChart): string[] {
 
   // 7th House (Kalatra Bhava) in D-9
   const seventhSignNum = md(d9.lagnaNum + 6, 12);
-  const seventhSign = SIGNS[seventhSignNum];
   const seventhLord = VARGA_RASHI_LORDS[seventhSignNum] || "Mars";
   const seventhLordPlanet = d9.planets.find(p => p.planet === seventhLord);
   const seventhPlanets = d9.planets.filter(p => p.house === 7);
-  const lagnaPlanets = d9.planets.filter(p => p.house === 1);
 
   // Key Grahas in D-9
   const ven  = d9.planets.find(p => p.planet === "Venus");
   const jup  = d9.planets.find(p => p.planet === "Jupiter");
-  const moon = d9.planets.find(p => p.planet === "Moon");
-  const sun  = d9.planets.find(p => p.planet === "Sun");
   const mars = d9.planets.find(p => p.planet === "Mars");
   const sat  = d9.planets.find(p => p.planet === "Saturn");
   const rahu = d9.planets.find(p => p.planet === "Rahu");
@@ -1074,7 +1070,6 @@ export function getSpecialFindings(allCharts: DivChart[]): SpecialFinding[] {
 
   // Bhavartha Ratnakara: Parental Absence / Custody Struggle
   if(d1) {
-    const p4 = d1.planets.find(p=>p.house===4);
     const p9 = d1.planets.find(p=>p.house===9);
     const sun = d1.planets.find(p=>p.planet==="Sun");
     const sat = d1.planets.find(p=>p.planet==="Saturn");

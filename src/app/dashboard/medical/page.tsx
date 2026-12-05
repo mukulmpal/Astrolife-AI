@@ -5,6 +5,7 @@ import { engineIntros } from "@/data/engine-intros";
 import { useUserChart } from "@/lib/user-chart";
 import { isAdminUser, isEliteEmail } from "@/lib/access";
 import { createClient } from "@/lib/supabase/client";
+import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 import {
   calculateMedical,
   NAKSHATRA_DISEASE_BOOK,
@@ -66,14 +67,6 @@ export default function MedicalPage() {
       }
     };
 
-    // Check URL query override (e.g. ?admin=1 or ?lab=1)
-    if (typeof window !== "undefined") {
-      const params = new URLSearchParams(window.location.search);
-      if (params.get("admin") === "1" || params.get("lab") === "1") {
-        setIsAdmin(true);
-      }
-    }
-
     const checkAdmin = async () => {
       try {
         const supabase = createClient();
@@ -102,7 +95,7 @@ export default function MedicalPage() {
 
     try {
       const supabase = createClient();
-      const { data: { subscription } } = supabase.auth.onAuthStateChange((_event: any, session: any) => {
+      const { data: { subscription } } = supabase.auth.onAuthStateChange((_event: AuthChangeEvent, session: Session | null) => {
         if (session?.user?.email) {
           verifyUser(session.user.email);
         }
@@ -126,6 +119,9 @@ export default function MedicalPage() {
 
   // Determines whether experimental backtesting & family Bhavat Bhavam tools are visible
   const hasAdvancedAccess = ENABLE_ADVANCED_FEATURES_FOR_ALL || isAdmin || isLocalhost;
+  const visibleActiveTab: Tab = !hasAdvancedAccess && (activeTab === "family" || activeTab === "timeline")
+    ? "overview"
+    : activeTab;
 
   // Backtest / Transit Target Date
   const [targetDateStr, setTargetDateStr] = useState<string>(() => {
@@ -164,7 +160,10 @@ export default function MedicalPage() {
   };
 
   // Ensure non-admin users always evaluate the current moment and self
-  const effectiveTargetDate = hasAdvancedAccess ? parsedTargetDate : new Date();
+  const effectiveTargetDate = useMemo(
+    () => (hasAdvancedAccess ? parsedTargetDate : new Date()),
+    [hasAdvancedAccess, parsedTargetDate]
+  );
   const effectiveMember: FamilyMemberKey = hasAdvancedAccess ? selectedMember : "Self";
 
   const result = useMemo(
@@ -194,16 +193,9 @@ export default function MedicalPage() {
 
   // Compute future health windows for selected member lazily only when on the timeline tab
   const futureWindows = useMemo(() => {
-    if (!chart || !hasUserChart || !hasAdvancedAccess || activeTab !== "timeline") return [];
+    if (!chart || !hasUserChart || !hasAdvancedAccess || visibleActiveTab !== "timeline") return [];
     return scanFutureHealthWindows(chart, effectiveMember, 180, effectiveTargetDate);
-  }, [chart, hasUserChart, hasAdvancedAccess, effectiveMember, effectiveTargetDate, activeTab]);
-
-  // Ensure active tab is valid for the user's tier
-  useEffect(() => {
-    if (!hasAdvancedAccess && (activeTab === "family" || activeTab === "timeline")) {
-      setActiveTab("overview");
-    }
-  }, [hasAdvancedAccess, activeTab]);
+  }, [chart, hasUserChart, hasAdvancedAccess, effectiveMember, effectiveTargetDate, visibleActiveTab]);
 
   if (loading || !result) {
     return (
@@ -311,7 +303,7 @@ export default function MedicalPage() {
                   className={`member-pill${selectedMember === k ? " active" : ""}`}
                   onClick={() => {
                     setSelectedMember(k);
-                    if (k !== "Self" && activeTab === "overview") {
+                    if (k !== "Self" && visibleActiveTab === "overview") {
                       setActiveTab("family");
                     }
                   }}
@@ -439,14 +431,14 @@ export default function MedicalPage() {
             ["nakshatra", "Nakshatra Table"],
             ["signs", "Sign Disease"],
           ] as [Tab, string][]).map(([t, label]) => (
-            <button key={t} className={`tab-btn${activeTab === t ? " active" : ""}`} onClick={() => setActiveTab(t)}>
+            <button key={t} className={`tab-btn${visibleActiveTab === t ? " active" : ""}`} onClick={() => setActiveTab(t)}>
               {label}
             </button>
           ))}
         </div>
 
         {/* ── FAMILY HEALTH TAB (Add-on 1 Detailed View) ── */}
-        {hasAdvancedAccess && activeTab === "family" && familyScan && (
+        {hasAdvancedAccess && visibleActiveTab === "family" && familyScan && (
           <>
             <div style={{ background: "#FFFFFF", border: "1px solid rgba(184,134,11,0.25)", borderRadius: "14px", padding: "18px", marginBottom: "16px", boxShadow: "0 2px 10px rgba(0,0,0,0.02)" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "10px", flexWrap: "wrap", gap: "6px" }}>
@@ -552,7 +544,7 @@ export default function MedicalPage() {
         )}
 
         {/* ── OVERVIEW TAB ── */}
-        {activeTab === "overview" && (
+        {visibleActiveTab === "overview" && (
           <>
             {/* Focus Profile Notice (Admin only) */}
             {hasAdvancedAccess && selectedMember !== "Self" && (
@@ -782,7 +774,7 @@ export default function MedicalPage() {
         )}
 
         {/* ── DASHA & 16-DAY REMEDIES TAB (Second Tab) ── */}
-        {activeTab === "dasha_remedies" && (
+        {visibleActiveTab === "dasha_remedies" && (
           <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
             {/* 1. SACRED SEVA & CLINICAL POLICY BANNER */}
             <div style={{
@@ -903,7 +895,7 @@ export default function MedicalPage() {
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px", flexWrap: "wrap", gap: "8px" }}>
                 <div>
                   <div style={{ fontSize: "17px", fontWeight: 700, color: "#1A1A1A" }}>
-                    🔥 16-दिवसीय सिद्ध पुड़िया अनुष्ठान (Guru Ji's 16-Day Protocol)
+                    🔥 16-दिवसीय सिद्ध पुड़िया अनुष्ठान (Guru Ji&apos;s 16-Day Protocol)
                   </div>
                   <div style={{ fontSize: "12px", color: "#6B635B", marginTop: "2px" }}>
                     दशा-स्वामी ग्रह की 16 पुड़िया बनाएं · स्टील छलनी पर गैस चूल्हे पर जलाएं · सिंक या टॉयलेट में बहाएं
@@ -1206,7 +1198,7 @@ export default function MedicalPage() {
         )}
 
         {/* ── TIMELINE TAB (Add-on 2: Future Windows) ── */}
-        {hasAdvancedAccess && activeTab === "timeline" && (
+        {hasAdvancedAccess && visibleActiveTab === "timeline" && (
           <div style={{ background: "#FFFFFF", border: "1px solid rgba(184,134,11,0.25)", borderRadius: "14px", padding: "18px", boxShadow: "0 2px 10px rgba(0,0,0,0.02)" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px", flexWrap: "wrap", gap: "6px" }}>
               <div>
@@ -1250,7 +1242,7 @@ export default function MedicalPage() {
         )}
 
         {/* ── AYURVEDA TAB (AYU-34-26.pdf Protocols - Add-on 3) ── */}
-        {activeTab === "ayurveda" && (
+        {visibleActiveTab === "ayurveda" && (
           <>
             {/* Tri-Dosha Deep Dive */}
             <div style={{ background: "#FFFFFF", border: "1px solid rgba(184,134,11,0.22)", borderRadius: "12px", padding: "18px", marginBottom: "16px", boxShadow: "0 2px 10px rgba(0,0,0,0.02)" }}>
@@ -1372,7 +1364,7 @@ export default function MedicalPage() {
         )}
 
         {/* ── COMBOS TAB (Traditional Citations + Safe Tone Guidance) ── */}
-        {activeTab === "combos" && (
+        {visibleActiveTab === "combos" && (
           <>
             <div style={{ background: "rgba(184,134,11,0.06)", border: "1px solid rgba(184,134,11,0.22)", borderRadius: "10px", padding: "12px 16px", marginBottom: "16px", fontSize: "12px", color: "#4A4238", lineHeight: "1.6" }}>
               🏛️ <strong>Classical Medical Texts & Medical Safe Tone Engine:</strong> This section cross-examines classical yoga citations (including traditional references like Rajyakshma / Tuberculosis from classical medical astrology texts & BPHS) alongside modern non-fatalistic, empathetic clinical guidance.
@@ -1410,7 +1402,7 @@ export default function MedicalPage() {
         )}
 
         {/* ── PLANETS TAB ── */}
-        {activeTab === "planets" && result.planetCards.map(card => {
+        {visibleActiveTab === "planets" && result.planetCards.map(card => {
           const isOpen = expanded === card.planet;
           const doshaColor = DOSHA_COLOR[card.tridosha] || "#6B635B";
           return (
@@ -1478,7 +1470,7 @@ export default function MedicalPage() {
         })}
 
         {/* ── NAKSHATRA TABLE TAB ── */}
-        {activeTab === "nakshatra" && (
+        {visibleActiveTab === "nakshatra" && (
           <div style={{ background: "#FFFFFF", border: "1px solid rgba(184,134,11,0.22)", borderRadius: "16px", padding: "20px 24px", boxShadow: "0 2px 10px rgba(0,0,0,0.02)" }}>
             <div style={{ fontWeight: 700, fontSize: "15px", color: "#8A6008", marginBottom: "16px" }}>📚 All 27 Nakshatras — Classical Disease Reference</div>
             <div className="nak-row" style={{ fontWeight: 700, color: "#6B635B", borderBottom: "1px solid rgba(184,134,11,0.18)", paddingBottom: "10px", marginBottom: "6px" }}>
@@ -1497,7 +1489,7 @@ export default function MedicalPage() {
         )}
 
         {/* ── SIGNS TAB ── */}
-        {activeTab === "signs" && (
+        {visibleActiveTab === "signs" && (
           <div style={{ background: "#FFFFFF", border: "1px solid rgba(184,134,11,0.22)", borderRadius: "16px", padding: "20px 24px", boxShadow: "0 2px 10px rgba(0,0,0,0.02)" }}>
             <div style={{ fontWeight: 700, fontSize: "15px", color: "#8A6008", marginBottom: "16px" }}>♈ Sign Disease Reference (Kaal Purusha Anatomy)</div>
             {Object.entries(SIGN_DISEASE).map(([sign, disease]) => (

@@ -20,8 +20,7 @@
  * ============================================================================
  */
 
-import type { ChartData, DashaEntry } from "../../astro-engine/calculations";
-import { buildAntarDasha } from "../../astro-engine/calculations";
+import type { ChartData } from "../../astro-engine/calculations";
 import { calculateDivisional, type DivChart } from "../../astro-engine/divisional";
 import { calculateKarakas } from "../../astro-engine/jaimini";
 import { calculateShadbala } from "../../astro-engine/shadbala";
@@ -32,11 +31,6 @@ const SIGN_NAMES = [
   "Aries", "Taurus", "Gemini", "Cancer",
   "Leo", "Virgo", "Libra", "Scorpio",
   "Sagittarius", "Capricorn", "Aquarius", "Pisces"
-];
-
-const SIGN_GLYPHS = [
-  "♈", "♉", "♊", "♋", "♌", "♍",
-  "♎", "♏", "♐", "♑", "♒", "♓"
 ];
 
 const SIGN_LORDS: Record<string, string> = {
@@ -275,9 +269,6 @@ export function generateSacredUnionDossierHTML(
   const fifthSign = SIGN_NAMES[fifthSignNum];
   const fifthLord = SIGN_LORDS[fifthSign];
 
-  const ninthSignNum = (lagnaNum + 8) % 12;
-  const ninthSign = SIGN_NAMES[ninthSignNum];
-  const ninthLord = SIGN_LORDS[ninthSign];
 
   // Key Planets
   const venusP = chart.planets?.["Venus"];
@@ -317,11 +308,6 @@ export function generateSacredUnionDossierHTML(
     sign: saturnRashi,
     degreeInSign: 0.96,
   };
-  const atmakaraka = charaKarakas.find((k) => k.role === "AK") || {
-    planet: "Moon",
-    sign: moonRashi,
-    degreeInSign: 29.2,
-  };
 
   // Calculate Divisional Charts (D-9 Navamsha & D-7 Saptamsha)
   let d9Chart: DivChart | null = null;
@@ -353,7 +339,7 @@ export function generateSacredUnionDossierHTML(
   // Live Shadbala strength for relationship significators
   const sbMap: Record<string, number> = { Venus: 5.2, Jupiter: 6.4, Mars: 4.9, Moon: 5.5 };
   try {
-    const sb = calculateShadbala(chart.planets as any);
+    const sb = calculateShadbala(chart.planets);
     for (const p of sb.planets) {
       sbMap[p.planet] = Number(p.totalRupas.toFixed(1));
     }
@@ -363,7 +349,6 @@ export function generateSacredUnionDossierHTML(
 
   // Mangal Dosha verification
   const isMangalDoshaRaw = [1, 4, 7, 8, 12].includes(marsHouse);
-  const isMarsDebilitated = marsRashi === "Cancer";
   const isMarsExalted = marsRashi === "Capricorn";
   const isGuruAspectingMars = Math.abs(jupiterHouse - marsHouse) === 4 || Math.abs(jupiterHouse - marsHouse) === 8 || jupiterHouse === marsHouse;
   const isMangalNeutralized = !isMangalDoshaRaw || isMarsExalted || isGuruAspectingMars || saturnHouse === 7 || jupiterHouse === 7;
@@ -372,7 +357,6 @@ export function generateSacredUnionDossierHTML(
   const dashaState = getActiveDashaState(chart);
   const activeDasha = dashaState.activeDasha;
   const activeAntar = dashaState.activeAntar;
-  const adSeq = dashaState.adSeq;
   const PLANET_SANSKRIT: Record<string, string> = {
     Sun: "Surya", Moon: "Chandra", Mars: "Mangal", Mercury: "Budha",
     Jupiter: "Guru", Venus: "Shukra", Saturn: "Shani", Rahu: "Rahu", Ketu: "Ketu"
@@ -751,15 +735,10 @@ body {
       <div class="card-title">✦ 2024–2025: RAHU-KETU DISILLUSIONMENT AXIS</div>
       <p class="body-text">
         ${(() => {
-          const SN = ["Aries","Taurus","Gemini","Cancer","Leo","Virgo","Libra","Scorpio","Sagittarius","Capricorn","Aquarius","Pisces"];
-          const SL: Record<string,string> = { Aries:"Mars",Taurus:"Venus",Gemini:"Mercury",Cancer:"Moon",Leo:"Sun",Virgo:"Mercury",Libra:"Venus",Scorpio:"Mars",Sagittarius:"Jupiter",Capricorn:"Saturn",Aquarius:"Saturn",Pisces:"Jupiter" };
-          const lNum = chart.lagnaNum ?? 5;
           const rahuPd = chart.planets?.["Rahu"];
           const ketuPd = chart.planets?.["Ketu"];
           const rahuH = rahuPd?.house ?? 0;
           const ketuH = ketuPd?.house ?? 0;
-          const rahuSign = rahuPd?.sign || "";
-          const ketuSign = ketuPd?.sign || "";
           if (rahuH && ketuH) {
             return `The lunar nodes transiting your ${rahuH}${["","st","nd","rd"][rahuH]||"th"} and ${ketuH}${["","st","nd","rd"][ketuH]||"th"} houses created the classic nodal axis testing pattern: meeting individuals who presented a charismatic exterior but lacked emotional maturity or genuine family transparency. While frustrating, this transit hardened your boundaries and gave you crystalline clarity about the non-negotiable qualities you require in a lifelong companion.`;
           }

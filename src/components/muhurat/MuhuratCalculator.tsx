@@ -3,28 +3,21 @@
 import React, { useState, useMemo } from "react";
 import {
   scanAuspiciousMuhurats,
-  evaluateDateMuhurat,
   assessAbhijitInterval,
   type MuhuratCategory,
   type MuhuratWindow,
-  type MuhuratCriterion,
 } from "@/lib/astro-engine/muhurat";
 import { useUserChart } from "@/lib/user-chart";
 import {
-  Sparkles,
-  Calendar,
   ShieldCheck,
   ChevronDown,
   ChevronUp,
-  Clock,
-  AlertTriangle,
   Heart,
   Briefcase,
   Home,
   Car,
   Plane,
   Filter,
-  RefreshCw,
 } from "lucide-react";
 
 const CATEGORIES: { id: MuhuratCategory; label: string; icon: React.ReactNode; desc: string }[] = [
@@ -42,7 +35,6 @@ export function MuhuratCalculator({ className = "" }: { className?: string }) {
   const [ratingFilter, setRatingFilter] = useState<"all" | "high" | "favorable">("all");
   const [personalize, setPersonalize] = useState<boolean>(true);
   const [openDrawers, setOpenDrawers] = useState<Record<string, boolean>>({});
-  const [loading, setLoading] = useState<boolean>(false);
 
   // Compute location context from user chart or fallback to Delhi / IST
   const locationContext = useMemo(() => {

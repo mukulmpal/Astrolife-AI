@@ -24,7 +24,6 @@
 
 import type { ChartData } from "../../astro-engine/calculations";
 import { calculateSarvatobhadraGrid } from "../../astro-engine/sarvatobhadra-grid";
-import { evaluateTradingRisk } from "../../astro-engine/trading-risk-guardrail";
 import { calculateAshtakavarga } from "../../astro-engine/ashtakavarga";
 import type { PackageDossierOptions } from "../package-dossier-html-generator";
 import { getActiveDashaState, getPlanetLon, getSeekerAge, resolveGender } from "../dossier-shared-helpers";
@@ -75,69 +74,6 @@ function formatDMS(lon: number): string {
   const m = Math.floor((degInSign - d) * 60);
   const s = Math.floor(((degInSign - d) * 60 - m) * 60);
   return `${d}° ${String(m).padStart(2, "0")}' ${String(s).padStart(2, "0")}"`;
-}
-
-function computeClassicalDignity(planet: string, sign: string, lon: number): string {
-  const deg = Math.abs(lon % 30);
-  if (planet === "Sun" && sign === "Aries" && deg <= 10) return "Param Uchcha (Deep Exalted)";
-  if (planet === "Sun" && sign === "Aries") return "Uchcha (Exalted)";
-  if (planet === "Sun" && sign === "Libra") return "Neecha (Debilitated)";
-  if (planet === "Sun" && sign === "Leo" && deg <= 20) return "Moolatrikona";
-  if (planet === "Sun" && sign === "Leo") return "Swakshetra (Own House)";
-
-  if (planet === "Moon" && sign === "Taurus" && deg <= 3) return "Param Uchcha (Deep Exalted)";
-  if (planet === "Moon" && sign === "Taurus") return "Uchcha (Exalted)";
-  if (planet === "Moon" && sign === "Scorpio") return "Neecha (Debilitated)";
-  if (planet === "Moon" && sign === "Cancer") return "Swakshetra (Own House)";
-
-  if (planet === "Mars" && sign === "Capricorn" && deg <= 28) return "Param Uchcha (Deep Exalted)";
-  if (planet === "Mars" && sign === "Capricorn") return "Uchcha (Exalted)";
-  if (planet === "Mars" && sign === "Cancer") return "Neecha (Debilitated)";
-  if (planet === "Mars" && (sign === "Aries" || sign === "Scorpio")) return "Swakshetra (Own House)";
-
-  if (planet === "Mercury" && sign === "Virgo" && deg <= 15) return "Param Uchcha (Deep Exalted)";
-  if (planet === "Mercury" && sign === "Virgo") return "Uchcha (Exalted)";
-  if (planet === "Mercury" && sign === "Pisces") return "Neecha (Debilitated)";
-  if (planet === "Mercury" && sign === "Gemini") return "Swakshetra (Own House)";
-
-  if (planet === "Jupiter" && sign === "Cancer" && deg <= 5) return "Param Uchcha (Deep Exalted)";
-  if (planet === "Jupiter" && sign === "Cancer") return "Uchcha (Exalted)";
-  if (planet === "Jupiter" && sign === "Capricorn") return "Neecha (Debilitated)";
-  if (planet === "Jupiter" && (sign === "Sagittarius" || sign === "Pisces")) return "Swakshetra (Own House)";
-
-  if (planet === "Venus" && sign === "Pisces" && deg <= 27) return "Param Uchcha (Deep Exalted)";
-  if (planet === "Venus" && sign === "Pisces") return "Uchcha (Exalted)";
-  if (planet === "Venus" && sign === "Virgo") return "Neecha (Debilitated)";
-  if (planet === "Venus" && (sign === "Taurus" || sign === "Libra")) return "Swakshetra (Own House)";
-
-  if (planet === "Saturn" && sign === "Libra" && deg <= 20) return "Param Uchcha (Deep Exalted)";
-  if (planet === "Saturn" && sign === "Libra") return "Uchcha (Exalted)";
-  if (planet === "Saturn" && sign === "Aries") return "Neecha (Debilitated)";
-  if (planet === "Saturn" && (sign === "Capricorn" || sign === "Aquarius")) return "Swakshetra (Own House)";
-
-  if (planet === "Rahu" && (sign === "Taurus" || sign === "Gemini")) return "Uchcha (Exalted)";
-  if (planet === "Ketu" && (sign === "Scorpio" || sign === "Sagittarius")) return "Uchcha (Exalted)";
-
-  const lord = SIGN_LORDS[sign];
-  if (lord === planet) return "Swakshetra (Own House)";
-
-  const FRIEND_TABLE: Record<string, { friends: string[]; enemies: string[] }> = {
-    Sun: { friends: ["Moon", "Mars", "Jupiter"], enemies: ["Venus", "Saturn"] },
-    Moon: { friends: ["Sun", "Mercury"], enemies: [] },
-    Mars: { friends: ["Sun", "Moon", "Jupiter"], enemies: ["Mercury"] },
-    Mercury: { friends: ["Sun", "Venus"], enemies: ["Moon"] },
-    Jupiter: { friends: ["Sun", "Moon", "Mars"], enemies: ["Mercury", "Venus"] },
-    Venus: { friends: ["Mercury", "Saturn"], enemies: ["Sun", "Moon"] },
-    Saturn: { friends: ["Mercury", "Venus"], enemies: ["Sun", "Moon", "Mars"] },
-  };
-
-  const rel = FRIEND_TABLE[planet];
-  if (rel) {
-    if (rel.friends.includes(lord)) return "Mitra Kshetra (Friendly)";
-    if (rel.enemies.includes(lord)) return "Shatru Kshetra (Enemy)";
-    return "Sama Kshetra (Neutral)";
-  }
-  return "Direct Dignity";
 }
 
 function renderNorthIndianSvg(
@@ -260,14 +196,14 @@ export function generateStockTradingDossierHTML(
   const seekerAgeStr = typeof seekerAge === "number" ? `${seekerAge} years` : "Recorded";
 
   const dashaState = getActiveDashaState(chart);
-  const activeDasha = dashaState.activeDasha || "Jupiter";
-  const activeAntar = dashaState.activeAntar || "Saturn";
+  const activeDasha = dashaState.activeDasha || "Unavailable";
+  const activeAntar = dashaState.activeAntar || "Unavailable";
 
   // Compute Sarvatobhadra Grid
   const sbResult = calculateSarvatobhadraGrid(chart);
 
   // Compute Ashtakavarga
-  const akv = calculateAshtakavarga(chart.planets as any, lagnaNum);
+  const akv = calculateAshtakavarga(chart.planets, lagnaNum);
   const savHouses = akv.houses;
   const h2Score = savHouses[1]?.score || 28;
   const h5Score = savHouses[4]?.score || 28;
@@ -277,14 +213,9 @@ export function generateStockTradingDossierHTML(
   const surplusSign = netSurplus >= 0 ? `+${netSurplus}` : `${netSurplus}`;
 
   const lagnesh = SIGN_LORDS[lagnaRashi] || "Mars";
-  const sunP = chart.planets?.Sun;
-  const jupP = chart.planets?.Jupiter;
-  const mercP = chart.planets?.Mercury;
   const rahuP = chart.planets?.Rahu;
   const ketuP = chart.planets?.Ketu;
-  const saturnP = chart.planets?.Saturn;
   const marsP = chart.planets?.Mars;
-  const venusP = chart.planets?.Venus;
 
   const fifthSignNum = (lagnaNum + 4) % 12;
   const fifthLord = SIGN_LORDS[SIGN_NAMES[fifthSignNum]];
@@ -293,7 +224,6 @@ export function generateStockTradingDossierHTML(
   const rahuHouse = rahuP?.house || 1;
   const ketuHouse = ketuP?.house || 7;
   const moonHouse = moonP?.house || 1;
-  const saturnHouse = saturnP?.house || 1;
   const marsHouse = marsP?.house || 1;
 
   // Real AmK (2nd highest degree among 7 grahas)
@@ -311,7 +241,6 @@ export function generateStockTradingDossierHTML(
 
   const tenthSign = signFromHouse(lagnaRashi, 10);
   const tenthLord = getSignLord(tenthSign);
-  const tenthOcc = occupantsInHouse(10);
   const cancerJupH = houseFromLagna("Cancer", lagnaRashi);
   const leoJupH = houseFromLagna("Leo", lagnaRashi);
   const bestSavHouseIdx = savHouses.reduce((bestIdx, hObj, i) => ((hObj?.score || 0) > (savHouses[bestIdx]?.score || 0) ? i : bestIdx), 0);
@@ -328,18 +257,6 @@ export function generateStockTradingDossierHTML(
   const d1DynamicCaption = `${lagnaRashi} Lagna &middot; ` + d1CaptionParts.slice(1).join(" &middot; ");
 
   const fifthLordAfflicted = [6, 8, 12].includes(fifthLordP?.house || 0);
-  const rahuInRiskHouses = [5, 8, 12].includes(rahuHouse);
-  const moonAfflicted = moonHouse === saturnHouse || moonHouse === marsHouse || moonHouse === rahuHouse;
-  const hasVirgoVenusOrScorpioMoon = venusP?.sign === "Virgo" || moonRashi === "Scorpio";
-
-  const tradingRisk = evaluateTradingRisk({
-    fifthLordAfflicted,
-    rahuInFifthEighthOrTwelfth: rahuInRiskHouses,
-    moonAfflictedBySaturnMarsRahu: moonAfflicted,
-    activeDashaEighthOrTwelfth: false,
-    hasSubstantialLossesOrDebt: false,
-    hasVirgoVenusOrScorpioMoon,
-  });
 
   const secondSign = SIGN_NAMES[(lagnaNum + 1) % 12];
   const fifthSign = SIGN_NAMES[(lagnaNum + 4) % 12];
@@ -429,6 +346,9 @@ export function generateStockTradingDossierHTML(
   const karmaNak = sbResult.sensitiveTargets?.[1]?.nakshatra || "Uttara Ashadha";
   const sanghatikaNak = sbResult.sensitiveTargets?.[2]?.nakshatra || "Swati";
   const vinaashaNak = sbResult.sensitiveTargets?.[4]?.nakshatra || "Vinaasha";
+  const vedhaStrikeCount = (nakshatra: string) => sbResult.vedhaRays.filter((ray) =>
+    ray.hitCells.some((cell) => cell.label.toLowerCase() === nakshatra.toLowerCase())
+  ).length;
 
   // Dual-Layer HumanImpactCards (Pages 3, 11, 13, 14, 20)
   const specHumanCard = renderHumanImpactCardHtml({
@@ -1232,13 +1152,13 @@ body {
         <tr>
           <td><strong>${janmaNak}</strong></td>
           <td>Janma (Self)</td>
-          <td><span style="color:${sbResult.vedhaRays.filter(r => r.targetNakshatra === janmaNak).length > 0 ? "var(--ruby-bright)" : "var(--emerald-bright)"};font-weight:700;">${sbResult.vedhaRays.filter(r => r.targetNakshatra === janmaNak).length > 0 ? `${sbResult.vedhaRays.filter(r => r.targetNakshatra === janmaNak).length} Active Strike(s)` : "Un-afflicted"}</span></td>
+          <td><span style="color:${vedhaStrikeCount(janmaNak) > 0 ? "var(--ruby-bright)" : "var(--emerald-bright)"};font-weight:700;">${vedhaStrikeCount(janmaNak) > 0 ? `${vedhaStrikeCount(janmaNak)} Active Strike(s)` : "Un-afflicted"}</span></td>
           <td>Clear mental focus · High analytical execution</td>
         </tr>
         <tr>
           <td><strong>${karmaNak}</strong></td>
           <td>Karma (Status)</td>
-          <td><span style="color:${sbResult.vedhaRays.filter(r => r.targetNakshatra === karmaNak).length > 0 ? "var(--ruby-bright)" : "var(--emerald-bright)"};font-weight:700;">${sbResult.vedhaRays.filter(r => r.targetNakshatra === karmaNak).length > 0 ? `${sbResult.vedhaRays.filter(r => r.targetNakshatra === karmaNak).length} Active Strike(s)` : "Un-afflicted"}</span></td>
+          <td><span style="color:${vedhaStrikeCount(karmaNak) > 0 ? "var(--ruby-bright)" : "var(--emerald-bright)"};font-weight:700;">${vedhaStrikeCount(karmaNak) > 0 ? `${vedhaStrikeCount(karmaNak)} Active Strike(s)` : "Un-afflicted"}</span></td>
           <td>Favorable for closing institutional retainers</td>
         </tr>
         <tr>
@@ -1250,8 +1170,8 @@ body {
         <tr>
           <td><strong>${vinaashaNak}</strong></td>
           <td>Vinaasha (Critical)</td>
-          <td><span style="color:${sbResult.vedhaRays.filter(r => r.targetNakshatra === vinaashaNak).length > 0 ? "var(--ruby-bright)" : "var(--emerald-bright)"};font-weight:700;">${sbResult.vedhaRays.filter(r => r.targetNakshatra === vinaashaNak).length > 0 ? `${sbResult.vedhaRays.filter(r => r.targetNakshatra === vinaashaNak).length} Active Strike(s)` : "Un-afflicted"}</span></td>
-          <td>${sbResult.vedhaRays.filter(r => r.targetNakshatra === vinaashaNak).length > 0 ? "Defensive caution on volatile swings" : "No catastrophic liquidation risk detected"}</td>
+          <td><span style="color:${vedhaStrikeCount(vinaashaNak) > 0 ? "var(--ruby-bright)" : "var(--emerald-bright)"};font-weight:700;">${vedhaStrikeCount(vinaashaNak) > 0 ? `${vedhaStrikeCount(vinaashaNak)} Active Strike(s)` : "Un-afflicted"}</span></td>
+          <td>${vedhaStrikeCount(vinaashaNak) > 0 ? "Defensive caution on volatile swings" : "No catastrophic liquidation risk detected"}</td>
         </tr>
       </tbody>
     </table>

@@ -18,8 +18,7 @@ import "@/app/dashboard/shared.css";
 import { calculatePsychology } from "@/lib/astro-engine/psychology";
 import { PremiumFeature } from "@/components/premium-feature";
 import { useUserChart } from "@/lib/user-chart";
-import { useLanguage } from "@/lib/language-context";
-import { Brain, Sparkles, Clock, Compass, ShieldCheck, Activity } from "lucide-react";
+import { Clock } from "lucide-react";
 
 // Radar SVG
 function PsychRadar({ vals, colors }: { vals: number[]; colors: string[] }) {
@@ -84,8 +83,6 @@ export default function PsychPage() {
   const [activeTab, setActiveTab] = useState<"vedic_mind" | "pattern" | "planets" | "bigfive" | "guide">("vedic_mind");
   const [expanded, setExpanded] = useState<string | null>(null);
   const { birth, chart } = useUserChart();
-  const { t } = useLanguage();
-
   const result = useMemo(() => {
     if (!chart?.planets) return null;
     return calculatePsychology(chart.planets as never);

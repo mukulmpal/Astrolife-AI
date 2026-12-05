@@ -21,8 +21,7 @@
  * ============================================================================
  */
 
-import type { ChartData, DashaEntry } from "../../astro-engine/calculations";
-import { buildAntarDasha } from "../../astro-engine/calculations";
+import type { ChartData } from "../../astro-engine/calculations";
 import { calculateDivisional, type DivChart } from "../../astro-engine/divisional";
 import { calculateKarakas } from "../../astro-engine/jaimini";
 import { calculateInduLagna } from "../../astro-engine/special-lagnas";
@@ -30,16 +29,12 @@ import { calculateAshtakavarga } from "../../astro-engine/ashtakavarga";
 import { calculateShadbala } from "../../astro-engine/shadbala";
 import { detectYogas } from "../../astro-engine/yogas";
 import type { PackageDossierOptions } from "../package-dossier-html-generator";
-import { getActiveDashaState, getGenderLateralizationSafe, getPlanetLon, getSeekerAge, resolveGender } from "../dossier-shared-helpers";
+import { getActiveDashaState, getPlanetLon, getSeekerAge, resolveGender } from "../dossier-shared-helpers";
 import {
-  ALL_RASHIS,
-  ALL_NAKSHATRAS,
-  RASHI_LORDS,
   getDynamicGemstonePrescription,
   getSignLord,
   houseFromLagna,
   ordinal,
-  renderHumanImpactCardHtml,
   signFromHouse,
   withArticle
 } from "../../astro/human-translator";
@@ -48,11 +43,6 @@ const SIGN_NAMES = [
   "Aries", "Taurus", "Gemini", "Cancer",
   "Leo", "Virgo", "Libra", "Scorpio",
   "Sagittarius", "Capricorn", "Aquarius", "Pisces"
-];
-
-const SIGN_GLYPHS = [
-  "♈", "♉", "♊", "♋", "♌", "♍",
-  "♎", "♏", "♐", "♑", "♒", "♓"
 ];
 
 const SIGN_LORDS: Record<string, string> = {
@@ -108,22 +98,7 @@ function escapeHtml(str: string): string {
     .replace(/'/g, "&#039;");
 }
 
-function formatDMS(lon: number): string {
-  const degInSign = Math.abs(lon % 30);
-  const d = Math.floor(degInSign);
-  const m = Math.floor((degInSign - d) * 60);
-  const s = Math.floor(((degInSign - d) * 60 - m) * 60);
-  return `${d}° ${String(m).padStart(2, "0")}' ${String(s).padStart(2, "0")}"`;
-}
-
-function getHouseFromLagna(signName: string, lagnaNumber: number): number {
-  const signIndex = SIGN_NAMES.indexOf(signName);
-  if (signIndex === -1) return 1;
-  return ((signIndex - lagnaNumber + 12) % 12) + 1;
-}
-
 function computeClassicalDignity(planet: string, sign: string, lon: number): string {
-  const r = Math.floor((lon % 360) / 30);
   const deg = lon % 30;
 
   if (planet === "Sun" && sign === "Aries" && deg <= 10) return "Param Uchcha (Deep Exalted)";
@@ -302,8 +277,6 @@ export function generateRajaYogaWealthDossierHTML(
   const pada = moonP?.pada || 1;
 
   const resolvedGender = resolveGender(options, chart);
-  const subjectGender = resolvedGender || "neutral";
-  const lat = getGenderLateralizationSafe(resolvedGender);
   const gemPrescription = getDynamicGemstonePrescription(lagnaRashi, resolvedGender);
   const seekerAge = getSeekerAge(chart.dob);
   const seekerAgeStr = typeof seekerAge === "number" ? `${seekerAge} years` : "Recorded";
@@ -333,16 +306,6 @@ export function generateRajaYogaWealthDossierHTML(
     sign: moonRashi,
     degreeInSign: 29.2,
   };
-  const putrakaraka = charaKarakas.find((k) => k.role === "PK") || {
-    planet: "Jupiter",
-    sign: "Scorpio",
-    degreeInSign: 13.02,
-  };
-  const darakaraka = charaKarakas.find((k) => k.role === "DK") || {
-    planet: "Saturn",
-    sign: "Pisces",
-    degreeInSign: 0.96,
-  };
 
   // Indu Lagna (Special Wealth Moon Lagna)
   let induAnalysis: ReturnType<typeof calculateInduLagna>;
@@ -363,7 +326,7 @@ export function generateRajaYogaWealthDossierHTML(
       remainder: 8,
       occupants: [],
       aspectingPlanets: [],
-      kuberYogaTier: "Generational Wealth Anchor",
+      kuberYogaTier: "Self-Made Steady Wealth",
       kuberYogaScore: 88,
       verdict: `High-Yield Wealth Treasury: Indu Lagna activates financial foresight and compounding. Strengthened ${lagnaLord} channels steady, scalable wealth.`,
       classicalReference: "Brihat Jataka & Jataka Parijata: Calculated from natal 9th lords from Lagna and Moon.",
@@ -376,18 +339,18 @@ export function generateRajaYogaWealthDossierHTML(
 
   // Canonical Sarvashtakavarga (SAV Points across 12 houses from Lagna)
   // Strictly summing to 337 points under Brihat Parashara Hora Shastra
-  let akvData: ReturnType<typeof calculateAshtakavarga>;
+  let sarvaBindus: number[];
   try {
-    akvData = calculateAshtakavarga(chart.planets as any, lagnaNum);
+    sarvaBindus = calculateAshtakavarga(chart.planets, lagnaNum).sarva;
   } catch {
-    akvData = { sarva: [30, 25, 34, 27, 22, 35, 31, 26, 22, 30, 27, 28], sarvaTotal: 337 } as any;
+    sarvaBindus = [30, 25, 34, 27, 22, 35, 31, 26, 22, 30, 27, 28];
   }
 
   // Map each house 1..12 from natal Lagna
   const savHouses: Record<number, number> = {};
   for (let h = 1; h <= 12; h++) {
     const rashiIdx = (lagnaNum + (h - 1)) % 12;
-    savHouses[h] = akvData.sarva[rashiIdx] !== undefined ? akvData.sarva[rashiIdx] : 28;
+    savHouses[h] = sarvaBindus[rashiIdx] !== undefined ? sarvaBindus[rashiIdx] : 28;
   }
 
   const savH1 = savHouses[1];   // 35 (Virgo - Lagna)
@@ -429,8 +392,6 @@ export function generateRajaYogaWealthDossierHTML(
   const ketuH = ketuPd?.house || 8;
   const amkPd = chart.planets?.[amatyakaraka.planet];
   const amkH = amkPd?.house || 9;
-  const sunPd = chart.planets?.["Sun"];
-  const sunH = sunPd?.house || 10;
   const induSign = induAnalysis?.sign || hSigns[5];
   const induH = houseFromLagna(induSign, lagnaRashi);
   const induLord = getSignLord(induSign);
@@ -440,7 +401,7 @@ export function generateRajaYogaWealthDossierHTML(
   // Shadbala calculation
   let shadbalaRes: ReturnType<typeof calculateShadbala>;
   try {
-    shadbalaRes = calculateShadbala(chart.planets as any, 12.5);
+    shadbalaRes = calculateShadbala(chart.planets, 12.5);
   } catch {
     shadbalaRes = {
       planets: [],
@@ -450,13 +411,13 @@ export function generateRajaYogaWealthDossierHTML(
       avgRupas: 5.1,
       summary: "Balanced planetary competence",
       thresholdPassedCount: 6,
-    } as any;
+    };
   }
 
   // Yogas detection (32 authentic classical yogas)
   let allYogas: ReturnType<typeof detectYogas> = [];
   try {
-    allYogas = detectYogas(chart.planets as any, lagnaNum, "elite");
+    allYogas = detectYogas(chart.planets, lagnaNum, "elite");
   } catch {
     allYogas = [];
   }
@@ -497,7 +458,7 @@ export function generateRajaYogaWealthDossierHTML(
   }
 
   const d10LagnaNum = d10Chart?.lagnaNum !== undefined ? d10Chart.lagnaNum : 0;
-  const d10LagnaRashi = d10Chart?.lagnaRashi || SIGN_NAMES[d10LagnaNum] || "Aries";
+  const d10LagnaRashi = d10Chart?.lagna || SIGN_NAMES[d10LagnaNum] || "Aries";
 
   const PLANET_ORDER = ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu"];
   const d1TableRowsHtml = PLANET_ORDER.map(p => {
@@ -1418,9 +1379,7 @@ ${d1TableRowsHtml}
           const lord2nd = SIGN_LORDS[h2Sign] || lagnaLord;
           const lord9th = SIGN_LORDS[h9Sign] || lagnaLord;
           const pd2nd = chart.planets?.[lord2nd];
-          const pd9th = chart.planets?.[lord9th];
           const h2House = pd2nd?.house ?? 2;
-          const h9House = pd9th?.house ?? 9;
           const lagneshPd = chart.planets?.[lagnaLord];
           const lagneshHouse = lagneshPd?.house ?? 1;
           if (lord2nd === lord9th) {

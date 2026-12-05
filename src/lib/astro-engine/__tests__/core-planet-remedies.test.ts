@@ -7,7 +7,6 @@ import {
   MASTER_PLANET_REGISTRY,
   evaluateCorePlanetRemedy,
   getMoonSharingGuide,
-  evaluateConjunctionInHouse,
   resolveContextualRemedies
 } from "../core-planet-remedies";
 import {
@@ -60,7 +59,7 @@ describe("Core Planet Remedies Registry & Dosage Formulas", () => {
 });
 
 describe("Dignity & Strength Evaluation (Power-Up vs Mitigate)", () => {
-  const sampleFavorableChart: ChartData = {
+  const sampleFavorableChart = {
     name: "Sun Exalted Native",
     dob: "1990-04-14",
     tob: "10:00",
@@ -72,15 +71,16 @@ describe("Dignity & Strength Evaluation (Power-Up vs Mitigate)", () => {
     lagnaRashi: "Cancer",
     lagnaLon: 95.0,
     lagnaNum: 4,
-    houses: [] as any,
-    ayanamsha: "Lahiri" as any,
+    houseCusps: [],
+    houseSystem: "degree-equal-bhava",
+    antardasha: [],
     planets: {
-      Sun: { name: "Sun", sign: "Aries", house: 10, degree: 10, minutes: 0, nakshatra: "Ashwini", pada: 1, dignity: "Exalted" } as any,
-      Moon: { name: "Moon", sign: "Taurus", house: 11, degree: 5, minutes: 0, nakshatra: "Krittika", pada: 2, dignity: "Exalted" } as any,
-      Saturn: { name: "Saturn", sign: "Aries", house: 8, degree: 15, minutes: 0, nakshatra: "Bharani", pada: 1, dignity: "Debilitated" } as any
+      Sun: { name: "Sun", sign: "Aries", house: 10, degree: 10, minutes: 0, nakshatra: "Ashwini", pada: 1, dignity: "Exalted" },
+      Moon: { name: "Moon", sign: "Taurus", house: 11, degree: 5, minutes: 0, nakshatra: "Krittika", pada: 2, dignity: "Exalted" },
+      Saturn: { name: "Saturn", sign: "Aries", house: 8, degree: 15, minutes: 0, nakshatra: "Bharani", pada: 1, dignity: "Debilitated" }
     },
-    dashas: [{ planet: "Sun", active: true, start: new Date("2020-01-01"), end: new Date("2026-01-01") }] as any
-  };
+    dashas: [{ planet: "Sun", active: true, start: new Date("2020-01-01"), end: new Date("2026-01-01") }]
+  } as unknown as ChartData;
 
   it("recommends Power-Up and Gemstone for favorable exalted Sun in 10th", () => {
     const result = evaluateCorePlanetRemedy("Sun", sampleFavorableChart);
@@ -124,7 +124,7 @@ describe("Moon Psychological Heart-Sharing Sanctuary Map", () => {
 });
 
 describe("Property Timing & Saturn 7th House Growth Predictor (Gemini Benchmark)", () => {
-  const geminiBenchmarkChart: ChartData = {
+  const geminiBenchmarkChart = {
     name: "Gemini Benchmark Chart",
     dob: "1965-03-05",
     tob: "14:00",
@@ -136,19 +136,19 @@ describe("Property Timing & Saturn 7th House Growth Predictor (Gemini Benchmark)
     lagnaRashi: "Gemini",
     lagnaLon: 68.5,
     lagnaNum: 3,
-    houses: [] as any,
-    ayanamsha: "Lahiri" as any,
+    houseCusps: [],
+    houseSystem: "degree-equal-bhava",
     planets: {
-      Sun: { name: "Sun", sign: "Aquarius", house: 9, degree: 21, minutes: 0, nakshatra: "Purva Bhadrapada", pada: 1 } as any,
-      Mercury: { name: "Mercury", sign: "Aquarius", house: 9, degree: 28, minutes: 0, nakshatra: "Purva Bhadrapada", pada: 3 } as any,
-      Venus: { name: "Venus", sign: "Aquarius", house: 9, degree: 14, minutes: 0, nakshatra: "Shatabhisha", pada: 3 } as any,
-      Moon: { name: "Moon", sign: "Pisces", house: 10, degree: 5, minutes: 0, nakshatra: "Uttarabhadrapada", pada: 1 } as any,
-      Saturn: { name: "Saturn", sign: "Aquarius", house: 9, degree: 10, minutes: 0, nakshatra: "Shatabhisha", pada: 2 } as any,
-      Mars: { name: "Mars", sign: "Virgo", house: 4, degree: 18, minutes: 0, nakshatra: "Hasta", pada: 3 } as any
+      Sun: { name: "Sun", sign: "Aquarius", house: 9, degree: 21, minutes: 0, nakshatra: "Purva Bhadrapada", pada: 1 },
+      Mercury: { name: "Mercury", sign: "Aquarius", house: 9, degree: 28, minutes: 0, nakshatra: "Purva Bhadrapada", pada: 3 },
+      Venus: { name: "Venus", sign: "Aquarius", house: 9, degree: 14, minutes: 0, nakshatra: "Shatabhisha", pada: 3 },
+      Moon: { name: "Moon", sign: "Pisces", house: 10, degree: 5, minutes: 0, nakshatra: "Uttarabhadrapada", pada: 1 },
+      Saturn: { name: "Saturn", sign: "Aquarius", house: 9, degree: 10, minutes: 0, nakshatra: "Shatabhisha", pada: 2 },
+      Mars: { name: "Mars", sign: "Virgo", house: 4, degree: 18, minutes: 0, nakshatra: "Hasta", pada: 3 }
     },
-    dashas: [{ planet: "Moon", active: true, start: new Date("2020-01-01"), end: new Date("2030-01-01") }] as any,
-    antardasha: [{ planet: "Saturn", active: true, start: new Date("2023-01-01"), end: new Date("2025-01-01") }] as any
-  };
+    dashas: [{ planet: "Moon", active: true, start: new Date("2020-01-01"), end: new Date("2030-01-01") }],
+    antardasha: [{ planet: "Saturn", active: true, start: new Date("2023-01-01"), end: new Date("2025-01-01") }]
+  } as unknown as ChartData;
 
   it("verifies Gemini Lagna Saturn Growth Radar: past 8th->2nd (wealth), current 9th->3rd (communication), future 10th->4th (big mansion)", () => {
     const growth = evaluateSaturn7thHouseGrowth(geminiBenchmarkChart);
@@ -201,7 +201,7 @@ describe("Property Timing & Saturn 7th House Growth Predictor (Gemini Benchmark)
 });
 
 describe("Contextual Life-Domain Remedy Engine & 3-Tier Activation", () => {
-  const testChart: ChartData = {
+  const testChart = {
     name: "AstroLife Context Test Chart",
     dob: "1988-08-15",
     tob: "14:30",
@@ -213,22 +213,22 @@ describe("Contextual Life-Domain Remedy Engine & 3-Tier Activation", () => {
     lagnaRashi: "Scorpio",
     lagnaLon: 220.0,
     lagnaNum: 8,
-    houses: [] as any,
-    ayanamsha: "Lahiri" as any,
+    houseCusps: [],
+    houseSystem: "degree-equal-bhava",
     planets: {
-      Sun: { name: "Sun", sign: "Leo", house: 10, degree: 1, minutes: 0, nakshatra: "Magha", pada: 1, dignity: "Own" } as any,
-      Moon: { name: "Moon", sign: "Virgo", house: 11, degree: 15, minutes: 0, nakshatra: "Hasta", pada: 2, dignity: "Neutral" } as any,
-      Mars: { name: "Mars", sign: "Pisces", house: 5, degree: 10, minutes: 0, nakshatra: "Uttarabhadrapada", pada: 3, dignity: "Neutral" } as any,
-      Mercury: { name: "Mercury", sign: "Leo", house: 10, degree: 20, minutes: 0, nakshatra: "Purvaphalguni", pada: 1, dignity: "Neutral" } as any,
-      Jupiter: { name: "Jupiter", sign: "Taurus", house: 7, degree: 5, minutes: 0, nakshatra: "Krittika", pada: 4, dignity: "Enemy" } as any,
-      Venus: { name: "Venus", sign: "Gemini", house: 8, degree: 12, minutes: 0, nakshatra: "Ardra", pada: 2, dignity: "Enemy" } as any,
-      Saturn: { name: "Saturn", sign: "Sagittarius", house: 2, degree: 3, minutes: 0, nakshatra: "Mula", pada: 1, dignity: "Neutral" } as any,
-      Rahu: { name: "Rahu", sign: "Aquarius", house: 4, degree: 18, minutes: 0, nakshatra: "Shatabhisha", pada: 4, dignity: "Neutral" } as any,
-      Ketu: { name: "Ketu", sign: "Leo", house: 10, degree: 18, minutes: 0, nakshatra: "Purvaphalguni", pada: 2, dignity: "Neutral" } as any
+      Sun: { name: "Sun", sign: "Leo", house: 10, degree: 1, minutes: 0, nakshatra: "Magha", pada: 1, dignity: "Own" },
+      Moon: { name: "Moon", sign: "Virgo", house: 11, degree: 15, minutes: 0, nakshatra: "Hasta", pada: 2, dignity: "Neutral" },
+      Mars: { name: "Mars", sign: "Pisces", house: 5, degree: 10, minutes: 0, nakshatra: "Uttarabhadrapada", pada: 3, dignity: "Neutral" },
+      Mercury: { name: "Mercury", sign: "Leo", house: 10, degree: 20, minutes: 0, nakshatra: "Purvaphalguni", pada: 1, dignity: "Neutral" },
+      Jupiter: { name: "Jupiter", sign: "Taurus", house: 7, degree: 5, minutes: 0, nakshatra: "Krittika", pada: 4, dignity: "Enemy" },
+      Venus: { name: "Venus", sign: "Gemini", house: 8, degree: 12, minutes: 0, nakshatra: "Ardra", pada: 2, dignity: "Enemy" },
+      Saturn: { name: "Saturn", sign: "Sagittarius", house: 2, degree: 3, minutes: 0, nakshatra: "Mula", pada: 1, dignity: "Neutral" },
+      Rahu: { name: "Rahu", sign: "Aquarius", house: 4, degree: 18, minutes: 0, nakshatra: "Shatabhisha", pada: 4, dignity: "Neutral" },
+      Ketu: { name: "Ketu", sign: "Leo", house: 10, degree: 18, minutes: 0, nakshatra: "Purvaphalguni", pada: 2, dignity: "Neutral" }
     },
-    dashas: [{ planet: "Jupiter", active: true, start: new Date("2021-01-01"), end: new Date("2037-01-01") }] as any,
-    antardasha: [{ planet: "Saturn", active: true, start: new Date("2023-01-01"), end: new Date("2026-01-01") }] as any
-  };
+    dashas: [{ planet: "Jupiter", active: true, start: new Date("2021-01-01"), end: new Date("2037-01-01") }],
+    antardasha: [{ planet: "Saturn", active: true, start: new Date("2026-01-01"), end: new Date("2030-01-01") }]
+  } as unknown as ChartData;
 
   it("resolves Active Dasha context with Jupiter & Saturn and checks Diamond prohibition", () => {
     const res = resolveContextualRemedies("dasha", testChart);

@@ -7,7 +7,8 @@
 // 4. MD-AD distance calculation (with 6/8 'Tak Yog' alert)
 // 5. 6th (Plants / Blind Faith), 8th (Fruits), 12th (Donations / Never Believe)
 
-import { calculateChart, type ChartData, type PlanetData } from "./calculations";
+import { buildAntarDasha, calculateChart, getMahadashaFullStart, type ChartData, type PlanetData } from "./calculations";
+import { resolveActiveDashaPeriods } from "./dasha";
 import { NAKSHATRA_NAMES } from "./transit-ripple/aspect-profiles";
 
 export interface ShivlingUpachara {
@@ -413,13 +414,25 @@ export function evaluateTransitNakshatraRemedy(
 
   const tz = typeof chart.tz === "number" && Number.isFinite(chart.tz) ? chart.tz : 5.5;
   const date = targetDate || new Date();
+  if (!Number.isFinite(date.getTime())) return null;
   const { dateStr, timeStr } = formatDateIsoAtTz(date, tz);
 
   // 1. Identify Active Mahadasha & Antardasha
-  const activeMD = chart.dashas?.find((d) => d.active) ?? chart.dashas?.[0];
-  const activeAD = chart.antardasha?.find((a) => a.active);
-  const mdPlanet = activeMD?.planet || "Jupiter";
-  const adPlanet = activeAD?.planet || "Saturn";
+  const asOfMs = date.getTime();
+  const mdResolution = resolveActiveDashaPeriods({ mahadashas: chart.dashas, asOf: asOfMs });
+  const activeMD = mdResolution.mahadasha;
+  if (!activeMD || !Number.isFinite(activeMD.yrs) || activeMD.yrs <= 0) return null;
+  let activeADs;
+  try {
+    activeADs = buildAntarDasha(activeMD.planet, new Date(activeMD.start), activeMD.yrs, getMahadashaFullStart(activeMD), asOfMs);
+  } catch {
+    return null;
+  }
+  const dashaResolution = resolveActiveDashaPeriods({ mahadashas: [activeMD], antardashas: activeADs, asOf: asOfMs });
+  const activeAD = dashaResolution.antardasha;
+  if (!activeAD) return null;
+  const mdPlanet = activeMD.planet;
+  const adPlanet = activeAD.planet;
 
   // 2. Compute Real-time Transit Chart for target date in native timezone
   const lat = typeof chart.lat === "number" && Number.isFinite(chart.lat) ? chart.lat : 28.6139;
@@ -529,6 +542,7 @@ export function evaluateTransitNakshatraRemedy(
           planet: pName,
           targetCategory: dInfo.target,
           donationTypeHinglish: dInfo.donation,
+          warningHinglish: dInfo.warning,
         });
       }
     }

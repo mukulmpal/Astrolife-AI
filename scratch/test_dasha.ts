@@ -17,8 +17,8 @@ function show5Levels(dStr: string) {
   console.log("MD:", h.mahadasha?.lord, h.mahadasha?.startDate.toISOString().slice(0,10), "to", h.mahadasha?.endDate.toISOString().slice(0,10));
   console.log("AD:", h.antardasha?.lord, h.antardasha?.startDate.toISOString().slice(0,10), "to", h.antardasha?.endDate.toISOString().slice(0,10));
   console.log("PD:", h.pratyantardasha?.lord, h.pratyantardasha?.startDate.toISOString().slice(0,10), "to", h.pratyantardasha?.endDate.toISOString().slice(0,10));
-  console.log("SD:", h.sookshmadasha?.lord, h.sookshmadasha?.startDate.toISOString().slice(0,10), "to", h.sookshmadasha?.endDate.toISOString().slice(0,10));
-  console.log("Prana:", h.pranadasha?.lord, h.pranadasha?.startDate.toISOString().slice(0,10), "to", h.pranadasha?.endDate.toISOString().slice(0,10));
+  console.log("SD:", h.sookshma?.lord, h.sookshma?.startDate.toISOString().slice(0,10), "to", h.sookshma?.endDate.toISOString().slice(0,10));
+  console.log("Prana:", h.prana?.lord, h.prana?.startDate.toISOString().slice(0,10), "to", h.prana?.endDate.toISOString().slice(0,10));
 }
 
 show5Levels("2024-07-15");

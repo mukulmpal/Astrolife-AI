@@ -12,9 +12,9 @@
 // 5. Virtual Door Protocol (6ft height above floor, dual-zone thresholding)
 // ============================================================================
 
-import type { ChartData, HouseCuspData } from "./calculations";
+import type { ChartData, HouseCuspData, PlanetData } from "./calculations";
+import { resolveActiveDashaPeriods } from "./dasha";
 import {
-  type AstroVastuDirection,
   ASTRO_VASTU_SIGN_DIRECTIONS,
   RASHIS_HINDI,
   getSignNumber,
@@ -168,27 +168,23 @@ const HOUSE_SIGNIFICANCE_HI: Record<number, string> = {
 
 // ── Polymorphic Helpers ─────────────────────────────────────────────────────
 
-function getPlanetList(chart: ChartData): any[] {
+type GoalPlanetData = PlanetData & { name?: string; planet?: string; id?: string };
+
+function getPlanetList(chart: ChartData): GoalPlanetData[] {
   if (!chart || !chart.planets) return [];
-  if (Array.isArray(chart.planets)) {
-    return chart.planets.map((p: any) => ({
-      name: p.name || p.planet || "Planet",
-      ...p,
-    }));
-  }
-  return Object.entries(chart.planets).map(([name, data]: [string, any]) => ({
-    name: data.name || data.planet || name,
+  return Object.entries(chart.planets).map(([name, data]) => ({
     ...data,
+    name,
   }));
 }
 
-function findPlanetData(chart: ChartData, name: string): any | null {
+function findPlanetData(chart: ChartData, name: string): GoalPlanetData | null {
   if (!chart || !chart.planets) return null;
   const pList = getPlanetList(chart);
   const target = name.trim().toLowerCase();
   return (
     pList.find(
-      (p: any) =>
+      (p) =>
         p?.name?.toLowerCase() === target ||
         p?.planet?.toLowerCase() === target ||
         p?.id?.toLowerCase() === target
@@ -203,7 +199,7 @@ export function resolveEffectiveCusps(chart: ChartData): HouseCuspData[] {
   } else if (chart.houseCusps && Array.isArray(chart.houseCusps) && chart.houseCusps.length === 12) {
     baseCusps = chart.houseCusps;
   } else {
-    const lagna1to12 = getSignNumber(chart.lagnaRashi, chart.lagnaNum);
+    const lagna1to12 = getSignNumber(chart.lagnaRashi || chart.lagnaNum);
     const lagnaLon = chart.lagnaLon || 0;
     const lagnaDegInSign = lagnaLon % 30;
 
@@ -240,7 +236,7 @@ export function resolveEffectiveCusps(chart: ChartData): HouseCuspData[] {
 
   // Ensure every single cusp has guaranteed 1-indexed signNum (1..12)
   return baseCusps.map((c) => {
-    const sNum = getSignNumber(c.sign, c.signNum);
+    const sNum = getSignNumber(c.signNum, c.sign);
     return {
       ...c,
       signNum: sNum,
@@ -250,7 +246,7 @@ export function resolveEffectiveCusps(chart: ChartData): HouseCuspData[] {
 
 export function getCuspCompoundDegree(cusp: HouseCuspData): number {
   const degInSign = (cusp.degree || 0) + (cusp.minutes || 0) / 60;
-  const sNum = getSignNumber(cusp.sign, cusp.signNum);
+  const sNum = getSignNumber(cusp.signNum, cusp.sign);
   return calculateCompoundDegree(sNum, degInSign);
 }
 
@@ -574,7 +570,7 @@ export function evaluateGoalHouseActivation(
     biometricDotInstructionHi: string
   ): GoalActivationHouseDetail => {
     const cusp = cusps.find((c) => c.house === houseNum) || cusps[(houseNum - 1) % 12];
-    const sNum = getSignNumber(cusp?.sign, cusp?.signNum);
+    const sNum = getSignNumber(cusp?.signNum, cusp?.sign);
     const compoundDeg = getCuspCompoundDegree(cusp);
     const dirData = ASTRO_VASTU_SIGN_DIRECTIONS[sNum] || ASTRO_VASTU_SIGN_DIRECTIONS[1];
     const bodyPart = SIGN_BODY_PART_MAPPINGS[sNum] || SIGN_BODY_PART_MAPPINGS[1];
@@ -1035,15 +1031,15 @@ export function evaluateTransitDashaConcurrency(
   }
 
   const now = evaluationDate.getTime();
-  const activeMDEntry = chart.dashas?.find(
-    (d) => new Date(d.start).getTime() <= now && now <= new Date(d.end).getTime()
-  ) || chart.dashas?.[0];
-  const activeMD = activeMDEntry?.planet || "Rahu";
-
-  const activeADEntry = chart.antardasha?.find(
-    (d) => new Date(d.start).getTime() <= now && now <= new Date(d.end).getTime()
-  ) || chart.antardasha?.[0];
-  const activeAD = activeADEntry?.planet || "Jupiter";
+  const dashaResolution = resolveActiveDashaPeriods({
+    mahadashas: chart.dashas,
+    antardashas: chart.antardasha,
+    asOf: now,
+  });
+  const activeMDEntry = dashaResolution.mahadasha;
+  const activeADEntry = dashaResolution.antardasha;
+  const activeMD = activeMDEntry?.planet || "Unavailable";
+  const activeAD = activeADEntry?.planet || "Unavailable";
 
   const items: TransitDashaConcurrencyItem[] = [];
   let activeTriggersCount = 0;

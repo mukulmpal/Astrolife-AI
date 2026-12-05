@@ -5,17 +5,15 @@ import {
   evaluateNDGender,
   evaluateTattva,
   evaluatePranapada,
-  evaluateSunStarToAscendant,
   evaluatePrenatalEpoch,
   evaluateInstantCuspSubLordLock,
-  runBirthTimeRectification,
   type BTREvent,
 } from "../birth-rectification-engine";
 import {
-  hasKPLinkage,
+
   evaluateRuleOfOrigin,
-  evaluateKPThreeLevelLinkage,
 } from "../kp";
+import { calculateChart } from "../calculations";
 
 test("R.K. Das Chapter XI: 3P mod 7 & 4P mod 9 Palas Verification", () => {
   // Dr. B.V. Raman example: Thursday, star group 5 (Mrigashira), P = 2069 palas
@@ -69,14 +67,12 @@ test("R.K. Das Chapter XII: Prenatal Epoch (Adhana Lagna & Gestation Direction)"
   // Waxing and visible (in 9th house) => gestation shorter than 273 days
   // Distance to asta lagna (Gemini 0°47') = 88.75° / 12 = 7.39 days => gestation = 265.6 days
   // Adhana Moon = Sagittarius (Birth Lagna), Adhana Lagna = Leo (Birth Moon)
-  const mockChart = {
-    planets: {
-      Sun: { lon: 16.78 },
-      Moon: { lon: 149.53, sign: "Leo" },
-    },
-    lagnaLon: 240.78, // Sagittarius 0°47'
-    lagnaRashi: "Sagittarius",
-  } as any;
+  const mockChart = calculateChart("Lady D", "1901-04-29", "12:00", "London", 51.5072, -0.1276, 0);
+  mockChart.planets.Sun.lon = 16.78;
+  mockChart.planets.Moon.lon = 149.53;
+  mockChart.planets.Moon.sign = "Leo";
+  mockChart.lagnaLon = 240.78; // Sagittarius 0°47'
+  mockChart.lagnaRashi = "Sagittarius";
 
   const epoch = evaluatePrenatalEpoch(mockChart, "1901-04-29", "12:00", 5.5);
   assert.equal(epoch.isShorterThanStandard, true, "Waxing and visible Moon must yield shorter gestation");

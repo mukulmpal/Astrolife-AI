@@ -6,21 +6,18 @@
 // ============================================================================
 
 import type { ChartData } from "./calculations";
+import { resolveActiveDashaPeriods } from "./dasha";
 import { detectYogas } from "./yogas";
 import { buildJaiminiChart } from "./jaimini";
 import { calculateAshtakavarga } from "./ashtakavarga";
 import { calculateShadbala } from "./shadbala";
-import { calculateDivisional, getDashamshaAnalysis, getNavamshaAnalysis } from "./divisional";
+import { calculateDivisional } from "./divisional";
 import { runNavtaraIntelligence } from "./navtara-engine";
 import { runKPEngine } from "./kp";
-import { calculateLalKitab } from "./lalkitab";
-import { calculateLineageKarma } from "./lineage-karma";
-import { calculateMedical } from "./medical";
 import { calculateNumerology } from "./numerology";
 import { scanMarriageWindows } from "./marriage-window-scanner";
 import { resolvePilgrimagePrescription } from "./pilgrimage-engine";
 import { evaluateTradingRisk } from "./trading-risk-guardrail";
-import { evaluateTwelfthHouseIntelligence } from "./twelfth-house-intelligence";
 
 export interface DossierHighlight {
   label: string;
@@ -72,8 +69,13 @@ function fmtDeg(deg: number, mins?: number): string {
 export function generateMasterPredictiveDossier(chart: ChartData): MasterPredictiveDossier {
   const sections: DossierSection[] = [];
 
-  const activeMD = chart.dashas?.find((d) => d.active);
-  const activeAD = chart.antardasha?.find((a) => a.active);
+  const dashaResolution = resolveActiveDashaPeriods({
+    mahadashas: chart.dashas,
+    antardashas: chart.antardasha,
+    asOf: new Date(),
+  });
+  const activeMD = dashaResolution.mahadasha;
+  const activeAD = dashaResolution.antardasha;
   const lagnaDegStr = fmtDeg(chart.lagnaLon % 30);
   const moonPlanet = chart.planets.Moon;
   const sunPlanet = chart.planets.Sun;
@@ -148,10 +150,12 @@ export function generateMasterPredictiveDossier(chart: ChartData): MasterPredict
     titleHindi: "विंशोत्तरी दशा चक्र एवं समय निर्धारण",
     titleEnglish: "Vimshottari Dasha Engine & Timeline Audit",
     badge: "Pillar 2 · काल चक्र",
-    summary: `वर्तमान में जातक पर ${activeMD?.planet} की महादशा में ${activeAD?.planet} की अंतर्दशा चल रही है। यह कालखंड जीवन के प्रमुख मोड़ को नियंत्रित कर रहा है।`,
+    summary: activeMD && activeAD
+      ? `वर्तमान में जातक पर ${activeMD.planet} की महादशा में ${activeAD.planet} की अंतर्दशा चल रही है। यह कालखंड जीवन के प्रमुख मोड़ को नियंत्रित कर रहा है।`
+      : "इस संदर्भ तिथि पर सक्रिय महादशा या अंतर्दशा उपलब्ध नहीं है।",
     highlights: [
-      { label: "सक्रिय महादशानाथ", value: `${activeMD?.planet} Mahadasha`, note: `${new Date(activeMD?.start || "").getFullYear()} से ${new Date(activeMD?.end || "").getFullYear()}` },
-      { label: "वर्तमान अंतर्दशानाथ", value: `${activeAD?.planet} Antardasha`, note: `${new Date(activeAD?.start || "").toISOString().slice(0, 10)} से ${new Date(activeAD?.end || "").toISOString().slice(0, 10)}` },
+      { label: "सक्रिय महादशानाथ", value: activeMD ? `${activeMD.planet} Mahadasha` : "Unavailable", note: activeMD ? `${new Date(activeMD.start).getFullYear()} से ${new Date(activeMD.end).getFullYear()}` : "कोई सक्रिय अवधि नहीं" },
+      { label: "वर्तमान अंतर्दशानाथ", value: activeAD ? `${activeAD.planet} Antardasha` : "Unavailable", note: activeAD ? `${new Date(activeAD.start).toISOString().slice(0, 10)} से ${new Date(activeAD.end).toISOString().slice(0, 10)}` : "कोई सक्रिय अवधि नहीं" },
       { label: "दशा की प्रकृति", value: activeMD?.planet === "Rahu" ? "अपरंपरागत उत्थान व विस्तार" : activeMD?.planet === "Mars" ? "पराक्रम, ऊर्जा व नेतृत्व" : activeMD?.planet === "Saturn" ? "धैर्य, संरचना व न्याय" : "ज्ञान, विवेक व स्थिरता" },
     ],
     tableHeaders: ["दशा स्तर", "आरंभ तिथि", "समाप्ति तिथि", "अवधि", "स्थिति"],
@@ -632,13 +636,6 @@ export function generateMasterPredictiveDossier(chart: ChartData): MasterPredict
   // ══════════════════════════════════════════════════════════════════════════
   // 15. स्वास्थ्य, आयुर्वेद एवं मेडिकल एस्ट्रोलॉजी (Health & Tridosha)
   // ══════════════════════════════════════════════════════════════════════════
-  let med;
-  try {
-    med = calculateMedical(chart);
-  } catch {
-    med = null;
-  }
-
   sections.push({
     id: 15,
     code: "health_medical",
@@ -687,13 +684,6 @@ export function generateMasterPredictiveDossier(chart: ChartData): MasterPredict
   // ══════════════════════════════════════════════════════════════════════════
   // 17. कुल परंपरा, पितृ कर्म एवं कुलदेवता (Lineage Karma)
   // ══════════════════════════════════════════════════════════════════════════
-  let lineage;
-  try {
-    lineage = calculateLineageKarma(chart);
-  } catch {
-    lineage = null;
-  }
-
   sections.push({
     id: 17,
     code: "lineage_kula_devata",

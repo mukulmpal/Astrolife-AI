@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { ChartProofChatDrawer } from "@/components/chat/ChartProofChatDrawer";
 import { buildChart, type BirthDetails, saveCurrentChart, useChartEngine } from "@/lib/user-chart";
@@ -146,7 +146,6 @@ export default function AstroBankPage() {
   useEffect(() => {
     const trimmed = search.trim();
     if (!trimmed && (!country || !category)) {
-      setPersonalities([]);
       return;
     }
 
@@ -170,7 +169,7 @@ export default function AstroBankPage() {
     return () => clearTimeout(timer);
   }, [country, category, search]);
 
-  const filtered = personalities;
+  const filtered = !search.trim() && (!country || !category) ? [] : personalities;
 
   // ── Handlers ──────────────────────────────────────────────────
 

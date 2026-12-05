@@ -11,9 +11,8 @@
 
 import { calculateChart, getJD, lahiri } from "../../src/lib/astro-engine/calculations";
 import {
-  computePlacidusCusps,
+
   computeKPAyanamsha,
-  getPlacidusBhavaHouse,
   getStarLord,
   getSubLord,
   getSubSubLord,
@@ -21,7 +20,6 @@ import {
 } from "../../src/lib/astro-engine/placidus";
 import {
   runKPEngine,
-  normalizeToKPInput,
   getNakshatra,
   KPPlanet,
 } from "../../src/lib/astro-engine/kp";
@@ -326,7 +324,7 @@ export function runKPAyanamshaAudit(): {
     };
 
     // Feed this into runKPEngine via a synthetic chart object to observe what production KP does!
-    const syntheticChart: any = {
+    const syntheticChart: unknown = {
       name: "BoundarySynth",
       dob: "2024-04-09",
       tob: "07:32",

@@ -129,8 +129,6 @@ export function BirthDetailsForm() {
       return;
     }
     if (query.length < 2) {
-      setCityResults([]);
-      setShowCityDropdown(false);
       return;
     }
 
@@ -292,7 +290,7 @@ export function BirthDetailsForm() {
 
       if (useSuryaKundli && chart.planets.Sun) {
         lagnaSign = chart.planets.Sun.sign;
-        lagnaIdx = chart.planets.Sun.signNum ?? RASHIS.indexOf(lagnaSign);
+        lagnaIdx = chart.planets.Sun.signNum ?? RASHIS.findIndex((rashi) => rashi === lagnaSign);
       }
 
       // House signs array: House 1 to House 12 signs (0-indexed)
@@ -305,7 +303,7 @@ export function BirthDetailsForm() {
       Object.entries(chart.planets).forEach(([pName, pData]) => {
         const glyph = PLANET_GLYPHS[pName] || pName.slice(0, 2);
         const houseNo = useSuryaKundli
-          ? (((pData.signNum ?? RASHIS.indexOf(pData.sign)) - lagnaIdx + 12) % 12) + 1
+          ? (((pData.signNum ?? RASHIS.findIndex((rashi) => rashi === pData.sign)) - lagnaIdx + 12) % 12) + 1
           : pData.house;
         if (houseNo >= 1 && houseNo <= 12) {
           planetsByHouse[houseNo].push(glyph);
@@ -581,6 +579,8 @@ export function BirthDetailsForm() {
             onChange={(e) => {
               const val = e.target.value;
               setFormData((prev) => ({ ...prev, city: val }));
+              setCityResults([]);
+              setShowCityDropdown(false);
               setError('');
               if (selectedCityData && val !== selectedCityData.displayName) {
                 setSelectedCityData(null);

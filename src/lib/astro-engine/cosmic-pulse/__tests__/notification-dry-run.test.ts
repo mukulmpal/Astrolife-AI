@@ -1,7 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { runNotificationDryRunAudit } from "../../../../../scripts/audit-notification-dry-run";
-import { BENCHMARK_TEST_CASES } from "../../../../../scripts/benchmarks/cases";
 import {
   evaluateNotificationEligibility,
   generateNotificationFingerprint,

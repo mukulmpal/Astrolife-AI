@@ -19,13 +19,10 @@
  */
 
 import type { ChartData } from "../../astro-engine/calculations";
-import { buildAntarDasha } from "../../astro-engine/calculations";
 import { calculateDivisional } from "../../astro-engine/divisional";
 import { calculateShadbala } from "../../astro-engine/shadbala";
 import { calculateAshtakavarga } from "../../astro-engine/ashtakavarga";
-import { calculateKarakas } from "../../astro-engine/jaimini";
-import { detectYogas } from "../../astro-engine/yogas";
-import { calculateDestiny, type DestinyPoint, type DashaBand, type DestinyArea } from "../../astro-engine/destiny";
+import { calculateDestiny, type DestinyPoint, type DashaBand } from "../../astro-engine/destiny";
 import type { PackageDossierOptions } from "../package-dossier-html-generator";
 import { getActiveDashaState, getSeekerAge, resolveGender } from "../dossier-shared-helpers";
 import {
@@ -33,7 +30,6 @@ import {
   withArticle,
   signFromHouse,
   getSignLord,
-  getPlanetaryDignity,
   getPlanetHousesOwned,
   getDynamicGemstonePrescription,
   ALL_NAKSHATRAS,
@@ -44,11 +40,6 @@ const SIGN_NAMES = [
   "Aries", "Taurus", "Gemini", "Cancer",
   "Leo", "Virgo", "Libra", "Scorpio",
   "Sagittarius", "Capricorn", "Aquarius", "Pisces"
-];
-
-const SIGN_GLYPHS = [
-  "♈", "♉", "♊", "♋", "♌", "♍",
-  "♎", "♏", "♐", "♑", "♒", "♓"
 ];
 
 const SIGN_LORDS: Record<string, string> = {
@@ -82,7 +73,7 @@ function escapeHtml(str: string): string {
 
 function renderDiamondKundliSVG(
   chart: ChartData,
-  customPlanets?: Record<string, { sign: string; house?: number; degree?: number; isRetrograde?: boolean }>,
+  customPlanets?: Record<string, { sign: string; house?: number; degree?: number; retrograde?: boolean }>,
   customLagnaNum?: number,
   size: number = 320
 ): string {
@@ -97,8 +88,7 @@ function renderDiamondKundliSVG(
   Object.entries(planetMap).forEach(([pName, pData]) => {
     if (pData && pData.house && housePlanets[pData.house]) {
       const abbr = PLANET_ABBR[pName] || pName.slice(0, 2);
-      const isRetro = (pData as any).retrograde || (pData as any).isRetrograde;
-      const retro = isRetro ? "(R)" : "";
+      const retro = pData.retrograde ? "(R)" : "";
       housePlanets[pData.house].push(`${abbr}${retro}`);
     }
   });
@@ -272,7 +262,6 @@ function renderDestinyCurveSVG(
 
 export function generateDestinyCurveDossierHTML(chart: ChartData, options: PackageDossierOptions = {}): string {
   const subjectName = escapeHtml(options.customerName || chart.name || "Sacred Seeker");
-  const reportTitle = escapeHtml(options.reportTitle || "📈 Destiny Curve: 90-Year Life Master Dossier");
   const orderId = escapeHtml(options.orderId || `AL-DC-${Date.now().toString(36).toUpperCase()}`);
   const paymentId = escapeHtml(options.paymentId || "AL-VERIFIED-SHASTRA-CERT");
 
@@ -293,13 +282,13 @@ export function generateDestinyCurveDossierHTML(chart: ChartData, options: Packa
   const seekerAgeStr = typeof seekerAge === "number" ? `${seekerAge} years` : "Recorded";
 
   // Calculate full lifetime destiny dataset
-  const destiny = calculateDestiny(chart.planets as any, chart.dashas, chart.dob, chart.lagnaNum ?? 0);
+  const destiny = calculateDestiny(chart.planets, chart.dashas, chart.dob, chart.lagnaNum ?? 0);
   const currentAge = destiny.currentAge;
   const currentScore = destiny.currentScore;
   const dashaState = getActiveDashaState(chart);
   const hasLiveOrRecordedDasha = Array.isArray(chart.dashas) && chart.dashas.length > 0;
   const currentDasha = hasLiveOrRecordedDasha
-    ? (dashaState.activeMD?.planet || destiny.currentDasha || dashaState.activeDasha)
+    ? (dashaState.activeMD?.planet || "Unavailable")
     : dashaState.activeDasha;
   const points = destiny.points;
   const bands = destiny.bands;
@@ -308,22 +297,21 @@ export function generateDestinyCurveDossierHTML(chart: ChartData, options: Packa
   const areas = destiny.areas;
   const currentDrivers = destiny.currentDrivers;
   const nextMilestones = destiny.nextMilestones;
-  const actionPlan = destiny.actionPlan;
 
   const nowYear = new Date().getFullYear();
   const next5YearEnd = nowYear + 5;
   const nextYear = nowYear + 1;
 
   // Active dasha cycle dates from chart.dashas if available
-  const activeDashaEntry = chart.dashas?.find((d) => d.planet === currentDasha) || chart.dashas?.find((d) => d.active);
+  const activeDashaEntry = dashaState.activeMD;
   const dashaStartYear = activeDashaEntry?.start ? new Date(activeDashaEntry.start).getFullYear() : (nowYear - 5);
   const dashaEndYear = activeDashaEntry?.end ? new Date(activeDashaEntry.end).getFullYear() : (dashaStartYear + 18);
   const dashaCycleStr = `${dashaStartYear} – ${dashaEndYear} Cycle`;
 
   // Safe Engine Calculations
-  let divisionalCharts = [];
+  let divisionalCharts: ReturnType<typeof calculateDivisional> = [];
   try {
-    divisionalCharts = calculateDivisional(chart.planets as any, chart.lagnaNum, chart.lagnaLon);
+    divisionalCharts = calculateDivisional(chart.planets, chart.lagnaNum, chart.lagnaLon);
   } catch (err) {
     console.warn("[destiny-curve] calculateDivisional fallback:", err);
   }
@@ -331,38 +319,42 @@ export function generateDestinyCurveDossierHTML(chart: ChartData, options: Packa
 
   let shadbalaRes = null;
   try {
-    shadbalaRes = calculateShadbala(chart.planets as any);
+    shadbalaRes = calculateShadbala(chart.planets);
   } catch (err) {
     console.warn("[destiny-curve] shadbala fallback:", err);
   }
 
   let akvRes = null;
   try {
-    akvRes = calculateAshtakavarga(chart.planets as any, chart.lagnaNum);
+    akvRes = calculateAshtakavarga(chart.planets, chart.lagnaNum);
   } catch (err) {
     console.warn("[destiny-curve] ashtakavarga fallback:", err);
   }
 
-  let charaKarakas: any[] = [];
-  try {
-    charaKarakas = calculateKarakas(chart.planets);
-  } catch (err) {
-    console.warn("[destiny-curve] karakas fallback:", err);
-  }
-
   const d1Svg = renderDiamondKundliSVG(chart, chart.planets, chart.lagnaNum, 310);
-  const d9Svg = d9Chart ? renderDiamondKundliSVG(chart, d9Chart.planets, d9Chart.lagnaNum, 310) : d1Svg;
+  const d9Svg = d9Chart
+    ? renderDiamondKundliSVG(
+        chart,
+        Object.fromEntries(d9Chart.planets.map((planet) => [planet.planet, {
+          sign: planet.sign,
+          house: planet.house,
+          retrograde: planet.retrograde,
+        }])),
+        d9Chart.lagnaNum,
+        310,
+      )
+    : d1Svg;
   const destinySvg = renderDestinyCurveSVG(points, bands, currentAge, peak, challenge, currentScore);
 
   const lagnaLord = getSignLord(lagnaRashi);
-  const lagnaLonMod = chart.lagnaLon !== undefined ? (chart.lagnaLon % 30) : (chart.lagnaDegree || 0);
+  const lagnaLonMod = chart.lagnaLon !== undefined ? (chart.lagnaLon % 30) : 0;
   const lagnaDeg = Math.floor(lagnaLonMod);
   const lagnaMin = Math.floor((lagnaLonMod - lagnaDeg) * 60);
   const lagnaDms = `${lagnaDeg}° ${String(lagnaMin).padStart(2, "0")}'`;
 
-  const d9LagnaRashi = d9Chart?.lagnaRashi || SIGN_NAMES[d9Chart?.lagnaNum ?? 0] || lagnaRashi;
+  const d9LagnaRashi = d9Chart?.lagna || SIGN_NAMES[d9Chart?.lagnaNum ?? 0] || lagnaRashi;
   const d9LagnaLord = getSignLord(d9LagnaRashi);
-  const d9LagneshSign = d9Chart?.planets?.[lagnaLord]?.sign || d9LagnaRashi;
+  const d9LagneshSign = d9Chart?.planets?.find((planet) => planet.planet === lagnaLord)?.sign || d9LagnaRashi;
   const lagneshD1 = chart.planets?.[lagnaLord];
   const lagneshHouse = lagneshD1?.house || 1;
   const lagneshSign = lagneshD1?.sign || lagnaRashi;
@@ -373,9 +365,6 @@ export function generateDestinyCurveDossierHTML(chart: ChartData, options: Packa
   const ninthLord = getSignLord(ninthSign);
   const secBenefic = ninthLord !== lagnaLord ? ninthLord : fifthLord;
   const ninthLordData = chart.planets?.[ninthLord];
-  const secBeneficData = chart.planets?.[secBenefic];
-
-  const sunData = chart.planets?.["Sun"];
   const jupData = chart.planets?.["Jupiter"];
   const satData = chart.planets?.["Saturn"];
   const rahuData = chart.planets?.["Rahu"];
@@ -855,8 +844,8 @@ h1, h2, h3 { font-family: 'Cormorant Garamond', serif; font-weight: 700; color: 
         ${["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu"].map((p) => {
           const pd = chart.planets?.[p];
           if (!pd) return "";
-          const d9Sign = d9Chart?.planets?.[p]?.sign || "—";
-          const isRetro = pd.retrograde || pd.isRetrograde;
+          const d9Sign = d9Chart?.planets?.find((planet) => planet.planet === p)?.sign || "—";
+          const isRetro = pd.retrograde;
           const retro = isRetro ? " (R)" : "";
           const deg = Math.floor(pd.degree || 0);
           const min = Math.floor(((pd.degree || 0) - deg) * 60);

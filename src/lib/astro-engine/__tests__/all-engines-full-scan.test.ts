@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { calculateChart } from "../calculations";
 
 // 1. Yogas Engine
-import { getPresentYogas, calculateYogaScore } from "../yogas";
+import { getPresentYogas } from "../yogas";
 
 // 2. Ashtakavarga Engine
 import { calculateAshtakavarga } from "../ashtakavarga";
@@ -42,6 +42,7 @@ import { calculateNumerology } from "../numerology";
 
 // 13. Astro Sound Engine
 import { runAstroSound } from "../astro-sound";
+import type { ChartData as AstroSoundChartData } from "../astro-sound";
 
 // 14. Astro Tattoo Engine
 import { generateAstroTattooAudit } from "../astro-tattoo-engine";
@@ -73,6 +74,19 @@ describe("Platform-Wide Multi-Engine Dynamic Verification Scan", () => {
 
   // Chart 2: Cancer Native (1998-07-20 14:30 Mumbai) - Moon ruled, Water sign
   const chart2 = calculateChart("Cancer Native", "1998-07-20", "14:30", "Mumbai", 19.0760, 72.8777, 5.5);
+
+  const toAstroSoundChart = (chart: typeof chart1): AstroSoundChartData => ({
+    lagR: chart.lagnaNum,
+    lagLon: chart.lagnaLon,
+    dob: chart.dob,
+    planets: Object.fromEntries(Object.entries(chart.planets).map(([name, planet]) => [name, {
+      rashi: planet.signNum,
+      house: planet.house,
+      lon: planet.lon,
+      status: planet.dignity,
+      retrograde: planet.retrograde,
+    }])),
+  });
 
   it("1. Core Chart Calculation Engine: Lagna, Moon sign, and planetary longitudes must differ", () => {
     assert.equal(chart1.lagnaRashi, "Aries");
@@ -191,13 +205,13 @@ describe("Platform-Wide Multi-Engine Dynamic Verification Scan", () => {
   });
 
   it("14. Astro Sound Engine: Active dasha and protocol timing must differ", () => {
-    const snd1 = runAstroSound({ chart: chart1, goal: "mind", emotion: "joy", voice: "female", intensity: "medium", mode: "astro" });
-    const snd2 = runAstroSound({ chart: chart2, goal: "mind", emotion: "joy", voice: "female", intensity: "medium", mode: "astro" });
+    const snd1 = runAstroSound({ chart: toAstroSoundChart(chart1), goal: "mind", emotion: "joy", voice: "vocal", intensity: "medium", mode: "astro", currentMahadasha: "Mars", currentAntardasha: "Moon" });
+    const snd2 = runAstroSound({ chart: toAstroSoundChart(chart2), goal: "mind", emotion: "joy", voice: "vocal", intensity: "medium", mode: "astro", currentMahadasha: "Saturn", currentAntardasha: "Jupiter" });
 
     // Both get personalized protocols
     assert.ok(snd1.score > 0 && snd2.score > 0);
     assert.ok(snd1.protocol.length > 0 && snd2.protocol.length > 0);
-    assert.notEqual(snd1.mantraPlan.practice[1], snd2.mantraPlan.practice[1], "Antardasha mantra practice must differ");
+    assert.notEqual(snd1.mantraPlan.antardasha?.planet, snd2.mantraPlan.antardasha?.planet, "Antardasha mantra must follow the supplied active planet");
   });
 
   it("15. Astro Tattoo Engine: Sacred geometry placement and target organ must differ", () => {
@@ -255,8 +269,11 @@ describe("Platform-Wide Multi-Engine Dynamic Verification Scan", () => {
   });
 
   it("21. Astro-Vastu Full Suite (15 Tabs): Dynamic and distinct across all tabs", () => {
-    const v1 = runAstroVastuHitEngine(chart1);
-    const v2 = runAstroVastuHitEngine(chart2);
+    const v1Result = runAstroVastuHitEngine(chart1);
+    const v2Result = runAstroVastuHitEngine(chart2);
+    if (!v1Result || !v2Result) throw new Error("Both charts must produce an Astro-Vastu dossier");
+    const v1 = v1Result;
+    const v2 = v2Result;
 
     // Tab 1: Lagna & Dasha
     assert.notEqual(v1.lagnaSign, v2.lagnaSign);

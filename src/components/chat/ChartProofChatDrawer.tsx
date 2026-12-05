@@ -108,7 +108,7 @@ export function ChartProofChatDrawer({
       id: "welcome",
       role: "assistant",
       content: activeChart
-        ? `Namaste **${activeChart.name}**! Main aapka context-aware Vedic Assistant hoon. Aapke **${activeChart.lagnaRashi} Lagna** aur active **${activeChart.dashas.find((d: any) => d.active)?.planet ?? "Dasha"} Mahadasha** ke verified shastric math ke saath main aapke career, vivah, dhan aur timing ke har question ka uttar classical evidence ke saath dunga. Poochiye!`
+        ? `Namaste **${activeChart.name}**! Main aapka context-aware Vedic Assistant hoon. Aapke **${activeChart.lagnaRashi} Lagna** aur active **${activeChart.dashas.find((d) => d.active)?.planet ?? "Dasha"} Mahadasha** ke verified shastric math ke saath main aapke career, vivah, dhan aur timing ke har question ka uttar classical evidence ke saath dunga. Poochiye!`
         : `Namaste! Main AstroLife ka Classical Proof-Backed AI Assistant hoon. Apne janma kundli se juda koi bhi prashna poochein, har prediction ka shastric proof dekhein.`,
       agent: "AstroLife",
       emoji: "✦",
@@ -119,6 +119,7 @@ export function ChartProofChatDrawer({
   const [loading, setLoading] = useState(false);
   const [expandedProofIds, setExpandedProofIds] = useState<Record<string, boolean>>({});
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const messageSequenceRef = useRef(0);
 
   const selectedAgent = AGENTS.find((a) => a.id === selectedAgentId) || AGENTS[0];
   const suggestions = SUGGESTIONS_BY_AGENT[selectedAgentId] || SUGGESTIONS_BY_AGENT.general;
@@ -138,10 +139,14 @@ export function ChartProofChatDrawer({
   const handleSend = async (textToSend?: string) => {
     const question = (textToSend || input).trim();
     if (!question || loading) return;
+    const nextMessageId = () => {
+      messageSequenceRef.current += 1;
+      return `message_${messageSequenceRef.current}`;
+    };
 
     setInput("");
     const userMsg: ChatMessage = {
-      id: `usr_${Date.now()}`,
+      id: `usr_${nextMessageId()}`,
       role: "user",
       content: question,
       timestamp: new Date(),
@@ -186,7 +191,7 @@ export function ChartProofChatDrawer({
       const { mainText, proofText } = parseProofDrawer(rawResponse);
 
       const assistantMsg: ChatMessage = {
-        id: `ast_${Date.now()}`,
+        id: `ast_${nextMessageId()}`,
         role: "assistant",
         content: mainText,
         proofDrawer: proofText,

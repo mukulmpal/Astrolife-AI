@@ -15,7 +15,7 @@ import {
 import type { ChartData } from "../calculations";
 
 // Mock Gemini Lagna Chart (Lagna = 18° Gemini = Sign 3)
-const mockGeminiChart: ChartData = {
+const mockGeminiChart = {
   name: "Test Gemini Native",
   dob: "1990-05-15",
   tob: "08:30",
@@ -29,15 +29,15 @@ const mockGeminiChart: ChartData = {
   lagnaNum: 3,
   houseSystem: "degree-equal-bhava",
   planets: {
-    Sun: { name: "Sun", lon: 30.5, sign: "Taurus", signNum: 2, degree: 0.5, minutes: 30, house: 12 } as any,
-    Moon: { name: "Moon", lon: 275.0, sign: "Capricorn", signNum: 10, degree: 5.0, minutes: 0, house: 8 } as any,
-    Mars: { name: "Mars", lon: 258.0, sign: "Sagittarius", signNum: 9, degree: 18.0, minutes: 0, house: 7 } as any, // Exactly 180° from Lagna 78°!
-    Mercury: { name: "Mercury", lon: 45.0, sign: "Taurus", signNum: 2, degree: 15.0, minutes: 0, house: 12 } as any,
-    Jupiter: { name: "Jupiter", lon: 198.0, sign: "Libra", signNum: 7, degree: 18.0, minutes: 0, house: 5 } as any, // 7th lord (Jupiter for Gemini) in 5th house!
-    Venus: { name: "Venus", lon: 350.0, sign: "Pisces", signNum: 12, degree: 20.0, minutes: 0, house: 10 } as any,
-    Saturn: { name: "Saturn", lon: 290.0, sign: "Capricorn", signNum: 10, degree: 20.0, minutes: 0, house: 8 } as any,
-    Rahu: { name: "Rahu", lon: 295.0, sign: "Capricorn", signNum: 10, degree: 25.0, minutes: 0, house: 8 } as any,
-    Ketu: { name: "Ketu", lon: 115.0, sign: "Cancer", signNum: 4, degree: 25.0, minutes: 0, house: 2 } as any,
+    Sun: { name: "Sun", lon: 30.5, sign: "Taurus", signNum: 2, degree: 0.5, minutes: 30, house: 12 },
+    Moon: { name: "Moon", lon: 275.0, sign: "Capricorn", signNum: 10, degree: 5.0, minutes: 0, house: 8 },
+    Mars: { name: "Mars", lon: 258.0, sign: "Sagittarius", signNum: 9, degree: 18.0, minutes: 0, house: 7 }, // Exactly 180° from Lagna 78°!
+    Mercury: { name: "Mercury", lon: 45.0, sign: "Taurus", signNum: 2, degree: 15.0, minutes: 0, house: 12 },
+    Jupiter: { name: "Jupiter", lon: 198.0, sign: "Libra", signNum: 7, degree: 18.0, minutes: 0, house: 5 }, // 7th lord (Jupiter for Gemini) in 5th house!
+    Venus: { name: "Venus", lon: 350.0, sign: "Pisces", signNum: 12, degree: 20.0, minutes: 0, house: 10 },
+    Saturn: { name: "Saturn", lon: 290.0, sign: "Capricorn", signNum: 10, degree: 20.0, minutes: 0, house: 8 },
+    Rahu: { name: "Rahu", lon: 295.0, sign: "Capricorn", signNum: 10, degree: 25.0, minutes: 0, house: 8 },
+    Ketu: { name: "Ketu", lon: 115.0, sign: "Cancer", signNum: 4, degree: 25.0, minutes: 0, house: 2 },
   },
   houseCusps: [
     { house: 1, lon: 78.0, sign: "Gemini", signNum: 3, degree: 18, minutes: 0, nakshatra: "Ardra", nakshatraLord: "Rahu", pada: 4, source: "degree-equal-bhava" },
@@ -55,10 +55,10 @@ const mockGeminiChart: ChartData = {
   ],
   dashas: [],
   antardasha: [],
-};
+} as unknown as ChartData;
 
 // Manjula Chart Mock (Sagittarius Lagna 23° = 263°, 6th Cusp = Taurus 29° = 59°, Rahu = Scorpio 25° = 235°)
-const mockManjulaChart: ChartData = {
+const mockManjulaChart = {
   name: "Manjula Property Case",
   dob: "1975-11-20",
   tob: "09:00",
@@ -72,7 +72,7 @@ const mockManjulaChart: ChartData = {
   lagnaNum: 9,
   houseSystem: "degree-equal-bhava",
   planets: {
-    Rahu: { name: "Rahu", lon: 235.0, sign: "Scorpio", signNum: 8, degree: 25.0, minutes: 0, house: 12 } as any, // 235°
+    Rahu: { name: "Rahu", lon: 235.0, sign: "Scorpio", signNum: 8, degree: 25.0, minutes: 0, house: 12 }, // 235°
   },
   houseCusps: [
     { house: 1, lon: 263.0, sign: "Sagittarius", signNum: 9, degree: 23, minutes: 0, nakshatra: "Purva Ashadha", nakshatraLord: "Venus", pada: 3, source: "degree-equal-bhava" },
@@ -80,7 +80,7 @@ const mockManjulaChart: ChartData = {
   ],
   dashas: [],
   antardasha: [],
-};
+} as unknown as ChartData;
 
 test("Goal House Activation Engine — Foreign Travel, Property, and Health", async (t) => {
   await t.test("1. Foreign Travel: auto-calculates 3, 9, 12 and strictly warns against 11", () => {
@@ -206,7 +206,12 @@ test("Goal House Activation Engine — Foreign Travel, Property, and Health", as
 
   await t.test("10. Transit + Dasha Concurrency Filter: Highlights active MD/AD planets", () => {
     // When Rahu MD and Jupiter AD are active, transiting Rahu (Aquarius) and Jupiter (Gemini) are HIGH_PHYSICAL_TRIGGER
-    const audit = evaluateTransitDashaConcurrency(mockGeminiChart);
+    const chartWithActivePeriods: ChartData = {
+      ...mockGeminiChart,
+      dashas: [{ planet: "Rahu", start: new Date("2020-01-01"), end: new Date("2030-01-01"), yrs: 10, active: true }],
+      antardasha: [{ planet: "Jupiter", start: new Date("2026-01-01"), end: new Date("2027-01-01"), yrs: 1, active: true }],
+    };
+    const audit = evaluateTransitDashaConcurrency(chartWithActivePeriods);
     assert.ok(audit.items.length >= 7);
     const activeItems = audit.items.filter((i) => i.isActiveInDasha);
     assert.ok(activeItems.length > 0, "Active dasha planets must have triggers");

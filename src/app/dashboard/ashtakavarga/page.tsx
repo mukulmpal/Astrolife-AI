@@ -22,7 +22,7 @@ export default function AKVPage() {
   const result = useMemo(() => {
     if (!chart?.planets) return null;
     return calculateAshtakavarga(chart.planets as never, chart.lagnaNum);
-  }, [chart?.planets, chart?.lagnaNum]);
+  }, [chart]);
 
   const liveTransits = useMemo(() => {
     if (!chart) return [];
@@ -187,7 +187,7 @@ export default function AKVPage() {
                     <thead>
                       <tr style={{ background: "rgba(200, 160, 48, 0.12)", color: "#1A1A1A" }}>
                         <th style={{ padding: "10px 12px", textAlign: "left" }}>Reduction Stage</th>
-                        {RASHIS_SHORT.map((r, i) => (
+                        {RASHIS_SHORT.map((r) => (
                           <th key={r} style={{ padding: "10px 6px" }}>{r}</th>
                         ))}
                         <th style={{ padding: "10px 12px" }}>Sum</th>

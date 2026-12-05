@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useContext } from "react";
+import { useContext } from "react";
 import type { User } from "@supabase/supabase-js";
 import { calculateChart, type ChartData } from "@/lib/astro-engine/calculations";
 export type { ChartData };
@@ -13,6 +13,7 @@ export interface BirthDetails {
   dob: string;
   tob: string;
   city: string;
+  gender?: string;
   lat?: number | null;
   lon?: number | null;
   tz?: number | null;
@@ -414,7 +415,7 @@ export async function saveAdditionalChart(chart: ChartData): Promise<SaveChartRe
       .eq("user_id", user.id);
 
     const duplicate = (existing ?? []).some(
-      (row: any) => chartBirthKey({
+      (row: Record<string, unknown>) => chartBirthKey({
         name: String(row.name),
         dob: String(row.dob),
         tob: String(row.tob),
@@ -523,7 +524,7 @@ export async function listSavedCharts(): Promise<SavedChartSummary[]> {
 
     if (error || !data) return [];
 
-    const primaryCharts = data.map((item: any) => ({
+    const primaryCharts: SavedChartSummary[] = data.map((item: Record<string, unknown>) => ({
       id: String(item.id),
       name: String(item.name),
       dob: String(item.dob),
@@ -534,15 +535,15 @@ export async function listSavedCharts(): Promise<SavedChartSummary[]> {
       createdAt: String(item.created_at),
     }));
 
-    const existingKeys = new Set(primaryCharts.map((item: any) => chartBirthKey(item)));
+    const existingKeys = new Set(primaryCharts.map((item) => chartBirthKey(item)));
     const { data: legacyData } = await supabase
       .from("user_charts")
       .select("id,name,dob,tob,city,created_at,is_default")
       .eq("user_id", user.id)
       .order("created_at", { ascending: false });
 
-    const legacyCharts = (legacyData ?? [])
-      .map((item: any) => ({
+    const legacyCharts: SavedChartSummary[] = (legacyData ?? [])
+      .map((item: Record<string, unknown>) => ({
         id: `legacy:${String(item.id)}`,
         name: String(item.name),
         dob: String(item.dob),
@@ -552,7 +553,7 @@ export async function listSavedCharts(): Promise<SavedChartSummary[]> {
         isPrimary: Boolean(item.is_default),
         createdAt: String(item.created_at),
       }))
-      .filter((item: any) => !existingKeys.has(chartBirthKey(item)));
+      .filter((item: SavedChartSummary) => !existingKeys.has(chartBirthKey(item)));
 
     const { data: savedData } = await supabase
       .from("saved_charts")
@@ -560,9 +561,9 @@ export async function listSavedCharts(): Promise<SavedChartSummary[]> {
       .eq("user_id", user.id)
       .order("created_at", { ascending: false });
 
-    const nextKeys = new Set([...existingKeys, ...legacyCharts.map((item: any) => chartBirthKey(item))]);
-    const savedCharts = (savedData ?? [])
-      .map((item: any) => ({
+    const nextKeys = new Set([...existingKeys, ...legacyCharts.map((item) => chartBirthKey(item))]);
+    const savedCharts: SavedChartSummary[] = (savedData ?? [])
+      .map((item: Record<string, unknown>) => ({
         id: `saved:${String(item.id)}`,
         name: String(item.name),
         dob: String(item.birth_date),
@@ -572,7 +573,7 @@ export async function listSavedCharts(): Promise<SavedChartSummary[]> {
         isPrimary: false,
         createdAt: String(item.created_at),
       }))
-      .filter((item: any) => !nextKeys.has(chartBirthKey(item)));
+      .filter((item: SavedChartSummary) => !nextKeys.has(chartBirthKey(item)));
 
     return [...primaryCharts, ...legacyCharts, ...savedCharts];
   } catch (error) {
@@ -827,7 +828,7 @@ export async function loadPrimaryChartFromAccount(existingUser?: User | null): P
         try {
           const res = await supabase.auth.getUser();
           user = res.data?.user;
-        } catch (err) {
+        } catch {
           return null;
         }
       }

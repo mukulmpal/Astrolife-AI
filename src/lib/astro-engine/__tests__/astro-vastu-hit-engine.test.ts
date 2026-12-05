@@ -7,7 +7,6 @@ import {
   runAstroVastuHitEngine,
   ASTRO_VASTU_SIGN_DIRECTIONS,
   SIGN_BODY_PART_MAPPINGS,
-  HIT_DEFINITIONS,
 } from "../astro-vastu-hit-engine";
 import type { ChartData } from "../calculations";
 import { calculateChart } from "../calculations";
@@ -297,6 +296,7 @@ describe("Astro-Vastu Hit Theory Computational Engine", () => {
       } as unknown as ChartData;
 
       const dossier = runAstroVastuHitEngine(virgoChart, new Date("2026-10-20"));
+      if (!dossier) throw new Error("Virgo fixture must produce an Astro-Vastu dossier");
       assert.ok(dossier.bodyPartRemedyRegistry);
       assert.equal(dossier.bodyPartRemedyRegistry.length, 12, "Must contain all 12 signs");
 
@@ -400,6 +400,7 @@ describe("Astro-Vastu Hit Theory Computational Engine", () => {
       } as unknown as ChartData;
 
       const dossier = runAstroVastuHitEngine(geminiChart);
+      if (!dossier) throw new Error("Gemini fixture must produce an Astro-Vastu dossier");
       const geminiRow = dossier.bodyPartRemedyRegistry.find(r => r.signNum === 3);
       assert.ok(geminiRow);
       assert.equal(geminiRow.houseNum, 1, "Gemini is Lagna for Gemini Lagna Sample");

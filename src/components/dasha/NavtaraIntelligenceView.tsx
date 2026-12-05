@@ -125,7 +125,7 @@ export function NavtaraIntelligenceView({
     const pData = chart.planets[planetKey];
     if (!pData) return null;
 
-    const signName = pData.sign ?? (pData as any).rashi ?? "Aries";
+    const signName = pData.sign || "Aries";
     const rashiIdx = typeof pData.signNum === "number" ? pData.signNum : 0;
     const kpHouse = chart.kpCusps ? (pData.bhavaHouse ?? pData.house) : undefined;
     return resolvePlanetTattvaRemedy(
@@ -963,18 +963,18 @@ export function NavtaraIntelligenceView({
 
           {/* Sub Tabs Selector */}
           <div className="flex items-center gap-2 border-b border-amber-900/10 pb-2 flex-wrap">
-            {[
+            {([
               { id: "NARRATIVE", label: "१. मानवीय कथा व मनोदशा", icon: BookOpen },
               { id: "CHECKLIST", label: "२. अचूक सात्विक उपाय व सेवा", icon: Shield },
               { id: "TRIKONA", label: "३. भाव-त्रिकोण पंचतत्व वाहन", icon: Activity },
               { id: "SHIVLING", label: "४. गोचर व 27 शिवलिंग उपक्रम", icon: Droplets },
-            ].map((tab) => {
+            ] as const).map((tab) => {
               const Icon = tab.icon;
               const isActive = activeRemedyTab === tab.id;
               return (
                 <button
                   key={tab.id}
-                  onClick={() => setActiveRemedyTab(tab.id as any)}
+                  onClick={() => setActiveRemedyTab(tab.id)}
                   className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${
                     isActive
                       ? "bg-[#B8860B] text-white shadow-sm"

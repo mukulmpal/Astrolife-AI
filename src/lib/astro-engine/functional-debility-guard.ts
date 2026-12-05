@@ -7,6 +7,7 @@
 // ============================================================
 
 import type { Planet, ZodiacSign } from "./gemstone";
+import type { ChartData } from "./calculations";
 
 export interface DebilitySuperpowerProfile {
   planet: Planet;

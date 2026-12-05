@@ -230,7 +230,7 @@ export default function LalKitabPage() {
         (chart as never as { lagnaNum?: number }).lagnaNum ?? 0,
         lkTargetDate,
       ),
-    [chart.planets, safeDob, chart, lkTargetDate],
+    [safeDob, chart, lkTargetDate],
   );
   const timeResult = useMemo(
     () =>
@@ -240,7 +240,7 @@ export default function LalKitabPage() {
         lagnaNum: (chart as never as { lagnaNum?: number }).lagnaNum ?? 0,
         targetDate: lkTargetDate,
       }),
-    [safeDob, chart.planets, chart, lkTargetDate],
+    [safeDob, chart, lkTargetDate],
   );
   const natalLagnaIndex = (chart as never as { lagnaNum?: number }).lagnaNum ?? 0;
   const natalChart = useMemo(() => buildShiftedPlanets(chart.planets, 0), [chart.planets]);

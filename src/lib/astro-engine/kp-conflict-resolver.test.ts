@@ -4,8 +4,6 @@ import assert from "node:assert/strict";
 import {
   resolvePredictiveConflict,
   resolveAllPredictiveConflicts,
-  type KPPredictiveSynthesisResult,
-  type KPConflictFinding,
 } from "./kp-conflict-resolver";
 import {
   KP_EVENT_RULE_REGISTRY,

@@ -1,6 +1,11 @@
 import type { CosmicForecastEvent } from "./forecast-types";
 import type { DashaEntry } from "../detectors/dasha-transitions";
-import type { LifeArea } from "../types";
+import type { LifeArea, PlanetName } from "../types";
+import { VEDIC_PLANETS } from "../../calculations";
+
+function isPlanetName(planet: string): planet is PlanetName {
+  return (VEDIC_PLANETS as readonly string[]).includes(planet);
+}
 
 const PLANET_LIFE_AREAS: Record<string, LifeArea[]> = {
   Sun: ["career", "health", "mindset"],
@@ -32,7 +37,8 @@ export function scanDashaEvents(
 
     if (transTime >= startMs && transTime <= endMs) {
       const nextDasha = dashas[i + 1];
-      const nextLord = nextDasha?.planet ?? "Next Cycle";
+      const nextLord = nextDasha?.planet;
+      if (!nextLord || !isPlanetName(d.planet) || !isPlanetName(nextLord)) continue;
       const exactDate = new Date(transTime);
 
       const lifeAreas = Array.from(
@@ -47,7 +53,7 @@ export function scanDashaEvents(
         type: "dasha_milestone",
         title: `Mahadasha Transition: ${d.planet} ➔ ${nextLord}`,
         headline: `Major planetary chapter transition from ${d.planet} to ${nextLord}, traditionally associated with evolving life focus and directional growth.`,
-        planets: [d.planet as any, nextLord as any],
+        planets: [d.planet, nextLord],
         aspectType: "Mahadasha Transition",
         targetAngle: 0,
         lifeAreas,
@@ -61,8 +67,8 @@ export function scanDashaEvents(
         },
         evidence: {
           aspectType: "Mahadasha Boundary (Chidra Dasha)",
-          planetA: d.planet as any,
-          planetB: nextLord as any,
+          planetA: d.planet,
+          planetB: nextLord,
           longitudeA: 0,
           longitudeB: 0,
           exactAspectDeg: 0,
@@ -95,7 +101,8 @@ export function scanDashaEvents(
 
     if (transTime >= startMs && transTime <= endMs) {
       const nextAd = antardashas[j + 1];
-      const nextLord = nextAd?.planet ?? "Next Cycle";
+      const nextLord = nextAd?.planet;
+      if (!nextLord || !isPlanetName(ad.planet) || !isPlanetName(nextLord)) continue;
       const exactDate = new Date(transTime);
 
       const lifeAreas = Array.from(
@@ -110,7 +117,7 @@ export function scanDashaEvents(
         type: "dasha_milestone",
         title: `Antardasha Shift: ${ad.planet} ➔ ${nextLord}`,
         headline: `Sub-period transition from ${ad.planet} to ${nextLord}, traditionally associated with fine-tuning responsibilities and active life themes.`,
-        planets: [ad.planet as any, nextLord as any],
+        planets: [ad.planet, nextLord],
         aspectType: "Antardasha Transition",
         targetAngle: 0,
         lifeAreas,
@@ -124,8 +131,8 @@ export function scanDashaEvents(
         },
         evidence: {
           aspectType: "Antardasha Boundary",
-          planetA: ad.planet as any,
-          planetB: nextLord as any,
+          planetA: ad.planet,
+          planetB: nextLord,
           longitudeA: 0,
           longitudeB: 0,
           exactAspectDeg: 0,

@@ -10,27 +10,20 @@ import {
 } from "./kp-ruling-planets";
 import {
   KP_EVENT_RULE_REGISTRY,
-  EpistemologicalStatus,
 } from "./kp-rule-registry";
 import {
   calculateChart,
-  type ChartData,
 } from "./calculations";
 import {
-  evaluateAllCuspPromises,
-} from "./kp-cusp-promise";
-import {
-  build4FoldHouseSignificators,
-} from "./kp-significators";
-import {
-  buildCurrentDashaHierarchyEvidence,
-} from "./kp-dasha-evidence";
-import {
-  evaluateAllDashaActivations,
+
   type KPDashaActivationResult,
+  type KPDashaLevelActivation,
 } from "./kp-dasha-activation";
+import type { KPPlanet } from "./kp";
+import type { KPEventRule } from "./kp-rule-registry";
+import type { KPDashaLevel } from "./kp-dasha-evidence";
 import {
-  evaluateAllTransitConfirmations,
+
   type KPTransitConfirmationResult,
 } from "./kp-transit-confirmation";
 import { runKPEngine } from "./kp";
@@ -41,6 +34,49 @@ const TEST_TOB = "14:30";
 const TEST_TZ = 5.5;
 const TEST_LAT = 28.6139;
 const TEST_LON = 77.2090;
+
+function makeMockDashaActivation(
+  rule: KPEventRule,
+  lords: { mahadasha?: KPPlanet; antardasha?: KPPlanet; pratyantardasha?: KPPlanet },
+  natalPromiseVerdict = "PROMISE_SUPPORTED"
+): KPDashaActivationResult {
+  const makeLevel = (level: KPDashaLevel, planet: KPPlanet): KPDashaLevelActivation => ({
+    level,
+    planet,
+    role: "SUPPORTING",
+    supportingHousesMatched: [7],
+    detrimentHousesMatched: [],
+    barrierHousesMatched: [],
+    significationStrength: "GRADE_1",
+    causalReason: "Typed test fixture",
+  });
+  const mahadasha = lords.mahadasha ?? "Saturn";
+  const antardasha = lords.antardasha ?? mahadasha;
+  const pratyantardasha = lords.pratyantardasha ?? antardasha;
+  return {
+    ruleId: rule.id,
+    ruleName: rule.name,
+    ruleStatus: rule.status,
+    canonicalSource: rule.canonicalSource,
+    timingState: natalPromiseVerdict === "PROMISE_DENIED" ? "PROMISE_DENIED" : "TIMING_ALIGNED",
+    natalPromiseVerdict,
+    evaluationWindow: {
+      asOfDate: "2026-12-05",
+      mahadashaSpan: { lord: mahadasha },
+      antardashaSpan: { lord: antardasha },
+      pratyantardashaSpan: { lord: pratyantardasha },
+    },
+    levels: {
+      mahadasha: makeLevel("MAHADASHA", mahadasha),
+      antardasha: makeLevel("ANTARDASHA", antardasha),
+      pratyantardasha: makeLevel("PRATYANTARDASHA", pratyantardasha),
+      sookshma: makeLevel("SOOKSHMA", pratyantardasha),
+      prana: makeLevel("PRANA", pratyantardasha),
+    },
+    macroVerdict: { isFavorableWindow: true, summary: "Typed test fixture" },
+    causalAuditTrail: [],
+  };
+}
 
 function getBaselineSnapshot(): KPRulingPlanetsSnapshot {
   return calculateRulingPlanets({
@@ -203,26 +239,11 @@ test("2I-G Test T — RP Corroboration when period lord matches Core RP", () => 
   assert.ok(marriageRule, "Marriage rule must exist");
 
   // Construct dasha activation where Bhukti lord matches Core RP (Mars is Day Lord)
-  const mockDasha: any = {
-    ruleId: marriageRule.id,
-    eventName: marriageRule.name,
-    canonicalSource: marriageRule.canonicalSource,
-    status: "Verified",
-    natalPromiseStatus: "PROMISE_SUPPORTED",
-    activeHierarchy: {
-      mahadasha: { level: "MD", planet: "Mars", role: "SUPPORTING", supportingHousesMatched: [2, 7, 11], detrimentHousesMatched: [], barrierHousesMatched: [], dashaLevelRule: "TEST" },
-      antardasha: { level: "AD", planet: "Mars", role: "SUPPORTING", supportingHousesMatched: [2, 7, 11], detrimentHousesMatched: [], barrierHousesMatched: [], dashaLevelRule: "TEST" },
-      pratyantardasha: { level: "PD", planet: "Venus", role: "SUPPORTING", supportingHousesMatched: [2, 7, 11], detrimentHousesMatched: [], barrierHousesMatched: [], dashaLevelRule: "TEST" },
-    },
-    primaryLords: ["Mars"],
-    conjoinedSignificatorsMatched: ["Mars"],
-    conjoinedLevelsCount: 2,
-    hasSubPeriodVeto: false,
-    hasMixedSignification: false,
-    timingState: "TIMING_ALIGNED",
-    timingVerdictReason: "Supporting period",
-    causalAuditTrail: [],
-  };
+  const mockDasha = makeMockDashaActivation(marriageRule, {
+    mahadasha: "Mars",
+    antardasha: "Mars",
+    pratyantardasha: "Venus",
+  });
 
   const result = evaluateRulingPlanetsConfirmation({
     rule: marriageRule,
@@ -239,25 +260,10 @@ test("2I-G Test U — RP Partial overlap produces RP_PARTIAL", () => {
   const marriageRule = KP_EVENT_RULE_REGISTRY["KP-RULE-MARRIAGE-01"];
 
   // Secondary sub-lord or solitary minor overlap
-  const mockDasha: any = {
-    ruleId: marriageRule.id,
-    eventName: marriageRule.name,
-    canonicalSource: marriageRule.canonicalSource,
-    status: "Verified",
-    natalPromiseStatus: "PROMISE_SUPPORTED",
-    activeHierarchy: {
-      mahadasha: { level: "MD", planet: "Saturn", role: "SUPPORTING", supportingHousesMatched: [7], detrimentHousesMatched: [], barrierHousesMatched: [], dashaLevelRule: "TEST" },
-      antardasha: { level: "AD", planet: "Mercury", role: "SUPPORTING", supportingHousesMatched: [7], detrimentHousesMatched: [], barrierHousesMatched: [], dashaLevelRule: "TEST" },
-    },
-    primaryLords: ["Mercury"],
-    conjoinedSignificatorsMatched: ["Mercury"],
-    conjoinedLevelsCount: 1,
-    hasSubPeriodVeto: false,
-    hasMixedSignification: false,
-    timingState: "TIMING_ALIGNED",
-    timingVerdictReason: "Supporting period",
-    causalAuditTrail: [],
-  };
+  const mockDasha = makeMockDashaActivation(marriageRule, {
+    mahadasha: "Saturn",
+    antardasha: "Mercury",
+  });
 
   const result = evaluateRulingPlanetsConfirmation({
     rule: marriageRule,
@@ -278,25 +284,10 @@ test("2I-G Test V — Active lords absent from RP produces RP_DISCORDANT", () =>
     .find((p) => !rp.activeRulingPlanetsSet.includes(p));
 
   if (nonRPLord) {
-    const mockDasha: any = {
-      ruleId: marriageRule.id,
-      eventName: marriageRule.name,
-      canonicalSource: marriageRule.canonicalSource,
-      status: "Verified",
-      natalPromiseStatus: "PROMISE_SUPPORTED",
-      activeHierarchy: {
-        mahadasha: { level: "MD", planet: nonRPLord, role: "SUPPORTING", supportingHousesMatched: [7], detrimentHousesMatched: [], barrierHousesMatched: [], dashaLevelRule: "TEST" },
-        antardasha: { level: "AD", planet: nonRPLord, role: "SUPPORTING", supportingHousesMatched: [7], detrimentHousesMatched: [], barrierHousesMatched: [], dashaLevelRule: "TEST" },
-      },
-      primaryLords: [nonRPLord],
-      conjoinedSignificatorsMatched: [nonRPLord],
-      conjoinedLevelsCount: 1,
-      hasSubPeriodVeto: false,
-      hasMixedSignification: false,
-      timingState: "TIMING_ALIGNED",
-      timingVerdictReason: "Supporting period",
-      causalAuditTrail: [],
-    };
+    const mockDasha = makeMockDashaActivation(marriageRule, {
+      mahadasha: nonRPLord,
+      antardasha: nonRPLord,
+    });
 
     const result = evaluateRulingPlanetsConfirmation({
       rule: marriageRule,
@@ -326,21 +317,7 @@ test("2I-G Test X & Y — RP cannot manufacture event or override Natal PROMISE_
   assert.ok(childRule, "Child birth rule must exist");
 
   // Upstream Dasha reflects natal PROMISE_DENIED
-  const deniedDasha: any = {
-    ruleId: childRule.id,
-    eventName: childRule.name,
-    canonicalSource: childRule.canonicalSource,
-    status: "Verified",
-    natalPromiseStatus: "PROMISE_DENIED",
-    primaryLords: ["Mars"],
-    conjoinedSignificatorsMatched: [],
-    conjoinedLevelsCount: 0,
-    hasSubPeriodVeto: true,
-    hasMixedSignification: false,
-    timingState: "PROMISE_DENIED",
-    timingVerdictReason: "Denied by natal cusp sub-lord",
-    causalAuditTrail: [],
-  };
+  const deniedDasha = makeMockDashaActivation(childRule, { mahadasha: "Mars" }, "PROMISE_DENIED");
 
   const result = evaluateRulingPlanetsConfirmation({
     rule: childRule,
@@ -411,7 +388,7 @@ test("2I-G Test AG — Computing RP leaves upstream natal chart, cusp promises, 
   const lagnaBefore = chartBefore.lagnaLon;
   const sunBefore = chartBefore.planets.Sun.lon;
   const moonBefore = chartBefore.planets.Moon.lon;
-  const normalizeDynamicTimestamps = (obj: any) => {
+  const normalizeDynamicTimestamps = (obj: unknown) => {
     return JSON.stringify(obj, (key, value) => {
       if (key === "asOfDate") return "DYNAMIC_TIMESTAMP_NORMALIZED";
       if (typeof value === "string" && value.startsWith("Evaluation Date:")) return "Evaluation Date: DYNAMIC_TIMESTAMP_NORMALIZED";

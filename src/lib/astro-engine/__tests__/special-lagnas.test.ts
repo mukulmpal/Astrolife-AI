@@ -2,20 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   calculateSpecialLagnas,
-  calculateInduLagna,
-  calculateArudhaPada,
-  calculateSreeLagnaLon,
   calculateVarnadaLagna,
   calculatePranapadaLagna,
   evaluateAlUlSynastry,
   evaluateSpecialLagnaRajayogas,
-  evaluateDashaActivation,
   INDU_LAGNA_RAYS,
-  PLANET_RAYS,
   type SpecialLagnaItem,
   type InduLagnaAnalysis,
-  type VarnadaLagnaAnalysis,
-  type PranapadaLagnaAnalysis,
 } from "../special-lagnas";
 import type { ChartData, PlanetData } from "../calculations";
 

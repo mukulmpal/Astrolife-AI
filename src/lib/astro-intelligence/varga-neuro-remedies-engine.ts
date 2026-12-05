@@ -11,7 +11,7 @@
 // ============================================================
 
 import type { ChartData } from "@/lib/astro-engine/calculations";
-import type { DivChart, DivPlanet } from "@/lib/astro-engine/divisional";
+import type { DivChart } from "@/lib/astro-engine/divisional";
 
 export interface VargaDeityArchetype {
   name: string;
@@ -487,13 +487,13 @@ export function detectKarmicLatentPoints(
   // 3. Pushkar Navamshas (The 24 Regenerative Nectar Degrees)
   if (natalChart.planets) {
     const pushkars: { planet: string; sign: string; navamshaSign: string; blessing: string }[] = [];
-    const planetList: { planet: string; sign: string; lon: number }[] = Array.isArray(natalChart.planets)
-      ? (natalChart.planets as any[])
-      : Object.entries(natalChart.planets).map(([k, v]) => ({
-          planet: (v as any).planet || k,
-          sign: (v as any).sign || "",
-          lon: (v as any).lon ?? 0,
-        }));
+    const planetList: { planet: string; sign: string; lon: number }[] = Object.entries(natalChart.planets).map(
+      ([planet, data]) => ({
+        planet,
+        sign: data.sign || "",
+        lon: data.lon,
+      })
+    );
 
     planetList.forEach(p => {
       const degInSign = md(p.lon, 30);

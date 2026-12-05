@@ -2,8 +2,7 @@ import React from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { SEO_LANDING_PAGES, type SeoLandingPageData } from "@/lib/report-seo-catalog";
-import RazorpayCheckoutButton from "@/components/RazorpayCheckoutButton";
+import { SEO_LANDING_PAGES } from "@/lib/report-seo-catalog";
 
 interface PageProps {
   params: Promise<{ slug: string }>;

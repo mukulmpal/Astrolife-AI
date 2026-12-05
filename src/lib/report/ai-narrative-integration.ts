@@ -26,7 +26,6 @@
 import type {
   EvidenceFirstSection,
   FivePartNarrative,
-  EvidenceFinding,
 } from "./evidence-first-report";
 import type { WhyAmISeeingThisModel } from "./explainability";
 import type { KPPredictiveEvidenceContract } from "../astro-engine/kp-production-contract";
@@ -467,7 +466,7 @@ export async function generateGroundedNarrativeWithRegeneration(params: {
       lastValidationResult = validation;
       rejectionFeedback = validation.rejections;
       attempt++;
-    } catch (err) {
+    } catch {
       attempt++;
     }
   }

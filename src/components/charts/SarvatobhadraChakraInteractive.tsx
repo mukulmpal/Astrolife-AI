@@ -11,9 +11,8 @@ import React, { useState } from "react";
 import type {
   SarvatobhadraGridResult,
   SbCell,
-  VedhaRay,
 } from "@/lib/astro-engine/sarvatobhadra-grid";
-import { ShieldAlert, Sparkles, Eye, Info, Check, AlertTriangle } from "lucide-react";
+import {  Sparkles, AlertTriangle } from "lucide-react";
 
 interface SarvatobhadraProps {
   data: SarvatobhadraGridResult;

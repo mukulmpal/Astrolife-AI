@@ -21,6 +21,7 @@ import type {
   MedicalEngineResult,
   MedicalRule,
   PersonalCureModality,
+  SpecialTranscriptGuideline,
 } from "./types";
 import {
   evaluateMedicalSafety,
@@ -115,7 +116,6 @@ export function runMedicalEngine(
   };
 
   const cusp1Significations = c1Promise?.signifiedHouses || getSignifications(cusp1CSL);
-  const cusp5Significations = c5Promise?.signifiedHouses || getSignifications(cusp5CSL);
   const cusp6Significations = c6Promise?.signifiedHouses || getSignifications(cusp6CSL);
   const cusp8Significations = c8Promise?.signifiedHouses || getSignifications(cusp8CSL);
   const cusp12Significations = c12Promise?.signifiedHouses || getSignifications(cusp12CSL);
@@ -301,9 +301,9 @@ export function runMedicalEngine(
   // ── STEP 11: RECOVERY ANALYSIS ────────────────────────────────────────────
   const supportiveHouses = Array.from(
     new Set([
-      ...cusp1Significations.filter((h) => [1, 5, 11].includes(h)),
-      ...cusp6Significations.filter((h) => [5, 11].includes(h)),
-      ...adSignifications.filter((h) => [1, 5, 11].includes(h)),
+      ...cusp1Significations.filter((h: number) => [1, 5, 11].includes(h)),
+      ...cusp6Significations.filter((h: number) => [5, 11].includes(h)),
+      ...adSignifications.filter((h: number) => [1, 5, 11].includes(h)),
     ])
   );
 

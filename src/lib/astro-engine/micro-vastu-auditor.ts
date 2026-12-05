@@ -12,6 +12,49 @@
 
 import { runAstroVastuHitEngine, type AstroVastuHitDossier } from "./astro-vastu-hit-engine";
 import { calculateTaraNumber, calculateCountedPosition } from "./navtara-engine";
+import type { ChartData } from "./calculations";
+
+interface NavtaraLegacyPlanet {
+  name?: string;
+  planet?: string;
+  lon?: number;
+  nakshatra?: string | number;
+  nakshatraNum?: number;
+  nakshatraName?: string;
+}
+
+type NavtaraChartInput =
+  | (ChartData & { moonNakshatraNumber?: number; moonNakshatraName?: string })
+  | {
+      moonNakshatraNumber?: number;
+      moonNakshatraName?: string;
+      planets: NavtaraLegacyPlanet[];
+    };
+
+type NavtaraHitEvidence = {
+  killerHits180: Array<
+    Pick<AstroVastuHitDossier["killerHits180"][number], "sourceName" | "targetName"> & {
+      hitDef: Pick<AstroVastuHitDossier["killerHits180"][number]["hitDef"], "name">;
+    }
+  >;
+  dangerousHits90: Array<
+    Pick<AstroVastuHitDossier["dangerousHits90"][number], "sourceName" | "targetName"> & {
+      hitDef: Pick<AstroVastuHitDossier["dangerousHits90"][number]["hitDef"], "name">;
+    }
+  >;
+};
+
+function isChartData(chart: NavtaraChartInput): chart is ChartData & {
+  moonNakshatraNumber?: number;
+  moonNakshatraName?: string;
+} {
+  return "dob" in chart && !Array.isArray(chart.planets);
+}
+
+function nakshatraNumberFromLongitude(longitude: number): number {
+  const normalized = ((longitude % 360) + 360) % 360;
+  return Math.floor(normalized / (360 / 27)) + 1;
+}
 
 export interface KitchenMicroGridInput {
   stoveZoneWithinKitchen?: "NORTH" | "SOUTH" | "EAST" | "WEST" | "SE" | "NW" | "NE" | "SW";
@@ -227,24 +270,38 @@ export function auditWallClockZone(zone: string): WallClockZoneAudit {
  * If yes, Hit Theory strictly overrides Navtara beneficence!
  */
 export function evaluateNavtaraHitPrecedence(
-  chart: any,
-  dossier?: AstroVastuHitDossier | null
+  chart: NavtaraChartInput | null | undefined,
+  dossier?: NavtaraHitEvidence | null
 ): NavtaraHitPrecedenceItem[] {
   if (!chart) return [];
-  const hitDossier = dossier || runAstroVastuHitEngine(chart);
+  const hitDossier = dossier ?? (isChartData(chart) ? runAstroVastuHitEngine(chart) : null);
   if (!hitDossier) return [];
 
   // Extract birth moon nakshatra
-  const moonNakNum = chart.moonNakshatraNumber || (chart.moon?.nakshatra ? Number(chart.moon.nakshatra) : 1);
-  const moonNakName = chart.moonNakshatraName || chart.moon?.nakshatraName || "Ashwini";
+  const moon = isChartData(chart) ? chart.planets.Moon : undefined;
+  const moonNakNum = chart.moonNakshatraNumber || (moon ? nakshatraNumberFromLongitude(moon.lon) : 1);
+  const moonNakName = chart.moonNakshatraName || moon?.nakshatra || "Ashwini";
 
   const results: NavtaraHitPrecedenceItem[] = [];
 
   // Planet Nakshatra list from chart
-  const planets = chart.planets || chart.planetaryPositions || {};
-  const planetEntries = Array.isArray(planets)
-    ? planets.map((p: any) => ({ name: p.name || p.planet, nakshatraNum: Number(p.nakshatra || p.nakshatraNum || 1), nakName: p.nakshatraName || "" }))
-    : Object.entries(planets).map(([name, p]: [string, any]) => ({ name, nakshatraNum: Number(p?.nakshatra || p?.nakshatraNum || 1), nakName: p?.nakshatraName || "" }));
+  const planetEntries = isChartData(chart)
+    ? Object.entries(chart.planets).map(([name, planet]) => ({
+        name,
+        nakshatraNum: nakshatraNumberFromLongitude(planet.lon),
+        nakName: planet.nakshatra || "",
+      }))
+    : chart.planets.map((planet) => ({
+        name: planet.name || planet.planet || "",
+        nakshatraNum:
+          planet.nakshatraNum ??
+          (typeof planet.nakshatra === "number"
+            ? planet.nakshatra
+            : planet.lon !== undefined
+              ? nakshatraNumberFromLongitude(planet.lon)
+              : 1),
+        nakName: planet.nakshatraName || (typeof planet.nakshatra === "string" ? planet.nakshatra : ""),
+      }));
 
   for (const pl of planetEntries) {
     if (!pl.name) continue;

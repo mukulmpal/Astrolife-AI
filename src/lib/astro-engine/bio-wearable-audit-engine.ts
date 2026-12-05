@@ -9,9 +9,6 @@
 import type { ChartData } from "./calculations";
 import {
   runAstroVastuHitEngine,
-  ASTRO_VASTU_SIGN_DIRECTIONS,
-  type AstroVastuHitDossier,
-  type AstroVastuDirection,
 } from "./astro-vastu-hit-engine";
 
 // ── Types & Enums ───────────────────────────────────────────────────────────
@@ -598,8 +595,8 @@ export function auditUserWearables(
   const nativeName = chart?.name || "जातक";
   const lagnaSign = dossier?.lagnaSign || "Aries";
   const lagnaSignHindi = dossier?.lagnaSignHindi || "मेष";
-  const activeMD = dossier?.activeDasha.mahadasha || "Mars";
-  const activeAD = dossier?.activeDasha.antardasha || "Mars";
+  const activeMD = dossier?.activeDasha.mahadasha || "Unavailable";
+  const activeAD = dossier?.activeDasha.antardasha || "Unavailable";
 
   const results: WearableItemAuditResult[] = [];
 
@@ -623,10 +620,6 @@ export function auditUserWearables(
     const killerHitsByPlanet = dossier?.killerHits180.filter(h => h.sourceName === itemPlanet) || [];
     const dangerousHitsByPlanet = dossier?.dangerousHits90.filter(h => h.sourceName === itemPlanet) || [];
     const hasAfflictionHits = killerHitsByPlanet.length > 0 || dangerousHitsByPlanet.length > 0;
-
-    // Check if this location has an active hit hitting it
-    const locationHits = dossier?.bodyPartRemedyRegistry.find(r => r.signNum === signNum)?.activeHits || [];
-    const locationUnderKillerHit = locationHits.some(h => h.angle === 180);
 
     // 3. Diagnose Specific Classical & Astro-Vastu Patterns
     let severity: "CRITICAL_REMOVE" | "CAUTION" | "SAFE_BENEFICIAL" = "SAFE_BENEFICIAL";

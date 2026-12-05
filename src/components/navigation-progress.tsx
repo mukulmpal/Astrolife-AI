@@ -16,6 +16,20 @@ export function NavigationProgress() {
   const [progress, setProgress] = useState(0);
   const progressTimerRef = useRef<NodeJS.Timeout | null>(null);
   const safetyTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const routeKey = `${pathname}?${searchParams.toString()}`;
+  const previousRouteKeyRef = useRef(routeKey);
+
+  const stopLoading = useCallback(() => {
+    setProgress(100);
+    if (progressTimerRef.current) {
+      clearInterval(progressTimerRef.current);
+      progressTimerRef.current = null;
+    }
+    setTimeout(() => {
+      setLoading(false);
+      setProgress(0);
+    }, 220);
+  }, []);
 
   const startLoading = useCallback(() => {
     setLoading(true);
@@ -35,27 +49,17 @@ export function NavigationProgress() {
     }, 120);
 
     // Safety timeout: auto-hide after 4s
-    safetyTimeoutRef.current = setTimeout(() => {
-      stopLoading();
-    }, 4000);
-  }, []);
-
-  const stopLoading = useCallback(() => {
-    setProgress(100);
-    if (progressTimerRef.current) {
-      clearInterval(progressTimerRef.current);
-      progressTimerRef.current = null;
-    }
-    setTimeout(() => {
-      setLoading(false);
-      setProgress(0);
-    }, 220);
-  }, []);
+    safetyTimeoutRef.current = setTimeout(stopLoading, 4000);
+  }, [stopLoading]);
 
   // Dismiss on route change
   useEffect(() => {
-    stopLoading();
-  }, [pathname, searchParams, stopLoading]);
+    if (previousRouteKeyRef.current === routeKey) return;
+    previousRouteKeyRef.current = routeKey;
+    if (!loading) return;
+    const timer = window.setTimeout(stopLoading, 0);
+    return () => window.clearTimeout(timer);
+  }, [loading, routeKey, stopLoading]);
 
   // Listen ONLY to authentic clicks on cross-page navigation links
   useEffect(() => {

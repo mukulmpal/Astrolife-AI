@@ -388,7 +388,7 @@ export default function MasterMarriageReportPanel({
           </div>
 
           <p style={{ fontSize: 13, color: "#4A4238", lineHeight: 1.8, marginBottom: 18 }}>
-            दक्षिण भारतीय व उत्तर भारतीय दोनों ज्योतिषीय परंपराओं का सर्वसम्मत नियम है: <strong>"पाप साम्यं शुभं प्रोक्तम्"</strong> — यदि वर और कन्या दोनों की कुंडलियों में पाप प्रभाव (मंगल/शनि/सूर्य/राहु) बराबर हो, तो वे एक-दूसरे को निरस्त (Neutralize) कर देते हैं और दांपत्य जीवन के लिए रक्षा कवच बन जाते हैं।
+            दक्षिण भारतीय व उत्तर भारतीय दोनों ज्योतिषीय परंपराओं का सर्वसम्मत नियम है: <strong>&quot;पाप साम्यं शुभं प्रोक्तम्&quot;</strong> — यदि वर और कन्या दोनों की कुंडलियों में पाप प्रभाव (मंगल/शनि/सूर्य/राहु) बराबर हो, तो वे एक-दूसरे को निरस्त (Neutralize) कर देते हैं और दांपत्य जीवन के लिए रक्षा कवच बन जाते हैं।
           </p>
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 16, marginBottom: 16 }}>
@@ -637,10 +637,10 @@ export default function MasterMarriageReportPanel({
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 12, marginTop: 14, marginBottom: 14 }}>
             <div style={{ background: "#FFFDF5", border: "1px solid rgba(184,134,11,0.25)", borderRadius: 10, padding: "12px 14px" }}>
               <div style={{ fontSize: 12, fontWeight: 700, color: "#875C06", marginBottom: 3 }}>
-                💥 H4 गृह सुख ("एटम बम" मंगल-राहु परीक्षण):
+                💥 H4 गृह सुख (&quot;एटम बम&quot; मंगल-राहु परीक्षण):
               </div>
               <p style={{ margin: 0, fontSize: 11.5, color: "#4A3E2C", lineHeight: 1.5 }}>
-                शास्त्रीय ज्योतिष के अनुसार D9 के चौथे भाव में मंगल-राहु की युति गृहस्थी में विस्फोटक गुस्सा ('एटम बम') लाती है। चतुर्थ भाव शांत रहने पर घर में कभी उग्र टकराव नहीं होता।
+                शास्त्रीय ज्योतिष के अनुसार D9 के चौथे भाव में मंगल-राहु की युति गृहस्थी में विस्फोटक गुस्सा (&apos;एटम बम&apos;) लाती है। चतुर्थ भाव शांत रहने पर घर में कभी उग्र टकराव नहीं होता।
               </p>
             </div>
 

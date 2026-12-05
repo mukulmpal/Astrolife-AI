@@ -22,7 +22,6 @@ import { useLanguage } from "@/lib/language-context";
 import { buildEvidenceFirstReport } from "@/lib/report/evidence-first-report";
 import { buildEvidenceDrawerViewModel } from "@/lib/report/explainability";
 import { EvidenceDrawer } from "@/components/report/EvidenceDrawer";
-import { downloadReportAsPDF } from "@/lib/report-html-generator";
 import { calculateRulingPlanets } from "@/lib/astro-engine/kp-ruling-planets";
 import { KPRulingPlanetsCard } from "@/components/kp/KPRulingPlanetsCard";
 import "@/app/dashboard/kp/kp.css";

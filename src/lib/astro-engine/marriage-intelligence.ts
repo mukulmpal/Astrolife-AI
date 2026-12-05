@@ -16,8 +16,9 @@
  * ============================================================================
  */
 
-import type { ChartData, PlanetData } from "./calculations";
-import { runKPEngine, type KPRow, type KPCuspRow } from "./kp";
+import type { ChartData } from "./calculations";
+import { resolveActiveDashaPeriods } from "./dasha";
+import { runKPEngine } from "./kp";
 
 // ── Types & Interfaces ───────────────────────────────────────────────────────
 
@@ -215,7 +216,6 @@ const SIGN_LORDS: Record<string, string> = {
 };
 
 const DUAL_SIGNS = [3, 6, 9, 12]; // Gemini, Virgo, Sagittarius, Pisces
-const DUAL_SIGN_NAMES = ["Gemini", "Virgo", "Sagittarius", "Pisces"];
 
 const MEETING_CONTEXT_MAP: Record<number, { circumstance: string; partnerNature: string; caution?: string }> = {
   1: {
@@ -1091,7 +1091,7 @@ export function evaluateMarriageIntelligence(chart: ChartData): MarriageIntellig
     }
   });
 
-  function auditD9Pillar(houseNum: number, label: string): D9HouseAffliction {
+  function auditD9Pillar(houseNum: number): D9HouseAffliction {
     const signNum = (d9LagnaSignNum + houseNum - 1) % 12;
     const signName = RASHIS[signNum];
     const occupants = d9HousePlanets[houseNum] || [];
@@ -1169,10 +1169,10 @@ export function evaluateMarriageIntelligence(chart: ChartData): MarriageIntellig
     };
   }
 
-  const h1Audit = auditD9Pillar(1, "Native Mindset");
-  const h4Audit = auditD9Pillar(4, "Marital Peace");
-  const h7Audit = auditD9Pillar(7, "Spouse Nature");
-  const h12Audit = auditD9Pillar(12, "Bedroom Bliss");
+  const h1Audit = auditD9Pillar(1);
+  const h4Audit = auditD9Pillar(4);
+  const h7Audit = auditD9Pillar(7);
+  const h12Audit = auditD9Pillar(12);
 
   let bedroomStatus: D9MarriageAuditResult["bedroomBlissStatus"] = "harmonious";
   if (h12Audit.severity === "severe") bedroomStatus = "separate_bedrooms_risk";
@@ -1231,15 +1231,15 @@ export function evaluateMarriageIntelligence(chart: ChartData): MarriageIntellig
   };
 
   // Evaluate Sanyas / Denial (Saturn + Ketu in 1st/7th, Ketu in 1st/12th)
-  const planetsIn1st = Object.entries(chart.planets).filter(([_, p]) => p.house === 1).map(([n]) => n);
-  const planetsIn7th = Object.entries(chart.planets).filter(([_, p]) => p.house === 7).map(([n]) => n);
-  const planetsIn12th = Object.entries(chart.planets).filter(([_, p]) => p.house === 12).map(([n]) => n);
+  const planetsIn1st = Object.entries(chart.planets).filter(([, p]) => p.house === 1).map(([n]) => n);
+  const planetsIn7th = Object.entries(chart.planets).filter(([, p]) => p.house === 7).map(([n]) => n);
+  const planetsIn12th = Object.entries(chart.planets).filter(([, p]) => p.house === 12).map(([n]) => n);
 
   const satKetu7th = planetsIn7th.includes("Saturn") && planetsIn7th.includes("Ketu");
   const satKetu1st = planetsIn1st.includes("Saturn") && planetsIn1st.includes("Ketu");
   const ketu1or12 = planetsIn1st.includes("Ketu") || planetsIn12th.includes("Ketu");
 
-  const activeMD = chart.dashas?.find((d) => d.active)?.planet;
+  const activeMD = resolveActiveDashaPeriods({ mahadashas: chart.dashas, asOf: new Date() }).mahadasha?.planet;
   const activeSanyasDasha = activeMD === "Saturn" || activeMD === "Ketu";
 
   const denialIndicated = (satKetu7th || satKetu1st) && activeSanyasDasha;

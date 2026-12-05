@@ -77,6 +77,121 @@ export interface DashaPeriod {
   fullEndMs?: number;
 }
 
+export interface DashaPeriodSnapshot {
+  lord?: unknown;
+  planet?: unknown;
+  startDate?: unknown;
+  endDate?: unknown;
+  start?: unknown;
+  end?: unknown;
+  parent?: unknown;
+  grandParent?: unknown;
+}
+
+export type DashaResolutionReason =
+  | "invalid_as_of"
+  | "no_active_mahadasha"
+  | "ambiguous_mahadasha"
+  | "no_active_antardasha"
+  | "ambiguous_antardasha";
+
+export interface ActiveDashaResolution<TMahadasha, TAntardasha = never> {
+  status: "active" | "mahadasha_only" | "unavailable";
+  asOfMs?: number;
+  mahadasha?: TMahadasha;
+  antardasha?: TAntardasha;
+  reason?: DashaResolutionReason;
+}
+
+function dashaDateMs(value: unknown): number | undefined {
+  const ms = value instanceof Date
+    ? value.getTime()
+    : typeof value === "number"
+      ? value
+      : typeof value === "string"
+        ? Date.parse(value)
+        : Number.NaN;
+  return Number.isFinite(ms) ? ms : undefined;
+}
+
+function dashaPeriodBounds(period: DashaPeriodSnapshot): { startMs: number; endMs: number } | undefined {
+  const startMs = dashaDateMs(period.startDate ?? period.start);
+  const endMs = dashaDateMs(period.endDate ?? period.end);
+  if (startMs === undefined || endMs === undefined || startMs >= endMs) return undefined;
+  return { startMs, endMs };
+}
+
+function dashaPeriodLord(period: DashaPeriodSnapshot): string | undefined {
+  const lord = typeof period.lord === "string" ? period.lord : period.planet;
+  return typeof lord === "string" && VIMSHOTTARI_ORDER.includes(lord as DashaLord) ? lord : undefined;
+}
+
+export function resolveUniqueDashaPeriod<T extends DashaPeriodSnapshot>(periods: readonly T[], asOf: Date | number | string): T | undefined {
+  const atMs = dashaDateMs(asOf);
+  if (atMs === undefined) return undefined;
+  const matches = periods.filter((period) => {
+    const bounds = dashaPeriodBounds(period);
+    return dashaPeriodLord(period) !== undefined && bounds !== undefined &&
+      atMs >= bounds.startMs && atMs < bounds.endMs;
+  });
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
+/**
+ * Resolve a period from its dates, never from cached `active`/`isActive` flags.
+ * Child periods must be contained by the exact active parent interval.
+ */
+export function resolveActiveDashaPeriods<
+  TMahadasha extends DashaPeriodSnapshot,
+  TAntardasha extends DashaPeriodSnapshot = never,
+>(input: {
+  mahadashas: readonly TMahadasha[] | null | undefined;
+  antardashas?: readonly TAntardasha[] | null;
+  asOf: Date | number | string;
+}): ActiveDashaResolution<TMahadasha, TAntardasha> {
+  const asOfMs = dashaDateMs(input.asOf);
+  if (asOfMs === undefined) return { status: "unavailable", reason: "invalid_as_of" };
+
+  const activeMahadashas = (input.mahadashas ?? []).filter((period) => {
+    const bounds = dashaPeriodBounds(period);
+    return dashaPeriodLord(period) !== undefined && bounds !== undefined &&
+      asOfMs >= bounds.startMs && asOfMs < bounds.endMs;
+  });
+
+  if (activeMahadashas.length === 0) {
+    return { status: "unavailable", asOfMs, reason: "no_active_mahadasha" };
+  }
+  if (activeMahadashas.length > 1) {
+    return { status: "unavailable", asOfMs, reason: "ambiguous_mahadasha" };
+  }
+
+  const mahadasha = activeMahadashas[0];
+  const children = input.antardashas;
+  if (children == null) return { status: "mahadasha_only", asOfMs, mahadasha, reason: "no_active_antardasha" };
+
+  const mdBounds = dashaPeriodBounds(mahadasha);
+  const mdLord = dashaPeriodLord(mahadasha);
+  if (!mdBounds || !mdLord) return { status: "unavailable", asOfMs, reason: "no_active_mahadasha" };
+
+  const activeAntardashas = children.filter((period) => {
+    const bounds = dashaPeriodBounds(period);
+    const lord = dashaPeriodLord(period);
+    if (!bounds || !lord || bounds.startMs < mdBounds.startMs || bounds.endMs > mdBounds.endMs) return false;
+    if (period.parent != null && period.parent !== mdLord) return false;
+    if (period.grandParent != null && period.grandParent !== mdLord) return false;
+    return asOfMs >= bounds.startMs && asOfMs < bounds.endMs;
+  });
+
+  if (activeAntardashas.length === 0) {
+    return { status: "mahadasha_only", asOfMs, mahadasha, reason: "no_active_antardasha" };
+  }
+  if (activeAntardashas.length > 1) {
+    return { status: "mahadasha_only", asOfMs, mahadasha, reason: "ambiguous_antardasha" };
+  }
+
+  return { status: "active", asOfMs, mahadasha, antardasha: activeAntardashas[0] };
+}
+
 export interface DashaTree {
   current: {
     mahadasha: DashaPeriod;
@@ -241,13 +356,19 @@ export function getCurrentDashaHierarchy5Levels(
   if (!Number.isFinite(atMs) || !Number.isFinite(birthDate.getTime())) {
     throw new RangeError("Dasha dates must be valid");
   }
-  const currentMD = getMahadashas(birthDate, nak, atMs).find((period) => period.isActive);
+  const timeline = getMahadashas(birthDate, nak, atMs);
+  const mdResolution = resolveActiveDashaPeriods({ mahadashas: timeline, asOf: atMs });
+  const currentMD = mdResolution.mahadasha;
   if (!currentMD) throw new RangeError("No Dasha period exists at the requested date");
 
-  const currentAD = getAntardashas(currentMD, atMs).find((period) => period.isActive);
-  const currentPD = currentAD && getPratyantardashas(currentAD, currentMD, atMs).find((period) => period.isActive);
-  const currentSD = currentPD && currentAD && getSookshmadashas(currentPD, currentAD, currentMD, atMs).find((period) => period.isActive);
-  const currentPrana = currentSD && currentPD && currentAD && getPranadashas(currentSD, currentPD, currentAD, currentMD, atMs).find((period) => period.isActive);
+  const antardashas = getAntardashas(currentMD, atMs);
+  const adResolution = resolveActiveDashaPeriods({ mahadashas: [currentMD], antardashas, asOf: atMs });
+  const currentAD = adResolution.antardasha;
+  const currentPD = currentAD ? resolveUniqueDashaPeriod(getPratyantardashas(currentAD, currentMD, atMs), atMs) : undefined;
+  const currentSD = currentPD && currentAD ? resolveUniqueDashaPeriod(getSookshmadashas(currentPD, currentAD, currentMD, atMs), atMs) : undefined;
+  const currentPrana = currentSD && currentPD && currentAD
+    ? resolveUniqueDashaPeriod(getPranadashas(currentSD, currentPD, currentAD, currentMD, atMs), atMs)
+    : undefined;
   if (!currentAD || !currentPD || !currentSD || !currentPrana) {
     throw new RangeError("Dasha hierarchy is unavailable at the requested date");
   }
@@ -264,13 +385,13 @@ export function getCurrentDashaHierarchy5Levels(
 export function buildDashaTree(birthDate: Date, nak: NakshatraInfo): DashaTree {
   const now = Date.now();
   const timeline = getMahadashas(birthDate, nak, now);
-  const currentMD = timeline.find(p => p.isActive);
+  const currentMD = resolveActiveDashaPeriods({ mahadashas: timeline, asOf: now }).mahadasha;
   if (!currentMD) throw new RangeError("No Dasha period exists at the current date");
   const antardashas = getAntardashas(currentMD, now);
-  const currentAD = antardashas.find(p => p.isActive);
+  const currentAD = resolveActiveDashaPeriods({ mahadashas: [currentMD], antardashas, asOf: now }).antardasha;
   if (!currentAD) throw new RangeError("Current Antardasha is unavailable");
   const pratyantardashas = getPratyantardashas(currentAD, currentMD, now);
-  const currentPD = pratyantardashas.find(p => p.isActive);
+  const currentPD = resolveUniqueDashaPeriod(pratyantardashas, now);
   if (!currentPD) throw new RangeError("Current Pratyantardasha is unavailable");
 
   return {

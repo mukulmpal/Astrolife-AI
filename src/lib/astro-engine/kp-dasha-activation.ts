@@ -34,7 +34,7 @@
 
 import type { KPPlanet } from "./kp";
 import type {
-  SignificationGrade,
+
   SignificationStrength,
   KPEventPromiseResult,
 } from "./kp-evidence-types";

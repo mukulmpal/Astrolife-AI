@@ -8,6 +8,8 @@
  */
 
 import type { KPPlanet, KPPointName } from "./kp";
+import type { KPDashaHierarchyEvidence } from "./kp-dasha-evidence";
+import type { KPDashaActivationResult } from "./kp-dasha-activation";
 
 export type KPPointType = "planet" | "cusp" | "lagna";
 
@@ -156,7 +158,7 @@ export interface KPPredictiveEvidence {
   planetSignifications: Record<KPPlanet, PlanetSignifications>;
   cuspPromises: Record<number, CuspPromiseEvidence>;
   eventPromises?: Record<string, KPEventPromiseResult>;
-  dashaEvidence?: any;
-  dashaActivations?: any;
+  dashaEvidence?: KPDashaHierarchyEvidence;
+  dashaActivations?: Record<string, KPDashaActivationResult>;
 }
 

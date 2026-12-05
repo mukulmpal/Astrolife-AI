@@ -1,20 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import type { ChartData } from "@/lib/astro-engine/calculations";
 import { buildChart, type BirthDetails } from "@/lib/user-chart";
 import {
   runAstroVastuHitEngine,
   ASTRO_VASTU_SIGN_DIRECTIONS,
-  SIGN_BODY_PART_MAPPINGS,
   getElementalBalancingGuide,
   type AstroVastuHitDossier,
-  type EvaluatedHit,
-  type TrafficPoliceBlockade,
-  type ShiftingPrescription,
-  type GenericVastuConflict,
-  type DevataEntity,
-  type NativeDevataMapping,
 } from "@/lib/astro-engine/astro-vastu-hit-engine";
 import { BioWearableAuditView } from "./BioWearableAuditView";
 import { GPSAstroVastuView } from "./GPSAstroVastuView";
@@ -32,44 +25,28 @@ const DEMO_VASTU_FALLBACK: BirthDetails = {
 };
 
 interface AstroVastuHitRadarViewProps {
-  chart?: ChartData | any;
+  chart?: ChartData | null;
   defaultTab?: string;
 }
 
-export function AstroVastuHitRadarView({ chart, defaultTab }: AstroVastuHitRadarViewProps) {
-  const [activeTab, setActiveTab] = useState<
-    | "dossier"
-    | "rxPrescription"
-    | "accessories"
-    | "radar"
-    | "trafficPolice"
-    | "hits"
-    | "shifting"
-    | "bodyTherapy"
-    | "conflicts"
-    | "lifestyle"
-    | "wearableAudit"
-    | "gpsRadar"
-    | "mandala"
-    | "barChart"
-    | "goalActivation"
-  >((defaultTab as any) || "dossier");
+const ASTRO_VASTU_TABS = [
+  "dossier", "rxPrescription", "accessories", "radar", "trafficPolice", "hits", "shifting",
+  "bodyTherapy", "conflicts", "lifestyle", "wearableAudit", "gpsRadar", "mandala",
+  "barChart", "goalActivation",
+] as const;
+type AstroVastuTab = (typeof ASTRO_VASTU_TABS)[number];
 
-  useEffect(() => {
-    if (defaultTab) {
-      setActiveTab(defaultTab as any);
-    }
-  }, [defaultTab]);
+export function AstroVastuHitRadarView({ chart, defaultTab }: AstroVastuHitRadarViewProps) {
+  const initialTab = ASTRO_VASTU_TABS.find((tab) => tab === defaultTab) ?? "dossier";
+  const [activeTab, setActiveTab] = useState<AstroVastuTab>(initialTab);
   const [showCuspsTable, setShowCuspsTable] = useState(false);
   const [hitFilter, setHitFilter] = useState<"all" | 180 | 90 | 45 | 60 | 120>("all");
   const [selectedDirectionCode, setSelectedDirectionCode] = useState<string>("N");
   const [targetDateStr, setTargetDateStr] = useState<string>("");
-  const [isMounted, setIsMounted] = useState(false);
 
   // 45 Devatas & 32 Entrances interactive states
   const [selectedPadCode, setSelectedPadCode] = useState<string>("E3");
   const [activeQuadrant, setActiveQuadrant] = useState<"East" | "South" | "West" | "North">("East");
-  const [devataLayerFilter, setDevataLayerFilter] = useState<"All" | "Brahmasthan" | "CardinalFaces" | "DiagonalCorners" | "OuterPerimeter">("OuterPerimeter");
 
   // Bar Chart 5-Elements Balancing state
   const [zoneConditions, setZoneConditions] = useState<Record<string, "Exhausted_Depleted" | "Extended_Bloated" | "Balanced">>({
@@ -79,10 +56,6 @@ export function AstroVastuHitRadarView({ chart, defaultTab }: AstroVastuHitRadar
     SW: "Balanced",
     W: "Balanced",
   });
-
-  useEffect(() => {
-    setIsMounted(true);
-  }, []);
 
   const targetDate = useMemo(() => {
     if (!targetDateStr) return new Date();
@@ -117,6 +90,20 @@ export function AstroVastuHitRadarView({ chart, defaultTab }: AstroVastuHitRadar
   }, [resolvedChart, dossier]);
   const prohibitedNavtaraItems = navtaraOverrides.filter(o => o.precedenceVerdict === "PROHIBITED_ACTIVATION");
 
+  const dynamicBalancingGuides = useMemo(() => [
+    getElementalBalancingGuide("N", "Water", zoneConditions.N || "Balanced"),
+    getElementalBalancingGuide("E", "AirWood", zoneConditions.E || "Balanced"),
+    getElementalBalancingGuide("S", "Fire", zoneConditions.S || "Balanced"),
+    getElementalBalancingGuide("SW", "Earth", zoneConditions.SW || "Balanced"),
+    getElementalBalancingGuide("W", "Space", zoneConditions.W || "Balanced"),
+  ], [zoneConditions]);
+
+  const filteredHits = useMemo(() => {
+    const hits = dossier?.allHits ?? [];
+    if (hitFilter === "all") return hits;
+    return hits.filter((hit) => hit?.hitDef?.angle === hitFilter);
+  }, [dossier?.allHits, hitFilter]);
+
   if (!dossier) {
     return (
       <div className="card" style={{ padding: 32, textAlign: "center" }}>
@@ -131,7 +118,6 @@ export function AstroVastuHitRadarView({ chart, defaultTab }: AstroVastuHitRadar
     nativeName,
     lagnaSign,
     lagnaSignHindi,
-    lagnaSignNum,
     lagnaCompoundDeg,
     activeDasha,
     planetCoordinates = [],
@@ -157,22 +143,6 @@ export function AstroVastuHitRadarView({ chart, defaultTab }: AstroVastuHitRadar
     mandalaDossier,
     astroPrescription,
   } = dossier;
-
-  const dynamicBalancingGuides = useMemo(() => {
-    return [
-      getElementalBalancingGuide("N", "Water", zoneConditions.N || "Balanced"),
-      getElementalBalancingGuide("E", "AirWood", zoneConditions.E || "Balanced"),
-      getElementalBalancingGuide("S", "Fire", zoneConditions.S || "Balanced"),
-      getElementalBalancingGuide("SW", "Earth", zoneConditions.SW || "Balanced"),
-      getElementalBalancingGuide("W", "Space", zoneConditions.W || "Balanced"),
-    ];
-  }, [zoneConditions]);
-
-  const filteredHits = useMemo(() => {
-    if (!allHits) return [];
-    if (hitFilter === "all") return allHits;
-    return allHits.filter((h) => h?.hitDef?.angle === hitFilter);
-  }, [allHits, hitFilter]);
 
   const selectedDirectionData = directionPlanetaryInventory?.[selectedDirectionCode];
 
@@ -894,7 +864,7 @@ export function AstroVastuHitRadarView({ chart, defaultTab }: AstroVastuHitRadar
             </div>
             <input
               type="date"
-              value={isMounted ? (targetDateStr || new Date().toISOString().split("T")[0]) : "2026-10-20"}
+              value={targetDateStr || "2026-10-20"}
               onChange={(e) => setTargetDateStr(e.target.value)}
               style={{
                 background: "#24160A",
@@ -1321,7 +1291,7 @@ export function AstroVastuHitRadarView({ chart, defaultTab }: AstroVastuHitRadar
                       fontWeight: 800,
                     }}
                   >
-                    "जिसका समय चल रहा है, उसी ग्रह को पकड़ना है!"
+                    &quot;जिसका समय चल रहा है, उसी ग्रह को पकड़ना है!&quot;
                   </strong>{" "}
                   यह रिपोर्ट आपकी कुंडली की स्पष्ट डिग्री, कम्पाउंड डिग्री और वर्तमान दशा चक्र पर 100% गतिशील रूप से तैयार की गई है।
                 </p>
@@ -1663,7 +1633,7 @@ export function AstroVastuHitRadarView({ chart, defaultTab }: AstroVastuHitRadar
                 </h3>
               </div>
               <div style={{ fontStyle: "italic", fontSize: 13, color: "#854D0E" }}>
-                "जिसका समय चल रहा है, उसी ग्रह को पकड़ना है!"
+                &quot;जिसका समय चल रहा है, उसी ग्रह को पकड़ना है!&quot;
               </div>
             </div>
 
@@ -1930,7 +1900,7 @@ export function AstroVastuHitRadarView({ chart, defaultTab }: AstroVastuHitRadar
             </div>
 
             <p style={{ margin: "0 0 16px 0", fontSize: 14, color: "#4A4238", lineHeight: 1.6 }}>
-              एस्ट्रो-वास्तु का प्रमुख नियम: <em>"हिट को तोड़ा नहीं जा सकता, परंतु ग्रह के भौतिक कारक सामान को उसके 120° त्रिकोण मित्र भाव में शिफ्ट करके उसकी मारक ऊर्जा को सुरक्षा कवच में रूपांतरित किया जा सकता है।"</em>
+              एस्ट्रो-वास्तु का प्रमुख नियम: <em>&quot;हिट को तोड़ा नहीं जा सकता, परंतु ग्रह के भौतिक कारक सामान को उसके 120° त्रिकोण मित्र भाव में शिफ्ट करके उसकी मारक ऊर्जा को सुरक्षा कवच में रूपांतरित किया जा सकता है।&quot;</em>
             </p>
 
             {shiftingPrescriptions.length === 0 ? (
@@ -2274,8 +2244,7 @@ export function AstroVastuHitRadarView({ chart, defaultTab }: AstroVastuHitRadar
                 marginTop: 14,
               }}
             >
-              {Object.entries(ASTRO_VASTU_SIGN_DIRECTIONS).map(([signNumStr, dirInfo]) => {
-                const sNum = Number(signNumStr);
+              {Object.entries(ASTRO_VASTU_SIGN_DIRECTIONS).map(([, dirInfo]) => {
                 const inv = directionPlanetaryInventory[dirInfo.code];
                 const isSelected = selectedDirectionCode === dirInfo.code;
                 const hasPlanets = inv && inv.planets.length > 0;
@@ -3162,17 +3131,17 @@ export function AstroVastuHitRadarView({ chart, defaultTab }: AstroVastuHitRadar
           {/* Hit Filter Pills */}
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
             <span style={{ fontSize: 12, fontWeight: 700, color: "#6B635B", textTransform: "uppercase" }}>फ़िल्टर:</span>
-            {[
+            {([
               { label: `सभी हिट्स (${allHits.length})`, val: "all" },
               { label: `180° किलर (${killerHits180.length})`, val: 180 },
               { label: `90° घातक (${dangerousHits90.length})`, val: 90 },
               { label: `45° खराब (${badHits45.length})`, val: 45 },
               { label: `60° सहायक (${supportiveHits60.length})`, val: 60 },
               { label: `120° रक्षक (${protectiveShields120.length})`, val: 120 },
-            ].map((btn) => (
+            ] as const).map((btn) => (
               <button
                 key={String(btn.val)}
-                onClick={() => setHitFilter(btn.val as any)}
+                onClick={() => setHitFilter(btn.val)}
                 style={{
                   padding: "5px 12px",
                   borderRadius: 20,
@@ -4206,9 +4175,9 @@ export function AstroVastuHitRadarView({ chart, defaultTab }: AstroVastuHitRadar
                   const isDes = m.devata.auspiciousness === "Destructive";
                   const isCau = m.devata.auspiciousness === "Caution" || m.devata.auspiciousness === "Inauspicious";
 
-                  let borderColor = isSel ? "#B45309" : "#E7E5E4";
-                  let bg = isSel ? "#FFFBEB" : "#FAFAF9";
-                  let badgeCol = isDusthana ? "#DC2626" : isSup ? "#16A34A" : isDes ? "#DC2626" : isCau ? "#D97706" : "#2563EB";
+                  const borderColor = isSel ? "#B45309" : "#E7E5E4";
+                  const bg = isSel ? "#FFFBEB" : "#FAFAF9";
+                  const badgeCol = isDusthana ? "#DC2626" : isSup ? "#16A34A" : isDes ? "#DC2626" : isCau ? "#D97706" : "#2563EB";
 
                   return (
                     <div
@@ -4494,7 +4463,7 @@ export function AstroVastuHitRadarView({ chart, defaultTab }: AstroVastuHitRadar
               ⚖️ बार चार्ट पंचतत्व संतुलन एवं 45 देवता भोग प्रिस्क्रिप्शन
             </div>
             <div className="vastu-banner-subtitle" style={{ fontSize: 14, color: "#FEF3C7", lineHeight: 1.6, fontWeight: 500 }}>
-              <strong style={{ color: "#FEF08A" }}>शास्त्रीय सूत्र:</strong> यदि ज़ोन कम है ➔ <em style={{ color: "#FEF08A", fontWeight: 700 }}>"पीछे वाला आगे लाएं"</em> (Parent feeds Child) | यदि ज़ोन बढ़ा है ➔ <em style={{ color: "#FEF08A", fontWeight: 700 }}>"आगे वाला पीछे लाएं"</em> (Child exhausts Parent)
+              <strong style={{ color: "#FEF08A" }}>शास्त्रीय सूत्र:</strong> यदि ज़ोन कम है ➔ <em style={{ color: "#FEF08A", fontWeight: 700 }}>&quot;पीछे वाला आगे लाएं&quot;</em> (Parent feeds Child) | यदि ज़ोन बढ़ा है ➔ <em style={{ color: "#FEF08A", fontWeight: 700 }}>&quot;आगे वाला पीछे लाएं&quot;</em> (Child exhausts Parent)
             </div>
           </div>
 
@@ -4626,7 +4595,7 @@ export function AstroVastuHitRadarView({ chart, defaultTab }: AstroVastuHitRadar
             <div style={{ fontSize: 13, color: "#451A03", lineHeight: 1.65 }}>
               1. <strong>धातु के पात्र का नियम:</strong> {mandalaDossier.subtleShastricDirectives?.foodPlacementSubtleRules?.utensilBoxRule || "तांबा/पीतल का उपयोग करें"}<br/>
               2. <strong>एंटी-कलर निषेध:</strong> {mandalaDossier.subtleShastricDirectives?.foodPlacementSubtleRules?.antiColorWarning || "विरोधी रंगों के डिब्बों में न रखें"}<br/>
-              3. <strong>फ्लैट्स हेतु 'चुटकी भर' मात्रा:</strong> {mandalaDossier.subtleShastricDirectives?.foodPlacementSubtleRules?.pinchQuantityRule || "एक चुटकी मात्रा पर्याप्त है"}<br/>
+              3. <strong>फ्लैट्स हेतु &apos;चुटकी भर&apos; मात्रा:</strong> {mandalaDossier.subtleShastricDirectives?.foodPlacementSubtleRules?.pinchQuantityRule || "एक चुटकी मात्रा पर्याप्त है"}<br/>
               4. <strong>सक्रियकरण अवधि:</strong> {mandalaDossier.subtleShastricDirectives?.foodPlacementSubtleRules?.activationDuration || "21 दिन"}<br/>
               5. <strong>3-इंच ड्रिलिंग स्थायी समाधान:</strong> {mandalaDossier.subtleShastricDirectives?.foodPlacementSubtleRules?.floorDrillingPermanentRule || "3 इंच ड्रिल कर स्थापित करें"}<br/>
               6. <strong>पवित्र विसर्जन:</strong> {mandalaDossier.brahmasthanProtocol?.overnightVesselDisposalRule || "प्रातः जल में या पौधों में विसर्जन करें"}

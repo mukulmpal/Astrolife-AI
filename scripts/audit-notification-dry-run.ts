@@ -8,7 +8,6 @@ import {
   generateNotificationFingerprint,
   getCivilTimeInTimezone,
   type NotificationContext,
-  type NotificationEligibilityResult,
   type UserNotificationPreferences,
   type NotificationHistoryEntry,
 } from "../src/lib/astro-engine/cosmic-pulse/notifications";

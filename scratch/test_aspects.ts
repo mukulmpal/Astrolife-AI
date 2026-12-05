@@ -7,10 +7,6 @@ const sat = chart.planets.Saturn;
 const mar = chart.planets.Mars;
 const mer = chart.planets.Mercury;
 const moo = chart.planets.Moon;
-const jup = chart.planets.Jupiter;
-const rah = chart.planets.Rahu;
-const ket = chart.planets.Ketu;
-
 console.log("Saturn lon:", sat.lon, "Sign:", sat.sign, "Deg:", sat.degree);
 console.log("Venus lon:", ven.lon, "Sign:", ven.sign, "Deg:", ven.degree);
 console.log("Sun lon:", sun.lon, "Sign:", sun.sign, "Deg:", sun.degree);

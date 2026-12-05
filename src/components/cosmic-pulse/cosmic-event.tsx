@@ -18,10 +18,6 @@ export const CosmicEvent: React.FC<CosmicEventProps> = ({
   const orbStr = formatOrb(event.evidence.currentOrbDeg);
   const severityStyle = getSeverityStyle(event.severity);
 
-  const isTransitHit = event.type === "transit_hit";
-  const isDasha = event.type === "dasha_milestone";
-  const isAspect = event.type === "planetary_aspect";
-
   return (
     <div
       className="relative group transition-all duration-200 border rounded-xl p-4 sm:p-5"

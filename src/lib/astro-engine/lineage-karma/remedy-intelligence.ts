@@ -103,7 +103,6 @@ export function generateRemedyIntelligence(
   const rahuH = chart?.planets?.Rahu?.house;
   const moonH = chart?.planets?.Moon?.house;
   const marsH = chart?.planets?.Mars?.house;
-  const saturnH = chart?.planets?.Saturn?.house;
 
   // ── 1. BEHAVIORAL: FATHER RELATIONSHIP & ORAL HISTORY ────────────────────
   if (sunH === 10 || sunH === 9 || obstacles.some((o) => o.domain === "Career_99_Stagnation")) {
@@ -276,8 +275,8 @@ export function generateRemedyIntelligence(
 
   // ── 8. SPECIALIZED GATED CONTRAINDICATION: GEMSTONES ──────────────────────
   const ketuH = chart?.planets?.Ketu?.house;
-  let isGemstoneEligible = false;
-  let gemReason =
+  const isGemstoneEligible = false;
+  const gemReason =
     `कुंडली में राहु ${rahuH ? `${rahuH}वें` : ""} भाव और केतु ${ketuH ? `${ketuH}वें` : ""} भाव में स्थित हैं। केवल नोडल प्लेसमेंट देखकर गोमेद (Hessonite) या लहसुनिया (Cat's Eye) पहनना हानिकारक हो सकता है। जब तक ग्रह का शुभ स्वाम्य और दशा पूर्ण रूप से अनुकूल न हो, कोई रत्न न पहनें। वर्तमान में व्यावहारिक और पारंपरिक अभ्यास 100% सुरक्षित और पर्याप्त हैं।`;
 
   // Filter based on User Preference

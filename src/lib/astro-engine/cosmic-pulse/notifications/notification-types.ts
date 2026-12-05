@@ -1,5 +1,5 @@
 import type { PlanetName, LifeArea } from "../types";
-import type { EventRelevanceTier, CosmicForecastEvent } from "../forecast/forecast-types";
+import type { EventRelevanceTier } from "../forecast/forecast-types";
 
 export type NotificationTriggerType =
   | "exact_culmination"      // Day-of exact culmination peak

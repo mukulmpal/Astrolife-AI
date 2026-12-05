@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import type { KPRulingPlanetsSnapshot } from "@/lib/astro-engine/kp-ruling-planets";
 import { KP_PLANET_COLORS } from "@/lib/astro-engine/kp";
-import { Sparkles, Sun, Moon, Compass, ShieldCheck, ChevronDown, ChevronUp, Info } from "lucide-react";
+import { Sparkles, Compass, ShieldCheck, ChevronDown, ChevronUp, Info } from "lucide-react";
 
 interface KPRulingPlanetsCardProps {
   snapshot: KPRulingPlanetsSnapshot;

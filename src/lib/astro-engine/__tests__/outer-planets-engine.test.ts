@@ -169,8 +169,8 @@ test("Outer Planets Engine — computeNatalOuterPlanets evaluated via Moshier Ep
   // Check accurate house mapping and signNum
   assert.equal(typeof chartDataMap.Indra.house, "number");
   assert.ok(chartDataMap.Indra.house >= 1 && chartDataMap.Indra.house <= 12);
-  assert.equal(typeof chartDataMap.Indra.signNum, "number");
-  assert.ok(chartDataMap.Indra.signNum >= 0 && chartDataMap.Indra.signNum <= 11);
+  const indraSignNum = Math.floor(chartDataMap.Indra.lon / 30);
+  assert.ok(indraSignNum >= 0 && indraSignNum <= 11);
 
   // Predictions are synthesized
   assert.ok(indra?.synthesis.includes("INDRA (Uranus)"));

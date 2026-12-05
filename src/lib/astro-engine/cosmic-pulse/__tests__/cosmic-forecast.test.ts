@@ -7,17 +7,15 @@ import {
   normalizeSignedAngle,
 } from "../forecast/numerical-refinement";
 import {
-  segmentPassesByDirection,
+
   buildRetrogradePassInfo,
 } from "../forecast/retrograde-loop";
-import { scanDashaEvents } from "../forecast/dasha-scanner";
-import { scanPlanetaryEvents } from "../forecast/event-scanner";
 import { buildRadarHorizons } from "../forecast/radar-coordinator";
 import { computeEphemerisVelocity, dateToJulianDay } from "../ephemeris-precision";
 import type { ChartData } from "../../calculations";
 import type { PanchangResult } from "../../panchang";
 
-const mockChart: ChartData = {
+const mockChart = {
   name: "Forecast Test Chart",
   dob: "1990-01-01",
   tob: "12:00",
@@ -30,11 +28,11 @@ const mockChart: ChartData = {
   lagnaRashi: "Taurus",
   lagnaNum: 1,
   planets: {
-    Sun: { lon: 15.0, longitude: 15.0, house: 1, sign: "Aries", signNum: 0 } as any,
-    Moon: { lon: 345.0, longitude: 345.0, house: 11, sign: "Pisces", signNum: 11, nakshatra: "Uttara Bhadrapada" } as any,
-    Mars: { lon: 60.0, longitude: 60.0, house: 2, sign: "Taurus", signNum: 1 } as any,
-    Saturn: { lon: 345.0, longitude: 345.0, house: 11, sign: "Pisces", signNum: 11 } as any,
-    Jupiter: { lon: 15.0, longitude: 15.0, house: 1, sign: "Aries", signNum: 0 } as any,
+    Sun: { lon: 15.0, longitude: 15.0, house: 1, sign: "Aries", signNum: 0 },
+    Moon: { lon: 345.0, longitude: 345.0, house: 11, sign: "Pisces", signNum: 11, nakshatra: "Uttara Bhadrapada" },
+    Mars: { lon: 60.0, longitude: 60.0, house: 2, sign: "Taurus", signNum: 1 },
+    Saturn: { lon: 345.0, longitude: 345.0, house: 11, sign: "Pisces", signNum: 11 },
+    Jupiter: { lon: 15.0, longitude: 15.0, house: 1, sign: "Aries", signNum: 0 },
   },
   dashas: [
     { planet: "Rahu", start: new Date("2010-01-01"), end: new Date("2026-10-15"), yrs: 18 },
@@ -46,7 +44,7 @@ const mockChart: ChartData = {
   ],
   houseCusps: [],
   houseSystem: "degree-equal-bhava",
-};
+} as unknown as ChartData;
 
 const mockPanchang = {
   tithi: "Shukla Pratipada",
@@ -62,10 +60,10 @@ const mockPanchang = {
   sunrise: "06:00 AM",
   sunset: "06:00 PM",
   sunriseAssumed: "06:00 AM",
-  rahuKaal: { name: "Rahu Kaal", start: "04:30 PM", end: "06:00 PM", quality: "Caution" as any, guidance: "Avoid" },
-  gulikaKaal: {} as any,
-  yamaganda: {} as any,
-  abhijitMuhurta: { name: "Abhijit Muhurta", start: "11:48 AM", end: "12:36 PM", quality: "Auspicious" as any, guidance: "Action" },
+  rahuKaal: { name: "Rahu Kaal", start: "04:30 PM", end: "06:00 PM", quality: "Caution", guidance: "Avoid" },
+  gulikaKaal: { name: "Gulika Kaal", start: "03:00 PM", end: "04:30 PM", quality: "Mixed", guidance: "Use care" },
+  yamaganda: { name: "Yamaganda", start: "12:00 PM", end: "01:30 PM", quality: "Caution", guidance: "Avoid" },
+  abhijitMuhurta: { name: "Abhijit Muhurta", start: "11:48 AM", end: "12:36 PM", quality: "Auspicious", guidance: "Action" },
   chaughadiaDay: [],
   chaughadiaNight: [],
   currentChaughadia: null,

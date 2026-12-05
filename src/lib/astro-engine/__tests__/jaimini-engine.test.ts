@@ -2,34 +2,18 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   calculateKarakas,
-  calculateArudhas,
-  getJaiminiAspects,
   doesSignAspect,
   isAdjacentSign,
-  calculateCharaDasha,
   getCharaDashaDirection,
   charaDashaYears,
-  getNavamshaSignNum,
   calculateKarakamsha,
-  evaluateGkAnalysis,
-  evaluateBkAnalysis,
-  evaluateDkAnalysis,
-  evaluateAkAmkAnalysis,
   evaluateRetrogrades,
   calculateDashaLagna,
-  evaluateBkSubconscious,
-  evaluateMkEducation,
-  evaluatePkPurvaPunya,
-  evaluateLoveMarriage,
   buildJaiminiChart,
-  GK_HOUSE_PROBLEMS,
   GK_PLANET_REMEDIES,
   GEMSTONE_WARNING_FOR_GK,
   FLOWING_WATER_REMEDY_FOR_MOON,
-  DK_SPOUSE_PERSONAS,
   AK_SOUL_ATTRIBUTES,
-  AK_HOUSE_SPHERES,
-  AMK_HOUSE_WEALTH_CHANNELS,
 } from "../jaimini";
 import type { ChartData } from "../calculations";
 
@@ -41,7 +25,7 @@ function createMockChart(
   tob: string = "12:00"
 ): ChartData {
   const lagnaLon = lagnaRashiIndex * 30 + 15;
-  const planets: ChartData["planets"] = {};
+  const planets: Record<string, Partial<ChartData["planets"][string]> & { speed?: number; isRetrograde?: boolean }> = {};
 
   for (const [name, pos] of Object.entries(planetPositions)) {
     const lon = pos.rashiIndex * 30 + pos.degreeInSign;
@@ -68,7 +52,7 @@ function createMockChart(
     planets,
     houses: Array.from({ length: 12 }, (_, i) => ((lagnaRashiIndex + i) % 12) * 30),
     nakshatras: {},
-  };
+  } as unknown as ChartData;
 }
 
 test("Jaimini: 7 Chara Karakas strictly exclude Rahu & Ketu and rank by degree in sign", () => {
@@ -239,16 +223,12 @@ test("RULE E: Retrograde Planet Activation Guidance", () => {
 test("RULE F: Chara Dasha Exact Duration (Count - 1, Max 12, Min 1)", () => {
   // Taurus (sign 1, Savya). Lord Venus is in Virgo (sign 5, count 5).
   // Duration: 5 - 1 = 4 years! (Matches transcript: "2 se 6 tak = 5 houses, minus_1: 5 - 1 = 4 saal")
-  const planets: ChartData["planets"] = {
-    Venus: { lon: 5 * 30 + 10, speed: 1, isRetrograde: false, house: 5 },
-  };
+  const planets = createMockChart(1, { Venus: { rashiIndex: 5, degreeInSign: 10 } }).planets;
   const years = charaDashaYears(1, planets); // 1 = Taurus
   assert.equal(years, 4);
 
   // Own sign lord gets full 12 years (Max: 12)
-  const ownSignPlanets: ChartData["planets"] = {
-    Venus: { lon: 1 * 30 + 10, speed: 1, isRetrograde: false, house: 1 },
-  };
+  const ownSignPlanets = createMockChart(1, { Venus: { rashiIndex: 1, degreeInSign: 10 } }).planets;
   const ownYears = charaDashaYears(1, ownSignPlanets);
   assert.equal(ownYears, 12);
 });

@@ -11,7 +11,6 @@ import {
   Compass,
   MapPin,
   Sparkles,
-  ShieldCheck,
   Flame,
   Clock,
   Heart,
@@ -19,7 +18,6 @@ import {
   ChevronUp,
   Activity,
   Music,
-  ExternalLink,
   Info
 } from "lucide-react";
 

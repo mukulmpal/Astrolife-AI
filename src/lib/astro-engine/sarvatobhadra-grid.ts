@@ -474,8 +474,6 @@ export function calculateSarvatobhadraGrid(chart: ChartData): SarvatobhadraGridR
 
   // 4. Executive Assessment
   const janmaTarget = sensitiveTargets.find((st) => st.name.includes("Janma"));
-  const karmaTarget = sensitiveTargets.find((st) => st.name.includes("Karma"));
-  const vinaashaTarget = sensitiveTargets.find((st) => st.name.includes("Vinaasha"));
 
   const maleficStrikesOnJanma = janmaTarget?.activeStrikes.filter((s) => s.nature === "malefic") || [];
   const beneficStrikesOnJanma = janmaTarget?.activeStrikes.filter((s) => s.nature === "benefic") || [];

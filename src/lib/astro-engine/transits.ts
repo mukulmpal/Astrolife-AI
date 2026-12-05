@@ -6,6 +6,7 @@ import {
   runTransitEngine,
   type NatalChartInput,
   type TransitBase,
+  type DegreeConjunction,
 } from "./transit";
 
 export type { TransitBase };
@@ -87,7 +88,7 @@ export interface TransitReport {
   areaScores: TransitAreaScore[];
   summary: string;
   aiContext: string;
-  degreeConjunctions?: any[];
+  degreeConjunctions?: DegreeConjunction[];
 }
 
 const PLANETS = CORE_PLANETS as PlanetName[];
@@ -206,7 +207,7 @@ export function calculateTransitReport(params: {
   date?: Date;
   base?: TransitBase;
   includeConjunctions?: boolean;
-  sharedConjunctions?: any[];
+  sharedConjunctions?: DegreeConjunction[];
 }): TransitReport {
   const date = params.date ?? new Date();
   const base = params.base ?? "lagna";

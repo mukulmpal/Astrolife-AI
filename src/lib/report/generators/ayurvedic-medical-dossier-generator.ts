@@ -26,10 +26,6 @@ import type { PackageDossierOptions } from "../package-dossier-html-generator";
 import { getActiveDashaState, getPlanetLon, getSeekerAge, resolveGender, PLANET_WEEKDAYS } from "../dossier-shared-helpers";
 import { calculateMedical, type MedicalResult } from "../../astro-engine/medical";
 import {
-  ALL_RASHIS,
-  ALL_NAKSHATRAS,
-  getGenderLateralization,
-  getDynamicGemstonePrescription,
   getPlanetaryDignity,
   getSignLord,
   houseFromLagna,
@@ -108,7 +104,7 @@ function renderNorthIndianChart(
     if (!pd) continue;
     const abbr = PLANET_ABBR[name] || name.slice(0, 2);
     const house = pd.house >= 1 && pd.house <= 12 ? pd.house : 1;
-    const isRet = pd.retrograde || (pd as any).isRetrograde;
+    const isRet = pd.retrograde;
     houseContents[house].push(abbr + (isRet ? "(R)" : ""));
   }
 
@@ -149,9 +145,6 @@ export function generateAyurvedicMedicalDossierHTML(
 
   const birthDate = chart.dob || "Recorded";
   const birthTime = chart.tob || "12:00";
-  const birthCity = escapeHtml(chart.city || "New Delhi");
-  const lat = chart.lat !== undefined ? Number(chart.lat).toFixed(4) : "28.6139";
-  const lon = chart.lon !== undefined ? Number(chart.lon).toFixed(4) : "77.2090";
 
   const lagnaRashi = chart.lagnaRashi || SIGN_NAMES[chart.lagnaNum || 0] || "Aries";
   const lagnaLord = SIGN_LORDS[lagnaRashi] || "Mars";
@@ -176,14 +169,12 @@ export function generateAyurvedicMedicalDossierHTML(
   const marsPlanet = chart.planets?.["Mars"];
   const mercuryPlanet = chart.planets?.["Mercury"];
   const jupiterPlanet = chart.planets?.["Jupiter"];
-  const venusPlanet = chart.planets?.["Venus"];
   const saturnPlanet = chart.planets?.["Saturn"];
   const rahuPlanet = chart.planets?.["Rahu"];
-  const ketuPlanet = chart.planets?.["Ketu"];
 
   const dashaState = getActiveDashaState(chart);
-  const activeDasha = dashaState.activeDasha || "Rahu";
-  const activeAntar = dashaState.activeAntar || "Jupiter";
+  const activeDasha = dashaState.activeDasha || "Unavailable";
+  const activeAntar = dashaState.activeAntar || "Unavailable";
 
   // Calculate Medical Profile from Engine
   const med: MedicalResult = calculateMedical(chart);
@@ -210,7 +201,6 @@ export function generateAyurvedicMedicalDossierHTML(
   const prakritiSub = dominantDosha.includes("-") ? "Dual-Dosha Metabolic Core" : "Single-Dosha Metabolic Core";
   const sunHouse = sunPlanet?.house || 1;
   const sunDignity = getPlanetaryDignity("Sun", sunRashi);
-  const sunBadge = sunHouse === 10 ? "10th House Digbala" : `${ordinal(sunHouse)} House &middot; ${sunDignity}`;
   const moonHouse = moonPlanet?.house || 1;
   const marsHouse = marsPlanet?.house || 1;
   const mercuryHouse = mercuryPlanet?.house || 1;
@@ -269,7 +259,7 @@ export function generateAyurvedicMedicalDossierHTML(
     const pd = chart.planets?.[p];
     const sign = pd?.sign || "Aries";
     const house = pd?.house || 1;
-    const d9 = pd?.navamsha?.sign || pd?.navamsha || sign;
+    const d9 = pd?.navamsha || sign;
     const isVargottama = d9 === sign;
     const d9Dignity = getPlanetaryDignity(p, String(d9));
     const dignitySynthesis = isVargottama
@@ -314,10 +304,10 @@ export function generateAyurvedicMedicalDossierHTML(
     tier: "TIER_MID",
     badge: "Steady Engine (Needs Structure)",
     title: `Long-Term Cellular Resilience (${akPlanet} Atmakaraka)`,
-    plainWords: `${subjectName}'s deeper tissue resilience is anchored by ${lagnaLord} in ${lagneshData?.navamsha?.sign || lagneshData?.navamsha || lagnaRashi} (D-9) and Atmakaraka ${akPlanet}, rewarding consistent ${dominantDosha} routines.`,
+    plainWords: `${subjectName}'s deeper tissue resilience is anchored by ${lagnaLord} in ${lagneshData?.navamsha || lagnaRashi} (D-9) and Atmakaraka ${akPlanet}, rewarding consistent ${dominantDosha} routines.`,
     watchOutFor: `Relying on youthful stamina while neglecting ${dominantDosha} meal and sleep schedules.`,
     nextMove: `Anchor one daily ${lagnaLord}-supporting Rasayana habit at a fixed lunch hour for 14 days.`,
-    shastricProof: `Lagnesh ${lagnaLord} D-9: ${lagneshData?.navamsha?.sign || lagneshData?.navamsha || lagnaRashi} · AK: ${akPlanet} (${akDegStr})`
+    shastricProof: `Lagnesh ${lagnaLord} D-9: ${lagneshData?.navamsha || lagnaRashi} · AK: ${akPlanet} (${akDegStr})`
   }, { customStyle: "margin-top:8px;margin-bottom:0;padding:8px 10px;" });
 
   const cognitiveHumanCard = renderHumanImpactCardHtml({
@@ -890,7 +880,7 @@ body {
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">D1 Rashi &amp; D9 Navamsha Medical Cross-Examination</h2>
     <p class="body-text" style="margin-bottom:10px;">
-      Comparing ${subjectName}'s D-1 physical chart against D-9 cellular DNA (${lagnaLord} in ${lagneshData?.navamsha?.sign || lagneshData?.navamsha || lagnaRashi}) exposes deeper ${dominantDosha} recuperative reserves.
+      Comparing ${subjectName}'s D-1 physical chart against D-9 cellular DNA (${lagnaLord} in ${lagneshData?.navamsha || lagnaRashi}) exposes deeper ${dominantDosha} recuperative reserves.
     </p>
 
     <!-- Cross Examination Table -->
@@ -915,8 +905,8 @@ body {
         ✦ CELLULAR HEALTH ANCHORS IN NAVAMSHA (D-9)
       </div>
       <p class="body-text" style="font-size:11px;margin-top:2px;">
-        1. <strong>Lagnesh ${lagnaLord} in D-9 (${lagneshData?.navamsha?.sign || lagneshData?.navamsha || lagnaRashi}):</strong> Confers deep cellular resilience, constitutional longevity, and robust immune mucosal integrity.<br/>
-        2. <strong>Atmakaraka ${akPlanet} in D-9 (${akPd?.navamsha?.sign || akPd?.navamsha || akPd?.sign || lagnaRashi}):</strong> Anchors spiritual vitality, cellular regeneration, and steady tissue recuperation across mid-life cycles.
+        1. <strong>Lagnesh ${lagnaLord} in D-9 (${lagneshData?.navamsha || lagnaRashi}):</strong> Confers deep cellular resilience, constitutional longevity, and robust immune mucosal integrity.<br/>
+        2. <strong>Atmakaraka ${akPlanet} in D-9 (${akPd?.navamsha || akPd?.sign || lagnaRashi}):</strong> Anchors spiritual vitality, cellular regeneration, and steady tissue recuperation across mid-life cycles.
       </p>
     </div>
     ${d9HumanCard}
@@ -1135,7 +1125,7 @@ body {
           <span class="tag-badge tag-emerald">GOVERNOR: JUPITER &middot; BALANCED</span>
         </div>
         <p class="body-text" style="font-size:10.8px;margin-top:2px;">
-          Meda supplies lubrication to joints and protects neural sheaths (<em>Snehana</em>). Governed by Jupiter in ${jupiterPlanet?.sign || 'its sign'} (D-1) and ${jupiterPlanet?.navamsha?.sign || jupiterPlanet?.navamsha || 'Navamsha'} (D-9), your lipid metabolism is well-regulated and responsive. You naturally metabolize reserves efficiently. <em>Protocol: Maintain pure cold-pressed oils in your cooking routine.</em>
+          Meda supplies lubrication to joints and protects neural sheaths (<em>Snehana</em>). Governed by Jupiter in ${jupiterPlanet?.sign || 'its sign'} (D-1) and ${jupiterPlanet?.navamsha || 'Navamsha'} (D-9), your lipid metabolism is well-regulated and responsive. You naturally metabolize reserves efficiently. <em>Protocol: Maintain pure cold-pressed oils in your cooking routine.</em>
         </p>
       </div>
     </div>

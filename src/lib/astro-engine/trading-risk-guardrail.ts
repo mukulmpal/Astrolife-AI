@@ -36,7 +36,6 @@ export function evaluateTradingRisk(input: TradingRiskInput): TradingRiskProfile
     moonAfflictedBySaturnMarsRahu,
     activeDashaEighthOrTwelfth,
     hasSubstantialLossesOrDebt,
-    hasVirgoVenusOrScorpioMoon
   } = input;
 
   // Calculate score

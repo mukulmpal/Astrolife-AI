@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { calculateChart } from "../../calculations";
 import { calculatePanchang } from "../../panchang";
 import { buildRadarHorizons } from "../forecast";
-import { classifyEventRelevance, prioritizeForecastEvents } from "../forecast/event-relevance";
+import { classifyEventRelevance } from "../forecast/event-relevance";
 import type { CosmicForecastEvent } from "../forecast/forecast-types";
 
 test("Cosmic Audit — 1. Constrained Relevance Hierarchy (No Auto-Elevation by Kendra/Trikona alone)", () => {

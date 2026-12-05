@@ -12,12 +12,6 @@ import type { ChartData } from "../astro-engine/calculations";
 
 type PDFDoc = InstanceType<typeof PDFDocument>;
 
-const ZODIAC_SIGNS = [
-  "Aries", "Taurus", "Gemini", "Cancer",
-  "Leo", "Virgo", "Libra", "Scorpio",
-  "Sagittarius", "Capricorn", "Aquarius", "Pisces"
-];
-
 const SIGN_SHORT: Record<string, number> = {
   "Aries": 1, "Taurus": 2, "Gemini": 3, "Cancer": 4,
   "Leo": 5, "Virgo": 6, "Libra": 7, "Scorpio": 8,
@@ -124,14 +118,12 @@ export function renderVectorNorthIndianKundli(
   };
 
   const rawPlanets = chart.planets || {};
-  const planetEntries = Array.isArray(rawPlanets)
-    ? (rawPlanets as any[]).map((p) => ({ name: p.name || p.planet, sign: p.sign, house: p.house, retro: p.retrograde || p.isRetrograde }))
-    : Object.entries(rawPlanets).map(([name, d]) => ({
-        name,
-        sign: (d as any)?.sign || (d as any)?.rashi,
-        house: (d as any)?.house,
-        retro: (d as any)?.retrograde || (d as any)?.isRetrograde
-      }));
+  const planetEntries = Object.entries(rawPlanets).map(([name, data]) => ({
+    name,
+    sign: data.sign,
+    house: data.house,
+    retro: data.retrograde,
+  }));
 
   for (const p of planetEntries) {
     if (!p.name) continue;

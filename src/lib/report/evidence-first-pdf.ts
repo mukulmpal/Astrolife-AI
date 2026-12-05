@@ -17,7 +17,6 @@ type ChartData = Parameters<typeof renderVectorNorthIndianKundli>[4];
 import type {
   EvidenceFirstReportPayload,
   EvidenceFirstSection,
-  EvidenceFinding,
   FivePartNarrative,
 } from "./evidence-first-report";
 
@@ -371,7 +370,7 @@ function renderHumanSection(doc: PDFDoc, section: EvidenceFirstSection) {
   doc.y = stripY + 24;
 
   // 1. Core Reading Card (Champagne Card)
-  renderFriendlyReadingCard(doc, section.fivePartNarrative, isPositive, isNegative);
+  renderFriendlyReadingCard(doc, section.fivePartNarrative, isPositive);
 
   // 2. Actionable Seeker Advice & Practical Implication
   renderActionableAdviceCard(doc, section.fivePartNarrative, isPositive, isNegative);
@@ -393,7 +392,7 @@ function renderHumanSection(doc: PDFDoc, section: EvidenceFirstSection) {
   doc.fontSize(8.5).fillColor("#8C6508").text("What Remains Uncertain", 55, doc.y);
   doc.moveDown(0.2);
   doc.fontSize(8.2).fillColor("#4A4238").text(
-    section.fivePartNarrative.whatRemainsUncertain ||
+    section.fivePartNarrative.whatIsUncertain ||
       "Active Dasha and sub-period timing window bounds apply.",
     55,
     doc.y,
@@ -446,7 +445,6 @@ function renderFriendlyReadingCard(
   doc: PDFDoc,
   narrative: FivePartNarrative,
   isPositive: boolean,
-  isNegative: boolean
 ) {
   if (doc.y > 660) doc.addPage();
   const top = doc.y;
@@ -588,7 +586,7 @@ function renderKPCuspalMatrixPage(doc: PDFDoc, chart: ChartData, subject: string
 
   y += 18;
   const cusps = chart.kpCusps || chart.houseCusps || [];
-  cusps.slice(0, 12).forEach((c: any, idx: number) => {
+  cusps.slice(0, 12).forEach((c, idx) => {
     const bg = idx % 2 === 0 ? "#FAF8F5" : "#FFFFFF";
     doc.rect(45, y, 505, 17).fill(bg);
     doc.fontSize(8).fillColor("#1A1A1A");
@@ -616,7 +614,7 @@ function renderKPCuspalMatrixPage(doc: PDFDoc, chart: ChartData, subject: string
 
   y += 18;
   const pEntries = Object.entries(chart.planets || {}).slice(0, 9);
-  pEntries.forEach(([name, pData]: [string, any], idx: number) => {
+  pEntries.forEach(([name, pData], idx: number) => {
     const bg = idx % 2 === 0 ? "#FAF8F5" : "#FFFFFF";
     doc.rect(45, y, 505, 17).fill(bg);
     doc.fontSize(8).fillColor("#1A1A1A");

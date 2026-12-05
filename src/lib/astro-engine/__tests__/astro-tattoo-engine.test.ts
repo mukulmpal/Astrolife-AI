@@ -7,12 +7,12 @@ import {
   MASTER_PLANET_TATTOO_PALETTE,
   ANATOMICAL_SIGNS,
   GOAL_DEFINITIONS,
-  type BiologicalGender,
 } from "../astro-tattoo-engine";
 import { type ChartData } from "../calculations";
 
 // Sample Gemini Lagna Chart (Lagna = 3)
-const mockGeminiChart: ChartData = {
+// This legacy-shaped fixture deliberately exercises the engine's backwards-compatible input path.
+const mockGeminiChart = {
   name: "Rohit Seeker",
   gender: "male",
   ascendant: {
@@ -34,24 +34,24 @@ const mockGeminiChart: ChartData = {
     { sign: "Aries", signNumber: 1, degree: 12.5 },
     { sign: "Taurus", signNumber: 2, degree: 12.5 },
   ],
-  planets: [
-    { name: "Sun", sign: "Leo", house: 3, nakshatraLord: "Venus" },
-    { name: "Moon", sign: "Taurus", house: 12, nakshatraLord: "Sun" },
-    { name: "Mars", sign: "Aries", house: 11, nakshatraLord: "Ketu" },
-    { name: "Mercury", sign: "Gemini", house: 1, nakshatraLord: "Jupiter" },
-    { name: "Jupiter", sign: "Sagittarius", house: 7, nakshatraLord: "Ketu" },
-    { name: "Venus", sign: "Libra", house: 5, nakshatraLord: "Mars" }, // Untenanted test candidate
-    { name: "Saturn", sign: "Aquarius", house: 9, nakshatraLord: "Rahu" },
-    { name: "Rahu", sign: "Taurus", house: 12, nakshatraLord: "Moon" },
-    { name: "Ketu", sign: "Scorpio", house: 6, nakshatraLord: "Mercury" },
-  ],
+  planets: {
+    Sun: { sign: "Leo", house: 3, nakshatraLord: "Venus" },
+    Moon: { sign: "Taurus", house: 12, nakshatraLord: "Sun" },
+    Mars: { sign: "Aries", house: 11, nakshatraLord: "Ketu" },
+    Mercury: { sign: "Gemini", house: 1, nakshatraLord: "Jupiter" },
+    Jupiter: { sign: "Sagittarius", house: 7, nakshatraLord: "Ketu" },
+    Venus: { sign: "Libra", house: 5, nakshatraLord: "Mars" }, // Untenanted test candidate
+    Saturn: { sign: "Aquarius", house: 9, nakshatraLord: "Rahu" },
+    Rahu: { sign: "Taurus", house: 12, nakshatraLord: "Moon" },
+    Ketu: { sign: "Scorpio", house: 6, nakshatraLord: "Mercury" },
+  },
   dasha: {
     currentDasha: {
       mahadasha: "Venus",
       antardasha: "Jupiter",
     },
   },
-};
+} as unknown as ChartData;
 
 test("Astro-Tattoo Engine — Somatotopic and Shastric Integrity", async (t) => {
   await t.test("1. Gender Lateralization Rule (Male Right, Female Left)", () => {

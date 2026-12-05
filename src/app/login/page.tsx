@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import type { User } from "@supabase/supabase-js";
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
@@ -38,7 +39,8 @@ export default function LoginPage() {
   useEffect(() => {
     try {
       const supabase = createClient();
-      supabase.auth.getUser().then(({ data }) => {
+      supabase.auth.getUser().then((result: { data: { user: User | null } }) => {
+        const { data } = result;
         if (data.user) {
           window.location.assign(getNextPath());
         }

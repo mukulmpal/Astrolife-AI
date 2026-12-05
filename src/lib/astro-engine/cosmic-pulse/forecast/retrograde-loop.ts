@@ -22,7 +22,7 @@ export function segmentPassesByDirection(
   const segments: MotionSegment[] = [];
 
   let currentStart = jdStart;
-  let currentVel = computeEphemerisVelocity(planet, jdStart).velocity;
+  const currentVel = computeEphemerisVelocity(planet, jdStart).velocity;
   let currentIsRetro = currentVel < 0;
 
   for (let t = jdStart + stepDays; t <= jdEnd; t += stepDays) {

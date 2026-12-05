@@ -12,7 +12,7 @@ import {
   SupportedAyanamsha,
 } from "./calculations";
 import {
-  NAKSHATRA_DATA,
+
   getNakshatraById,
   type NakshatraData,
 } from "./nakshatra-data";

@@ -15,7 +15,7 @@
     "smoke:chart-save": "node scripts/smoke-user-chart.mjs",
     "check:supabase": "node scripts/check-supabase-schema.mjs",
     "grant": "node scripts/grant-tier.mjs",
-    "postinstall": "node scripts/patch-browserslist.js"
+    "postinstall": "node scripts/patch-browserslist.mjs"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^3.0.76",

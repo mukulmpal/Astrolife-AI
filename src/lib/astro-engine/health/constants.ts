@@ -16,7 +16,6 @@ import type {
   DoshaType,
   HealthDomain,
   HealthRemedy,
-  RemedyType,
   SixteenDayRemedyProtocol,
   SpecialClassicalGuideline,
 } from "./types";
@@ -27,7 +26,8 @@ export interface PlanetaryMedicalProfile {
   associatedDomains: HealthDomain[];
   primaryDosha: DoshaType;
   traditionalPathologies: string[];
-  classicalNotes: string;
+  classicalNotes?: string;
+  transcriptNotes?: string;
 }
 
 export const PLANETARY_MEDICAL_DICTIONARY: Record<KPPlanet, PlanetaryMedicalProfile> = {

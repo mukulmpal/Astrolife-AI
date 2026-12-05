@@ -1,4 +1,5 @@
 import type { DashaMilestone } from "../types";
+import { resolveActiveDashaPeriods } from "../../dasha";
 
 export interface DashaEntry {
   planet: string;
@@ -15,15 +16,8 @@ export function detectDashaMilestones(
   const now = currentDate.getTime();
 
   // 1. Check active Mahadasha and next Mahadasha
-  let activeMdIndex = dashas.findIndex((d) => {
-    const s = new Date(d.start).getTime();
-    const e = new Date(d.end).getTime();
-    return now >= s && now <= e;
-  });
-
-  if (activeMdIndex === -1) {
-    activeMdIndex = dashas.findIndex((d) => Boolean(d.active));
-  }
+  const mdResolution = resolveActiveDashaPeriods({ mahadashas: dashas, asOf: currentDate });
+  const activeMdIndex = mdResolution.mahadasha ? dashas.indexOf(mdResolution.mahadasha) : -1;
 
   if (activeMdIndex !== -1) {
     const activeMd = dashas[activeMdIndex];
@@ -63,15 +57,11 @@ export function detectDashaMilestones(
   }
 
   // 2. Check active Antardasha shift (within 30 days)
-  let activeAdIndex = antardashas.findIndex((ad) => {
-    const s = new Date(ad.start).getTime();
-    const e = new Date(ad.end).getTime();
-    return now >= s && now <= e;
-  });
-
-  if (activeAdIndex === -1) {
-    activeAdIndex = antardashas.findIndex((ad) => Boolean(ad.active));
-  }
+  const activeMd = mdResolution.mahadasha;
+  const adResolution = activeMd
+    ? resolveActiveDashaPeriods({ mahadashas: [activeMd], antardashas, asOf: currentDate })
+    : undefined;
+  const activeAdIndex = adResolution?.antardasha ? antardashas.indexOf(adResolution.antardasha) : -1;
 
   if (activeAdIndex !== -1) {
     const activeAd = antardashas[activeAdIndex];

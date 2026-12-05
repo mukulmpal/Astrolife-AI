@@ -167,7 +167,7 @@ async function main() {
       profile.tz
     );
 
-    console.log(`Calculated: Lagna = ${chart.lagnaRashi} (${chart.lagnaDeg?.toFixed(2)}°), Moon = ${chart.planets?.Moon?.sign} (${chart.planets?.Moon?.nakshatra})`);
+    console.log(`Calculated: Lagna = ${chart.lagnaRashi} (${(chart.lagnaLon % 30).toFixed(2)}°), Moon = ${chart.planets?.Moon?.sign} (${chart.planets?.Moon?.nakshatra})`);
 
     for (const dossier of DOSSIERS) {
       const outPdfPath = path.join(profileDir, `${profile.slug}-${dossier.filename}`);
@@ -185,7 +185,7 @@ async function main() {
       });
 
       const page = await browser.newPage();
-      await page.setContent(html, { waitUntil: "networkidle0" });
+      await page.setContent(html, { waitUntil: "load" });
 
       const pdfBuffer = await page.pdf({
         format: "A4",

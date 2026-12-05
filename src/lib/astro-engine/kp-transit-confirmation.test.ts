@@ -362,14 +362,14 @@ test("2I-F Test R — Absolute Zero Numeric Scores / Probabilities / Percentages
   const dashaRes = kp.dashaActivations!["KP-RULE-MARRIAGE-01"];
   const rule = KP_EVENT_RULE_REGISTRY["KP-RULE-MARRIAGE-01"];
 
-  const result: any = evaluateTransitConfirmation(rule, evidence, dashaRes);
+  const result = evaluateTransitConfirmation(rule, evidence, dashaRes);
 
-  assert.equal(result.score, undefined, "Score must not exist");
-  assert.equal(result.points, undefined, "Points must not exist");
-  assert.equal(result.probability, undefined, "Probability must not exist");
-  assert.equal(result.percentage, undefined, "Percentage must not exist");
-  assert.equal(result.confidenceTier, undefined, "Confidence tier must not exist");
-  assert.equal(result.convergenceScore, undefined, "Convergence score must not exist");
+  assert.equal(Reflect.get(result, "score"), undefined, "Score must not exist");
+  assert.equal(Reflect.get(result, "points"), undefined, "Points must not exist");
+  assert.equal(Reflect.get(result, "probability"), undefined, "Probability must not exist");
+  assert.equal(Reflect.get(result, "percentage"), undefined, "Percentage must not exist");
+  assert.equal(Reflect.get(result, "confidenceTier"), undefined, "Confidence tier must not exist");
+  assert.equal(Reflect.get(result, "convergenceScore"), undefined, "Convergence score must not exist");
 });
 
 test("2I-F Integration — evaluateAllTransitConfirmations Across 21 Registered Rules", () => {

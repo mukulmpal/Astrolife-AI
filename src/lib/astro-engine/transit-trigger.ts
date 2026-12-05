@@ -10,7 +10,7 @@ import {
   getParyayaByPosition,
   type TaraDefinition,
 } from "./navtara-engine";
-import { getNakshatraById, type NakshatraData } from "./nakshatra-data";
+import {  type NakshatraData } from "./nakshatra-data";
 import { resolveNakshatraCoordinate, type SupportedAyanamsha } from "./ayanamsa-config";
 import type { DashaLord } from "./dasha";
 

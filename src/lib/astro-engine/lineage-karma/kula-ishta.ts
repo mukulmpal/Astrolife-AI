@@ -5,8 +5,7 @@
 // - Ishta Devata: Jaimini Atmakaraka (AK) → Karakamsa 12th house (Moksha/Soul)
 // ============================================================================
 
-import type { ChartData } from "../calculations";
-import type { ConnectionStatus, DeityArchetype, IshtaDevataProfile, KulaDevataProfile } from "./types";
+import type { ConnectionStatus, DeityArchetype, IshtaDevataProfile, KulaDevataProfile, LineageChartData } from "./types";
 
 const PLANET_TO_KULA_ARCHETYPE: Record<
   string,
@@ -44,7 +43,7 @@ const SIGN_LORDS: Record<string, string> = {
   Sagittarius: "Jupiter", Capricorn: "Saturn", Aquarius: "Saturn", Pisces: "Jupiter"
 };
 
-export function calculateKulaAndIshtaDevata(chart: ChartData): {
+export function calculateKulaAndIshtaDevata(chart: LineageChartData): {
   kulaDevata: KulaDevataProfile;
   ishtaDevata: IshtaDevataProfile;
 } {
@@ -61,8 +60,8 @@ export function calculateKulaAndIshtaDevata(chart: ChartData): {
       const idx = Object.values(SIGN_NAMES_BY_NUM).indexOf(chart.lagnaRashi.trim());
       if (idx >= 0) return idx + 1;
     }
-    if (typeof (chart as any).ascendant?.sign === "string") {
-      const idx = Object.values(SIGN_NAMES_BY_NUM).indexOf((chart as any).ascendant.sign);
+    if (typeof chart.ascendant?.sign === "string") {
+      const idx = Object.values(SIGN_NAMES_BY_NUM).indexOf(chart.ascendant.sign);
       if (idx >= 0) return idx + 1;
     }
     if (typeof chart.lagnaNum === "number") {
@@ -82,9 +81,6 @@ export function calculateKulaAndIshtaDevata(chart: ChartData): {
 
   const ninthSign = SIGN_NAMES_BY_NUM[houseToSignNum(9)] || "Sagittarius";
   const ninthLord = SIGN_LORDS[ninthSign] || "Jupiter";
-  const secondSign = SIGN_NAMES_BY_NUM[houseToSignNum(2)] || "Taurus";
-  const secondLord = SIGN_LORDS[secondSign] || "Venus";
-
   // Significator planet: primary is 9th lord. If 9th lord is severely combust/debilitated, blend with 2nd lord.
   const pData = chart.planets?.[ninthLord];
   const significatorPlanet = ninthLord;
@@ -149,7 +145,7 @@ export function calculateKulaAndIshtaDevata(chart: ChartData): {
   }
 
   // Karakamsa Sign: The sign occupied by Atmakaraka in Navamsha (D9)
-  const akD9Sign = chart.planets?.[akPlanet]?.navamsha || (chart as any).navamsha?.planets?.[akPlanet]?.sign || chart.planets?.[akPlanet]?.sign || "Aries";
+  const akD9Sign = chart.planets?.[akPlanet]?.navamsha || chart.navamsha?.planets?.[akPlanet]?.sign || chart.planets?.[akPlanet]?.sign || "Aries";
 
   // 12th from Karakamsa (Jivanmuktamsa)
   const signOrder = [
@@ -164,7 +160,7 @@ export function calculateKulaAndIshtaDevata(chart: ChartData): {
   // Check if any planet sits in the 12th from Karakamsa in D9
   let ishtaPlanet = twelfthLord;
   for (const pName of classicalPlanets) {
-    const navSign = chart.planets?.[pName]?.navamsha || (chart as any).navamsha?.planets?.[pName]?.sign;
+    const navSign = chart.planets?.[pName]?.navamsha || chart.navamsha?.planets?.[pName]?.sign;
     if (navSign === twelfthSign) {
       ishtaPlanet = pName;
       break;

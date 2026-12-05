@@ -2,7 +2,7 @@
 
 import React from "react";
 import type { EvidenceNavigationChain } from "@/lib/report/explainability";
-import { ChevronRight, FileText, GitFork, BookOpen, Bookmark } from "lucide-react";
+import {  FileText, GitFork, BookOpen, Bookmark } from "lucide-react";
 
 interface EvidenceChainNavigatorProps {
   chains: EvidenceNavigationChain[];

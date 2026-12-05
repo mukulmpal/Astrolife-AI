@@ -285,6 +285,7 @@ function buildOfflineAstrologyFallback(agent: { name: string; emoji: string; sys
     "✦ वर्तमान ग्रह व गोचर संकेत:",
     chartSummary.length > 0 ? `- जन्म कुंडली आधार: ${chartSummary}` : "- विस्तृत जन्म कुंडली आधार संतुलित है।",
     transitSummary.length > 0 ? `- वर्तमान गोचर: ${transitSummary}` : "- वर्तमान गोचर स्थिरता का संकेत दे रहा है।",
+    dailyFeedContext ? `- दैनिक ग्रह संकेत: ${dailyFeedContext.split(/\n+/).slice(0, 3).join(" | ")}` : "",
     "- राहु-केतु अक्ष और शनि के प्रभाव को साधने के लिए शॉर्टकट और सट्टे से सदैव दूर रहें; आपकी वास्तविक प्रतिभा से ही धन और प्रतिष्ठा स्थायी बनेगी।",
     "",
     "✦ समय चक्र व आगामी मार्गदर्शन:",

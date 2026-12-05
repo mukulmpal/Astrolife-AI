@@ -1,4 +1,5 @@
 import { getMahadashaFullStart } from "./calculations";
+import { resolveActiveDashaPeriods } from "./dasha";
 // ============================================================================
 // ASTROLIFE — BIRTH TIME RECTIFICATION (BTR) & NASHTA JATAKA ENGINE v1.0
 // Combines:
@@ -19,12 +20,8 @@ import {
 } from "./calculations";
 import {
   getSubLord,
-  getStarLord,
-  hasKPLinkage,
   evaluateRuleOfOrigin,
   evaluateKPThreeLevelLinkage,
-  type RuleOfOriginResult,
-  type KPThreeLevelLinkageResult,
 } from "./kp";
 import { computeKPAyanamsha, computePlacidusCusps } from "./placidus";
 import { calculateSunWindow } from "./panchang";
@@ -1130,10 +1127,8 @@ function evaluateEventAgainstDasha(
   const eventTime = new Date(event.date).getTime();
   const rule = EVENT_SIGNIFICATIONS[event.category];
 
-  // Find active Mahadasha
-  const md = chart.dashas.find(
-    (d) => eventTime >= d.start.getTime() && eventTime <= d.end.getTime()
-  );
+  // Resolve the Mahadasha using a half-open interval at the event timestamp.
+  const md = resolveActiveDashaPeriods({ mahadashas: chart.dashas, asOf: eventTime }).mahadasha;
 
   if (!md) {
     return {
@@ -1149,10 +1144,20 @@ function evaluateEventAgainstDasha(
   }
 
   // Find active Antardasha
-  const adList = buildAntarDasha(md.planet, md.start, md.yrs, getMahadashaFullStart(md));
-  const ad = adList.find(
-    (a) => eventTime >= a.start.getTime() && eventTime <= a.end.getTime()
-  ) || adList[0];
+  const adList = buildAntarDasha(md.planet, md.start, md.yrs, getMahadashaFullStart(md), eventTime);
+  const ad = resolveActiveDashaPeriods({ mahadashas: [md], antardashas: adList, asOf: eventTime }).antardasha;
+  if (!ad) {
+    return {
+      eventTitle: event.title,
+      eventDate: event.date,
+      category: event.category,
+      mahadasha: md.planet,
+      antardasha: "Unknown",
+      matched: false,
+      score: 0,
+      reason: "No Antardasha interval contains the event timestamp",
+    };
+  }
 
   const mdPlanet = chart.planets[md.planet];
   const adPlanet = chart.planets[ad.planet];
@@ -1455,7 +1460,7 @@ export function runBirthTimeRectification(input: BTRInput): BTRResult {
         const cusp9 = placidusCusps[8];
 
         const subLord = cusp1?.subLord ?? getSubLord(chart.lagnaLon);
-        const starLord = cusp1?.starLord ?? (getNak(chart.lagnaLon).lord as any);
+        const starLord = cusp1?.starLord ?? getNak(chart.lagnaLon).lord;
         const signLord = SIGN_LORDS[chart.lagnaRashi] ?? "Mars";
 
         // 4. KP Rule of Origin (1st Cusp to 9th Cusp)
@@ -1693,8 +1698,10 @@ export function runBirthTimeRectification(input: BTRInput): BTRResult {
           prenatalEpoch,
           summary: `${chart.lagnaRashi} Lagna (${deg}°${mins}', Sub: ${subLord}). KP Linkage: ${kpThreeLevel.supported ? "✓" : "~"}, Origin: ${originRes.originValidated ? "✓" : "✗"}, Pranapada: ${pranapadaRes.passed ? "✓" : "~"}, Milestones: ${matchedEventCount}/${input.events.length}.`,
         });
-      } catch (err: any) {
-        if (candidates.length === 0) console.error("CANDIDATE EVAL ERROR:", err?.message || err);
+      } catch (err) {
+        if (candidates.length === 0) {
+          console.error("CANDIDATE EVAL ERROR:", err instanceof Error ? err.message : err);
+        }
       }
     }
 

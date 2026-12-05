@@ -123,7 +123,6 @@ export function generateJaiminiSoulDossierHTML(
   const lon = chart.lon ?? 77.2090;
 
   const lagnaRashi = chart.lagnaRashi || SIGN_NAMES[chart.lagnaNum ?? 0] || "Aries";
-  const lagnaNum = chart.lagnaNum ?? 0;
   const moonP = chart.planets?.Moon;
   const moonNakshatra = moonP?.nakshatra || "Ashwini";
   const moonRashi = moonP?.sign || "Aries";
@@ -134,8 +133,8 @@ export function generateJaiminiSoulDossierHTML(
   const seekerAgeStr = typeof seekerAge === "number" ? `${seekerAge} years` : "Recorded";
 
   const dashaState = getActiveDashaState(chart);
-  const activeDashaName = dashaState.activeDasha || "Jupiter";
-  const activeAntarName = dashaState.activeAntar || "Saturn";
+  const activeDashaName = dashaState.activeDasha || "Unavailable";
+  const activeAntarName = dashaState.activeAntar || "Unavailable";
 
   // Build authentic Jaimini Chart
   const jaimini: JaiminiResult = buildJaiminiChart(chart);
@@ -144,7 +143,6 @@ export function generateJaiminiSoulDossierHTML(
   const ak = jaimini.karakas.find(k => k.role === "AK") || jaimini.karakas[0];
   const amk = jaimini.karakas.find(k => k.role === "AmK") || jaimini.karakas[1];
   const bk = jaimini.karakas.find(k => k.role === "BK") || jaimini.karakas[2];
-  const mk = jaimini.karakas.find(k => k.role === "MK") || jaimini.karakas[3];
   const pk = jaimini.karakas.find(k => k.role === "PK") || jaimini.karakas[4];
   const gk = jaimini.karakas.find(k => k.role === "GK") || jaimini.karakas[5];
   const dk = jaimini.karakas.find(k => k.role === "DK") || jaimini.karakas[6];
@@ -153,7 +151,6 @@ export function generateJaiminiSoulDossierHTML(
   const akDegreeStr = formatDMS(ak.degreeInSign);
   const amkDegreeStr = formatDMS(amk.degreeInSign);
   const bkDegreeStr = formatDMS(bk.degreeInSign);
-  const mkDegreeStr = formatDMS(mk.degreeInSign);
   const pkDegreeStr = formatDMS(pk.degreeInSign);
   const gkDegreeStr = formatDMS(gk.degreeInSign);
   const dkDegreeStr = formatDMS(dk.degreeInSign);
@@ -227,14 +224,12 @@ export function generateJaiminiSoulDossierHTML(
   const bkData = chart.planets?.[bk.planet];
   const pkData = chart.planets?.[pk.planet];
   const gkData = chart.planets?.[gk.planet];
-  const dkData = chart.planets?.[dk.planet];
 
   const akHouse = akData?.house ? `House ${akData.house}` : "Kendra";
   const amkHouse = amkData?.house ? `House ${amkData.house}` : "Trikona";
   const bkHouse = bkData?.house ? `House ${bkData.house}` : "Upachaya";
   const pkHouse = pkData?.house ? `House ${pkData.house}` : "Purva Punya";
   const gkHouse = gkData?.house ? `House ${gkData.house}` : "Shatru Bhava";
-  const dkHouse = dkData?.house ? `House ${dkData.house}` : "Jaya Bhava";
 
   const klNinthSignNum = (klSignNum + 8) % 12;
   const klNinthSign = SIGN_NAMES[klNinthSignNum];

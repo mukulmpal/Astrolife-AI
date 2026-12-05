@@ -18,18 +18,22 @@ import {
   type Dignity,
 } from "@/lib/astro-engine/gemstone-medical-master-v2";
 import {
-  RUDRAKSHA_MUKHI,
+
   getAllRudrakshas,
-  findRudrakshaForProblem,
   getRudrakshaData,
   evaluateMarakaStatus,
-  type RudrakshaData,
+  type Planet as GemstonePlanet,
 } from "@/lib/astro-engine/gemstone";
 import { EngineStateCard } from "@/components/engine-state-card";
 
 // ─── Adapter ──────────────────────────────────────────────────────────────────
 
 const VALID_PLANETS = new Set<string>(["Sun","Moon","Mars","Mercury","Jupiter","Venus","Saturn","Rahu","Ketu"]);
+type RudrakshaCategory = "all" | "health" | "wealth" | "protection" | "relationship" | "intellect";
+
+function isGemstonePlanet(value: string): value is Exclude<GemstonePlanet, "Ascendant"> {
+  return VALID_PLANETS.has(value);
+}
 
 function mapDignity(d: string): Dignity {
   if (!d || d === "—") return "neutral";
@@ -255,8 +259,8 @@ function WearingTab({ gem }: { gem: GemstoneReportItem }) {
 function DashaTab({ gem, input }: { gem: GemstoneReportItem; input: GemstoneMedicalInput | null }) {
   const mdPlanet = input?.dasha?.mahadasha;
   const asc = input?.ascendant;
-  const marakaAudit = (asc && mdPlanet && VALID_PLANETS.has(mdPlanet))
-    ? evaluateMarakaStatus(asc as any, mdPlanet as any)
+  const marakaAudit = (asc && mdPlanet && isGemstonePlanet(mdPlanet))
+    ? evaluateMarakaStatus(asc, mdPlanet)
     : null;
 
   return (
@@ -496,16 +500,16 @@ function RudrakshaTab({
   const mdRudraksha = mdPlanet ? RUDRAKSHA_CATALOG[mdPlanet] : null;
   const adRudraksha = adPlanet ? RUDRAKSHA_CATALOG[adPlanet] : null;
 
-  const mdMaraka = (asc && mdPlanet && VALID_PLANETS.has(mdPlanet))
-    ? evaluateMarakaStatus(asc as any, mdPlanet as any)
+  const mdMaraka = (asc && mdPlanet && isGemstonePlanet(mdPlanet))
+    ? evaluateMarakaStatus(asc, mdPlanet)
     : null;
-  const adMaraka = (asc && adPlanet && VALID_PLANETS.has(adPlanet))
-    ? evaluateMarakaStatus(asc as any, adPlanet as any)
+  const adMaraka = (asc && adPlanet && isGemstonePlanet(adPlanet))
+    ? evaluateMarakaStatus(asc, adPlanet)
     : null;
 
   // State for Problem Solver search & Category filter
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState<"all" | "health" | "wealth" | "protection" | "relationship" | "intellect">("all");
+  const [selectedCategory, setSelectedCategory] = useState<RudrakshaCategory>("all");
   const [selectedMukhiTab, setSelectedMukhiTab] = useState<number | "rare">(1);
 
   const allMukhis = useMemo(() => getAllRudrakshas(), []);
@@ -1103,17 +1107,17 @@ function RudrakshaTab({
 
         {/* Category Filter Pills */}
         <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "16px" }}>
-          {[
+          {([
             { id: "all", label: "सभी (All)" },
             { id: "health", label: "🌿 स्वास्थ्य व रोग निवारण" },
             { id: "wealth", label: "💰 धन, व्यापार व साढ़ेसाती" },
             { id: "protection", label: "🛡️ नजर, तंत्र व सुरक्षा" },
             { id: "relationship", label: "❤️ विवाह व दांपत्य सुख" },
             { id: "intellect", label: "📚 विद्यार्थी, बुद्धि व एकाग्रता" },
-          ].map((cat) => (
+          ] satisfies Array<{ id: RudrakshaCategory; label: string }>).map((cat) => (
             <button
               key={cat.id}
-              onClick={() => setSelectedCategory(cat.id as any)}
+              onClick={() => setSelectedCategory(cat.id)}
               style={{
                 padding: "6px 14px",
                 borderRadius: "20px",
@@ -1624,7 +1628,7 @@ function RudrakshaTab({
           <div style={{ background: "#FAF8F5", padding: "14px", borderRadius: "12px", border: "1px solid rgba(184, 134, 11, 0.18)" }}>
             <strong style={{ color: "#B8860B", display: "block", marginBottom: "4px" }}>एक्स-रे परीक्षण एवं भ्रांतियों का खंडन</strong>
             • <strong>एक्स-रे रेडियोग्राफी:</strong> दुर्लभ उच्च-मुखी (1, 13, 14, 21 मुखी) में अंदर के प्राकृतिक बीज-कक्षों (Locules) की जांच का एकमात्र वैज्ञानिक परीक्षण।<br />
-            • <strong>भ्रांतियों से बचें:</strong> "पानी में तैरना/डूबना" या "सिक्के का घूमना" कोई प्रमाणिक टेस्ट नहीं है (कच्ची लकड़ी भी तैर सकती है और तांबे का सिक्का केवल स्थिर चुंबकत्व से घूमता है)।
+            • <strong>भ्रांतियों से बचें:</strong> &quot;पानी में तैरना/डूबना&quot; या &quot;सिक्के का घूमना&quot; कोई प्रमाणिक टेस्ट नहीं है (कच्ची लकड़ी भी तैर सकती है और तांबे का सिक्का केवल स्थिर चुंबकत्व से घूमता है)।
           </div>
 
           <div style={{ background: "#FAF8F5", padding: "14px", borderRadius: "12px", border: "1px solid rgba(184, 134, 11, 0.18)" }}>
@@ -1656,16 +1660,16 @@ function RudrakshaTab({
           </div>
           <div style={{ background: "#FFFFFF", padding: "14px", borderRadius: "12px", border: "1px solid rgba(184, 134, 11, 0.18)" }}>
             <strong style={{ color: "#B8860B", display: "block", marginBottom: "4px" }}>2. मेरु / गुरु दाने का शास्त्रीय नियम</strong>
-            माला में 108 दानों के ऊपर का 109वां मनका 'मेरु' (Guru Bead) कहलाता है। <strong>जप करते समय मेरु को कभी लांघा नहीं जाता</strong>; 108 जप पूर्ण होने पर माला को उंगलियों से घुमाकर उल्टी दिशा में जप पुनः प्रारंभ किया जाता है।
+            माला में 108 दानों के ऊपर का 109वां मनका &apos;मेरु&apos; (Guru Bead) कहलाता है। <strong>जप करते समय मेरु को कभी लांघा नहीं जाता</strong>; 108 जप पूर्ण होने पर माला को उंगलियों से घुमाकर उल्टी दिशा में जप पुनः प्रारंभ किया जाता है।
           </div>
           <div style={{ background: "#FFFFFF", padding: "14px", borderRadius: "12px", border: "1px solid rgba(184, 134, 11, 0.18)" }}>
             <strong style={{ color: "#B8860B", display: "block", marginBottom: "4px" }}>3. गुंथन व अंगुलियों का गुप्त रहस्य</strong>
-            <em>"मुखं मुखेन संयोज्य पुच्छं पुच्छेन योजयेत्"</em> — मुख से मुख और पूंछ से पूंछ मिले। जप में अंगूठा मोक्ष और <strong>मध्यमा अंगुली धन व ऐश्वर्य देती है</strong>। <strong>तर्जनी (इंडेक्स फिंगर) का स्पर्श वर्जित है</strong>।
+            <em>&quot;मुखं मुखेन संयोज्य पुच्छं पुच्छेन योजयेत्&quot;</em> — मुख से मुख और पूंछ से पूंछ मिले। जप में अंगूठा मोक्ष और <strong>मध्यमा अंगुली धन व ऐश्वर्य देती है</strong>। <strong>तर्जनी (इंडेक्स फिंगर) का स्पर्श वर्जित है</strong>।
           </div>
           <div style={{ background: "#FFFFFF", padding: "14px", borderRadius: "12px", border: "1px solid rgba(184, 134, 11, 0.18)" }}>
             <strong style={{ color: "#B8860B", display: "block", marginBottom: "4px" }}>4. प्राण-प्रतिष्ठा का शुभ मुहूर्त</strong>
             • <strong>सर्वोत्तम समय:</strong> सोमवार, शुक्ल पक्ष पूर्णिमा, महाशिवरात्रि अथवा प्रदोष काल।<br />
-            • <strong>विधि:</strong> पंचामृत व गंगाजल अभिषेक के बाद 'ॐ नमः शिवाय' अथवा विशिष्ट मुखी बीज मंत्र का 108 बार उच्चारण कर धारण करें।
+            • <strong>विधि:</strong> पंचामृत व गंगाजल अभिषेक के बाद &apos;ॐ नमः शिवाय&apos; अथवा विशिष्ट मुखी बीज मंत्र का 108 बार उच्चारण कर धारण करें।
           </div>
         </div>
       </div>
@@ -1735,7 +1739,7 @@ function RudrakshaTab({
             1. कच्चे गाय के दूध व गंगाजल से रुद्राक्ष को धोएं।<br />
             2. चंदन व अक्षत अर्पित कर शुद्ध घी का दीपक और अगरबत्ती लगाएं।<br />
             3. पूर्व अथवा उत्तर दिशा की ओर मुख करके बैठें।<br />
-            4. 108 बार <em>"ॐ नमः शिवाय"</em> अथवा संबंधित मुखी के बीज मंत्र का जप करें।<br />
+            4. 108 बार <em>&quot;ॐ नमः शिवाय&quot;</em> अथवा संबंधित मुखी के बीज मंत्र का जप करें।<br />
             5. मन में अपनी अभीष्ट प्रार्थना दोहराते हुए श्रद्धापूर्वक धारण करें।
           </div>
         </div>

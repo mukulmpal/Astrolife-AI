@@ -5,7 +5,6 @@ import type { ChartData } from "@/lib/astro-engine/calculations";
 import {
   generateMasterKundliDossier,
   type MasterDossierResult,
-  type StorytellingChapter,
 } from "@/lib/astro-engine/master-kundli-dossier";
 import {
   BookOpen,
@@ -14,9 +13,6 @@ import {
   Copy,
   Check,
   TableProperties,
-  ArrowRight,
-  ShieldCheck,
-  Compass,
 } from "lucide-react";
 
 interface MasterKundliDossierPanelProps {
@@ -39,11 +35,7 @@ export default function MasterKundliDossierPanel({
   const {
     birthProfile,
     planetaryMatrix,
-    keyYogas,
-    karmicVulnerabilities,
     dashaTimeline,
-    remedies,
-    gocharAnalysis,
     storytellingChapters,
   } = dossier;
 

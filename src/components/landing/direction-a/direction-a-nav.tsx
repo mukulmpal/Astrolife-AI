@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import type { AuthChangeEvent, Session, User } from '@supabase/supabase-js';
 import { createClient } from '@/lib/supabase/client';
 import { PanchangStrip } from './panchang-strip';
 
@@ -76,10 +77,11 @@ export function DirectionANav({ onSignIn, onGetStarted }: DirectionANavProps) {
   useEffect(() => {
     try {
       const supabase = createClient();
-      supabase.auth.getUser().then(({ data }) => {
+      supabase.auth.getUser().then((result: { data: { user: User | null } }) => {
+        const { data } = result;
         setUser(data.user);
       });
-      const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      const { data: { subscription } } = supabase.auth.onAuthStateChange((_event: AuthChangeEvent, session: Session | null) => {
         setUser(session?.user ?? null);
       });
       return () => subscription.unsubscribe();

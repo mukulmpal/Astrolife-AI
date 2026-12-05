@@ -947,7 +947,7 @@ export function calculateADDestiny(
   ].filter(Boolean);
 
   return {
-    mdPlanet, mdStart, mdEnd,
+    mdPlanet, mdStart: safeStart, mdEnd: safeEnd,
     mdNavtara:    mdTara,
     mdScore:      mdBaseScore,
     mdFunctional: mdSB?.functionalRole ?? "Unknown",

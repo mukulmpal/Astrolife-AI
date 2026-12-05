@@ -52,8 +52,6 @@ import {
 } from "./time-scales";
 import type {
   KPPredictiveEvidence,
-  PlanetSignifications,
-  SignificationDetail,
 } from "./kp-evidence-types";
 import {
   KPEventRule,
@@ -234,21 +232,20 @@ export function computeKPTransitPlanets(
   const lahiriPlanets = computePlanets(jdUTC, jdTT);
   const retroMap = computeRetro(jdUTC);
 
-  const kpPlanets: Record<KPPlanet, { lon: number; retrograde: boolean }> = {} as any;
   const planetKeys: KPPlanet[] = [
     "Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu",
   ];
-
-  planetKeys.forEach((p) => {
-    const rawLon = lahiriPlanets[p];
-    if (rawLon !== undefined) {
-      const kpLon = convertLongitudeBetweenAyanamshas(rawLon, "Lahiri_Chitrapaksha", "KP_Krishnamurti", jdUTC);
-      kpPlanets[p] = {
-        lon: normalizeLon(kpLon),
-        retrograde: retroMap[p] ?? false,
-      };
-    }
-  });
+  const kpPlanets = Object.fromEntries(
+    planetKeys.map((planet) => {
+      const kpLon = convertLongitudeBetweenAyanamshas(
+        lahiriPlanets[planet] ?? 0,
+        "Lahiri_Chitrapaksha",
+        "KP_Krishnamurti",
+        jdUTC
+      );
+      return [planet, { lon: normalizeLon(kpLon), retrograde: retroMap[planet] ?? false }];
+    })
+  ) as Record<KPPlanet, { lon: number; retrograde: boolean }>;
 
   return {
     jdUTC,
@@ -548,20 +545,6 @@ export function evaluateTransitConfirmation(
   const supportivePoints = primaryActivePoints.filter((tp) => tp.pointVerdict === "SUPPORTIVE");
   const adversePoints = primaryActivePoints.filter((tp) => tp.pointVerdict === "ADVERSE");
   const mixedPoints = primaryActivePoints.filter((tp) => tp.pointVerdict === "MIXED");
-
-  // Period lords' specific transits (Dasa & Bhukti)
-  const dashaLordPoints = primaryActivePoints.filter(
-    (tp) => tp.relationToDasha.maha || tp.relationToDasha.bhukti
-  );
-  const dashaLordsSupportive = dashaLordPoints.some((tp) => tp.pointVerdict === "SUPPORTIVE");
-  const dashaLordsAdverse = dashaLordPoints.every((tp) => tp.pointVerdict === "ADVERSE") && dashaLordPoints.length > 0;
-
-  // Catalyst transits (Sun/Moon)
-  const catalystPoints = primaryActivePoints.filter(
-    (tp) => tp.relationType === "SUN_TRIGGER" || tp.relationType === "MOON_TRIGGER"
-  );
-  const catalystSupportive = catalystPoints.some((tp) => tp.pointVerdict === "SUPPORTIVE");
-  const catalystAdverse = catalystPoints.every((tp) => tp.pointVerdict === "ADVERSE") && catalystPoints.length > 0;
 
   let state: TransitConfirmationState = "TRANSIT_NEUTRAL";
   let explanatoryNote = "";

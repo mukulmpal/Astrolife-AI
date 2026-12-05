@@ -1,6 +1,7 @@
 // src/lib/astro-engine/gemstone.ts
 // AstroLife Gemstone Engine — chart-normalized, full recommendation engine
 import { evaluateFunctionalDebilityGemstoneGuard } from "./functional-debility-guard";
+import { resolveActiveDashaPeriods } from "./dasha";
 
 export type Planet =
   | "Sun"
@@ -1577,14 +1578,13 @@ function readGemstoneDasha(input: unknown): string {
   const antarArr  = inputObj?.antardasha ?? root?.antardasha;
 
   if (Array.isArray(dashasArr) && dashasArr.length) {
-    const activeMD  = dashasArr.find((d) => asDict(d)?.active) ?? dashasArr[0];
-    const mdPlanet  = normalizeGemstoneDashaName(asDict(activeMD)?.planet);
-
-    let adPlanet = "";
-    if (Array.isArray(antarArr) && antarArr.length) {
-      const activeAD = antarArr.find((d) => asDict(d)?.active) ?? antarArr[0];
-      adPlanet = normalizeGemstoneDashaName(asDict(activeAD)?.planet);
-    }
+    const resolution = resolveActiveDashaPeriods({
+      mahadashas: dashasArr,
+      antardashas: Array.isArray(antarArr) ? antarArr : undefined,
+      asOf: new Date(),
+    });
+    const mdPlanet = normalizeGemstoneDashaName(asDict(resolution.mahadasha)?.planet);
+    const adPlanet = normalizeGemstoneDashaName(asDict(resolution.antardasha)?.planet);
 
     const path = [mdPlanet, adPlanet].filter(Boolean).join(" > ");
     if (path) return path;
@@ -1905,11 +1905,17 @@ function findActiveDashaPlanet(
 ): Exclude<Planet, "Ascendant"> | null {
   const root = getRoot(input);
   const inputObj = asDict(input);
-  const pool = root?.[key] ?? inputObj?.[key] ?? [];
-  if (!Array.isArray(pool) || !pool.length) return null;
-  const active = pool.find((item) => asDict(item)?.active) ?? pool[0];
-  const activeObj = asDict(active);
-  return isPlanetName(activeObj?.planet) ? activeObj.planet : null;
+  const dashasArr = root?.dashas ?? inputObj?.dashas;
+  const antarArr = root?.antardasha ?? inputObj?.antardasha;
+  if (!Array.isArray(dashasArr)) return null;
+  const resolution = resolveActiveDashaPeriods({
+    mahadashas: dashasArr,
+    antardashas: Array.isArray(antarArr) ? antarArr : undefined,
+    asOf: new Date(),
+  });
+  const resolved = key === "dashas" ? resolution.mahadasha : resolution.antardasha;
+  const name = asDict(resolved)?.planet;
+  return isPlanetName(name) ? name : null;
 }
 
 function getHouseRelevanceLine(planetPos: PlanetPosition | undefined): string {

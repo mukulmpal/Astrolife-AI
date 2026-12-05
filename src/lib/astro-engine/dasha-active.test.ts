@@ -7,6 +7,7 @@ import {
   getNakshatraFromLongitude,
   getPranadashas,
   getPratyantardashas,
+  resolveActiveDashaPeriods,
   getSookshmadashas,
 } from "./dasha";
 
@@ -48,4 +49,34 @@ test("dates outside the represented timeline do not invent an active period", ()
   for (const date of [new Date(birth.getTime() - 1), mds[mds.length - 1].endDate, new Date(NaN)]) {
     assert.throws(() => getCurrentDashaHierarchy5Levels(birth, nak, date), RangeError);
   }
+});
+
+test("serialized active flags are ignored and Dasha intervals use [start, end)", () => {
+  const md = { planet: "Venus", start: new Date("2020-01-01T00:00:00Z"), end: new Date("2021-01-01T00:00:00Z"), active: false };
+  const staleActive = { planet: "Sun", start: new Date("2021-01-01T00:00:00Z"), end: new Date("2022-01-01T00:00:00Z"), active: true };
+
+  assert.equal(resolveActiveDashaPeriods({ mahadashas: [md, staleActive], asOf: "2020-12-31T23:59:59.999Z" }).mahadasha, md);
+  assert.equal(resolveActiveDashaPeriods({ mahadashas: [md, staleActive], asOf: "2021-01-01T00:00:00Z" }).mahadasha, staleActive);
+  assert.equal(resolveActiveDashaPeriods({ mahadashas: [md], asOf: "2021-01-01T00:00:00Z" }).status, "unavailable");
+});
+
+test("Antardasha must match the selected parent Mahadasha interval", () => {
+  const md = { planet: "Venus", start: new Date("2020-01-01T00:00:00Z"), end: new Date("2021-01-01T00:00:00Z") };
+  const outsideChild = { planet: "Sun", start: new Date("2020-12-01T00:00:00Z"), end: new Date("2021-02-01T00:00:00Z"), parent: "Venus" };
+  const wrongParent = { planet: "Moon", start: new Date("2020-06-01T00:00:00Z"), end: new Date("2020-08-01T00:00:00Z"), parent: "Saturn" };
+  const exactChild = { planet: "Mars", start: new Date("2020-08-01T00:00:00Z"), end: new Date("2020-10-01T00:00:00Z"), parent: "Venus" };
+
+  const result = resolveActiveDashaPeriods({
+    mahadashas: [md],
+    antardashas: [outsideChild, wrongParent, exactChild],
+    asOf: "2020-09-01T00:00:00Z",
+  });
+  assert.equal(result.status, "active");
+  assert.equal(result.antardasha, exactChild);
+});
+
+test("overlapping active Mahadashas are reported as ambiguous", () => {
+  const first = { planet: "Venus", start: new Date("2020-01-01T00:00:00Z"), end: new Date("2021-01-01T00:00:00Z") };
+  const second = { planet: "Sun", start: new Date("2020-06-01T00:00:00Z"), end: new Date("2021-06-01T00:00:00Z") };
+  assert.equal(resolveActiveDashaPeriods({ mahadashas: [first, second], asOf: "2020-07-01T00:00:00Z" }).reason, "ambiguous_mahadasha");
 });

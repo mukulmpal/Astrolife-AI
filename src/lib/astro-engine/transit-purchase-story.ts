@@ -1,4 +1,4 @@
-import type { PlanetPurchaseReport, PlanetPurchaseGuidance } from "./transit-planet-purchase";
+import type { PlanetPurchaseReport } from "./transit-planet-purchase";
 import type { CombinedTransitPurchaseResult } from "./transit-purchase-combined";
 import type { TransitReport } from "./transits";
 
@@ -17,28 +17,11 @@ export interface TransitPurchaseNarrative {
   closingAdvice: string;
 }
 
-const RASHI_NAMES = [
-  "मेष (Aries)",
-  "वृषभ (Taurus)",
-  "मिथुन (Gemini)",
-  "कर्क (Cancer)",
-  "सिंह (Leo)",
-  "कन्या (Virgo)",
-  "तुला (Libra)",
-  "वृश्चिक (Scorpio)",
-  "धनु (Sagittarius)",
-  "मकर (Capricorn)",
-  "कुंभ (Aquarius)",
-  "मीन (Pisces)",
-];
-
 export function generateTransitPurchaseNarrative({
-  chart,
   transitReport,
   guidance,
   planetReport,
 }: {
-  chart: any;
   transitReport: TransitReport;
   guidance: CombinedTransitPurchaseResult;
   planetReport: PlanetPurchaseReport;
@@ -49,7 +32,6 @@ export function generateTransitPurchaseNarrative({
 
   // Best and worst planets
   const bestPlanet = planetReport.best;
-  const worstPlanet = planetReport.worst;
 
   // Find all planets with score >= 60
   const strongPlanets = planetReport.planets.filter((p) => p.score >= 58);

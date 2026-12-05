@@ -39,7 +39,6 @@ import { calculatePsychology } from "./astro-engine/psychology";
 import {
   normalizeReportLang,
   getPsychologyI18n,
-  REPORT_LABELS,
   type ReportLang,
 } from "./report/report-i18n";
 import { calculateNumerology } from "./astro-engine/numerology";
@@ -886,13 +885,6 @@ function pageRail(chapter: string, pagenum: string, cream = false): string {
 
 function pageFoot(left: string, right: string): string {
   return `<div class="page-foot"><span>${esc(left)}</span><span>${esc(right)}</span></div>`;
-}
-
-function truncateWords(text: string, maxLen: number): string {
-  if (!text || text.length <= maxLen) return text || "";
-  const sub = text.slice(0, maxLen);
-  const lastSpace = sub.lastIndexOf(" ");
-  return (lastSpace > 20 ? sub.slice(0, lastSpace) : sub).trim() + "…";
 }
 
 function truncateSentences(text: string, maxLen: number): string {
@@ -2002,7 +1994,7 @@ function pageReportNarrativeSectionV4(
 }
 
 
-const NARRATIVE_SECTION_HI: Record<string, { title: string; kicker: string; narrative: string; meaning: string; actionKicker: string; opps: string[]; risks: string[]; actions: string[] }> = {
+const NARRATIVE_SECTION_HI: Record<string, Partial<{ title: string; kicker: string; narrative: string; meaning: string; actionKicker: string; opps: string[]; risks: string[]; actions: string[] }>> = {
   career: {
   },
   career_narrative: {
@@ -2123,7 +2115,7 @@ function pageNarrativeSectionDigestV4(
       </div>
       <div class="card" style="padding:14px;margin-top:auto;">
         <div class="kicker" style="color:var(--jade);margin-bottom:7px;">${isHi ? "प्राथमिक कार्य योजना" : "Primary Action"}</div>
-        <div class="body-s" style="line-height:1.55;color:var(--ivory-dim);">${esc(isHi && NARRATIVE_SECTION_HI[section.id]?.actions ? NARRATIVE_SECTION_HI[section.id].actions[0] : (section.actions[0] ?? "Act with timing, clarity and consistency."))}</div>
+        <div class="body-s" style="line-height:1.55;color:var(--ivory-dim);">${esc((isHi ? NARRATIVE_SECTION_HI[section.id]?.actions?.[0] : undefined) ?? section.actions[0] ?? "Act with timing, clarity and consistency.")}</div>
       </div>
     </div>
     ${pageFoot("astrolife · intelligence digest", section.title)}
@@ -3539,91 +3531,6 @@ function page10Closing(lang: ReportLanguage = "en"): string {
     <div class="body-s" style="letter-spacing:${isHi ? "0" : "0.18em"};text-transform:${isHi ? "none" : "uppercase"};">${isHi ? "एस्ट्रोलाइफ वैदिक प्रज्ञा द्वारा निर्मित" : "Prepared by AstroLife Intelligence"}</div>
     <div class="mono" style="font-size:10px;color:var(--gold-dim);">astrolife.ai · ${new Date().getFullYear()}</div>
   </div>
-</section>`;
-}
-
-// ── Page 11: Engine Ledger ────────────────────────────────────────────────
-
-function page11EngineLedger(context: ReportEngineContext): string {
-  const rows = [
-    ["Kundli", "ready", `${context.engines.kundli.lagna} Lagna · ${context.engines.kundli.planetCount} grahas mapped`],
-    ["Panchang", context.engines.panchang.status, `${context.engines.panchang.moonNakshatra} · Moon in ${context.engines.panchang.moonRashi}`],
-    ["Vimshottari Dasha", context.engines.dasha.status, `${context.engines.dasha.currentMahadasha} MD · ${context.engines.dasha.currentAntardasha} AD`],
-    ["Yogas", context.engines.yogas.status, context.engines.yogas.note],
-    ["Doshas", context.engines.doshas.status, context.engines.doshas.note],
-    ["Shadbala", context.engines.shadbala.status, context.engines.shadbala.note],
-    ["Ashtakavarga", "covered", "Sarvashtakavarga and house bindu scores are rendered in Premium and Elite."],
-    ["Divisional Charts", context.engines.divisionalCharts.status, context.engines.divisionalCharts.note],
-    ["Transit Radar", context.engines.transit.status, "Moon-first transit and 7-day Event Radar are rendered with Lagna cross-check."],
-    ["Transit Ripple", context.engines.transitRipple.status, context.engines.transitRipple.note],
-    ["KP", context.engines.kp.status, context.engines.kp.note],
-    ["Jaimini", context.engines.jaimini.status, context.engines.jaimini.note],
-    ["Sarvatobhadra", context.engines.sarvatobhadra.status, context.engines.sarvatobhadra.note],
-    ["Special Lagnas", context.engines.specialLagnas.status, context.engines.specialLagnas.note],
-    ["Lal Kitab", "covered", "Core accuracy, timing, remedy and planet-domain money/career matrix are rendered."],
-    ["Remedies", context.engines.remedies.status, `${context.engines.remedies.topPlanet} focus · ${context.engines.remedies.urgentCount} urgent items`],
-    ["AstroSound", context.engines.astroSound.status, context.engines.astroSound.note],
-    ["Vastu", context.engines.vastu.status, context.engines.vastu.note],
-    ["Marriage Intelligence", context.engines.marriageIntel.status, context.engines.marriageIntel.note],
-    ["Relationship Intelligence", context.engines.relationshipIntel.status, context.engines.relationshipIntel.note],
-    ["Gemstone", context.engines.gemstone.status, context.engines.gemstone.note],
-    ["Palmistry Fusion", context.engines.palmistryFusion.status, context.engines.palmistryFusion.note],
-    ["Family Synastry", context.engines.familySynastry.status, context.engines.familySynastry.note],
-    ["Transit Shivling", "covered", "27 Upacharas, dravya arpan, and Mantra Pushpam mapped to dasha star."],
-    ["Nakshatra Social", "covered", "Living archetypes, psychological blueprints, and targeted seva protocols."],
-    ["Trading Risk Guard", "covered", "F&O ruin risk, revenge trading circuit breaker, and career pivot directives."],
-    ["12th House Sampada", "covered", "Sacred hidden currency, incubation protocol, and Viparita Raja Yoga resilience."],
-    ["Career D10 Specifier", "covered", "D10 institutional micro-niche, workplace mobility, and deep-tech signatures."],
-    ["Health Degree Timing", "covered", "Moon dispositor 2°-3° entry recovery window and clinical guardrails."],
-    ["Functional Debility", "covered", "Debility-inversion superpowers, fatal gemstone alerts, and Nadi zenith windows."],
-    ["Lineage Karma", "covered", "Kula Devata roots, Ishta Devata wings, elemental water houses, and Vedic tarpana."],
-    ["12 Jyotirlinga", "covered", "Deterministic primary sanctuary matching, 528Hz healing, and 40-day assimilation."],
-  ];
-
-  const badgeClass = (status: string) => {
-    if (status === "ready" || status === "covered") return "jade";
-    if (status === "proxy" || status === "partial") return "saffron";
-    if (status === "missing" || status === "pending" || status === "requires-scan") return "crimson";
-    return "";
-  };
-
-  // User-friendly status labels (PROXY is internal jargon)
-  const statusLabel = (status: string): string => {
-    if (status === "proxy") return "basic";
-    if (status === "requires-scan") return "scan needed";
-    return status;
-  };
-  const tableRows = rows.map(([name, status, note]) => `
-    <div class="card" style="display:grid;grid-template-columns:170px 96px 1fr;gap:14px;align-items:start;padding:14px 16px;">
-      <div style="font-family:'Cormorant Garamond',serif;font-size:19px;color:var(--ivory);">${esc(name)}</div>
-      <span class="badge ${badgeClass(status)}" style="justify-content:center;font-size:8.5px;">${esc(statusLabel(status))}</span>
-      <div class="body-s" style="color:var(--ivory-dim);">${esc(note)}</div>
-    </div>`).join("");
-
-  return `<section class="page dense">
-  <div class="starfield"></div>
-  <div class="glow-br"></div>
-  ${pageRail("Engine Ledger", "12")}
-
-  <div style="position:relative;z-index:2;padding-top:24px;flex:1;">
-    <div class="section-title" style="margin-bottom:14px;">
-      <span class="section-num">SYS</span>
-      <h2>Engine Ledger</h2>
-    </div>
-    <div class="body" style="max-width:580px;margin-bottom:18px;">
-      This page follows the Python generator model: one structured context is assembled first, then the template renders from that context. It keeps the PDF consistent as more engines are added.
-    </div>
-    <div class="card gold-edge" style="margin-bottom:14px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;">
-      <div><div class="kicker" style="margin-bottom:4px;">Report ID</div><div class="mono" style="font-size:12px;color:var(--gold);">${esc(context.reportId)}</div></div>
-      <div><div class="kicker" style="margin-bottom:4px;">Template</div><div class="body-s" style="color:var(--ivory);">Cosmic Blueprint v2</div></div>
-      <div><div class="kicker" style="margin-bottom:4px;">Palette · Cover</div><div class="body-s" style="color:var(--ivory);">${esc(context.settings.palette)} · ${esc(context.settings.cover)}</div></div>
-    </div>
-    <div style="display:flex;flex-direction:column;gap:9px;">
-      ${tableRows}
-    </div>
-  </div>
-
-  ${pageFoot("astrolife · cosmic blueprint", "Engine Ledger")}
 </section>`;
 }
 
@@ -6210,7 +6117,6 @@ function pageElitePalmistryFusion(chart: ChartData, options?: Partial<ReportOpti
   const mercury = chart.planets.Mercury;
   const venus = chart.planets.Venus;
   const saturn = chart.planets.Saturn;
-  const jupiter = chart.planets.Jupiter;
 
   const themes = (isHi ? [
     ["मन एवं निर्णय शैली (मस्तिष्क रेखा)", isHi ? `${RASHI_HI[moon?.sign] ?? moon?.sign} चंद्र` : (moon?.sign ?? "Moon"), `मस्तिष्क रेखा (मातृ रेखा) सिंह के चंद्रमा एवं मिथुन के बुध के साथ गहन सामंजस्य दर्शाती है। यह भावनात्मक संवेदनशीलता से युक्त तीक्ष्ण विश्लेषणात्मक प्रज्ञा का प्रतीक है।`],
@@ -6309,13 +6215,14 @@ function pageEliteAstrologerReview(chart: ChartData, lang: ReportLanguage = "en"
 }
 
 export function generateReportHTML(chart: ChartData, options?: Partial<ReportOptions>): string {
-  const lang = normalizeReportLang(options?.language);
-  const context = buildReportEngineContext(chart, options);
+  const reportOptions = options ?? {};
+  const lang = normalizeReportLang(reportOptions.language);
+  const context = buildReportEngineContext(chart, reportOptions);
   const { palette, cover } = context.settings;
   const editionLabel = reportEditionLabel(context.settings.type);
   const coverPage = cover === "lagnalord"
-    ? page1LagnaLord(chart, editionLabel, options.reportCode)
-    : page1Wheel(chart, editionLabel, lang, options.reportCode);
+    ? page1LagnaLord(chart, editionLabel, reportOptions.reportCode)
+    : page1Wheel(chart, editionLabel, lang, reportOptions.reportCode);
 
   // Wrap every page in try-catch so one data error never blanks the whole report
   function safe(fn: () => string, label: string): string {
@@ -6508,7 +6415,7 @@ export function generateReportHTML(chart: ChartData, options?: Partial<ReportOpt
     include.nakshatraSocial ? safe(() => pageNakshatraSocialRegistry(chart, "NS", lang), "Nakshatra Social Registry") : "",
     include.lineageKarma ? safe(() => pageLineageKarmaKulaDevata(chart, "LK", lang), "Lineage Karma & Kula Devata") : "",
     include.jyotirlingaPilgrimage ? safe(() => pageJyotirlingaPilgrimage(chart, "JP", lang), "12 Jyotirlinga Sanctuary") : "",
-    include.palmistryFusion ? safe(() => pageElitePalmistryFusion(chart, options, lang), "Palmistry Fusion") : "",
+    include.palmistryFusion ? safe(() => pageElitePalmistryFusion(chart, reportOptions, lang), "Palmistry Fusion") : "",
     include.eliteSynthesis ? safe(() => pageEliteSynthesis(chart, lang), "Elite Synthesis") : "",
     include.astrologerReview ? safe(() => pageEliteAstrologerReview(chart, lang), "Real Astrologer Review") : "",
     include.advisorV4  ? safe(() => pageAstroLifeAdvisorV4(reportIntelligence, lang), "AstroLife Advisor") : "",
@@ -6524,7 +6431,7 @@ export function generateReportHTML(chart: ChartData, options?: Partial<ReportOpt
     6: khanda6Pages,
   };
 
-  const selectedKhanda = options.khanda && khandaMap[options.khanda] ? options.khanda : null;
+  const selectedKhanda = reportOptions.khanda && khandaMap[reportOptions.khanda] ? reportOptions.khanda : null;
 
   const rawPages = selectedKhanda
     ? [

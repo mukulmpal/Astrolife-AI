@@ -22,9 +22,7 @@ import { runKPEngine } from "./kp";
 import {
   KP_EVENT_RULE_REGISTRY,
   getRulesByStatus,
-  getRulesByCategory,
 } from "./kp-rule-registry";
-import { evaluateAllEventRules, evaluateEventRule } from "./kp-event-promise";
 
 test("2I-D Audit 1 — No confidenceTier (High/Moderate/Low) in Event Results", () => {
   const chart = calculateChart("Delhi", "1995-05-15", "14:30", "Delhi", 28.6139, 77.209, 5.5);
@@ -32,8 +30,8 @@ test("2I-D Audit 1 — No confidenceTier (High/Moderate/Low) in Event Results", 
   const evidence = kpResult.predictiveEvidence!;
   assert.ok(evidence.eventPromises, "eventPromises must exist");
 
-  Object.values(evidence.eventPromises).forEach((res: any) => {
-    assert.equal(res.confidenceTier, undefined, `confidenceTier must NOT exist on rule ${res.ruleId}`);
+  Object.values(evidence.eventPromises).forEach((res) => {
+    assert.equal(Reflect.get(res, "confidenceTier"), undefined, `confidenceTier must NOT exist on rule ${res.ruleId}`);
     assert.ok(
       ["GRADE_1", "GRADE_2", "GRADE_3", "GRADE_4", "MULTI_GRADE", "NONE"].includes(
         res.significationStrength
@@ -85,12 +83,12 @@ test("2I-D Audit 3 — Zero Hidden Numeric Scoring & Zero Count-Based Dominance"
   const kpResult = runKPEngine(chart);
   const evidence = kpResult.predictiveEvidence!;
 
-  Object.values(evidence.eventPromises!).forEach((res: any) => {
+  Object.values(evidence.eventPromises!).forEach((res) => {
     // Assert zero numeric score properties
-    assert.equal(res.score, undefined, `Rule ${res.ruleId} must NOT contain score`);
-    assert.equal(res.points, undefined, `Rule ${res.ruleId} must NOT contain points`);
-    assert.equal(res.probability, undefined, `Rule ${res.ruleId} must NOT contain probability`);
-    assert.equal(res.percentage, undefined, `Rule ${res.ruleId} must NOT contain percentage`);
+    assert.equal(Reflect.get(res, "score"), undefined, `Rule ${res.ruleId} must NOT contain score`);
+    assert.equal(Reflect.get(res, "points"), undefined, `Rule ${res.ruleId} must NOT contain points`);
+    assert.equal(Reflect.get(res, "probability"), undefined, `Rule ${res.ruleId} must NOT contain probability`);
+    assert.equal(Reflect.get(res, "percentage"), undefined, `Rule ${res.ruleId} must NOT contain percentage`);
   });
 });
 

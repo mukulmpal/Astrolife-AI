@@ -9,14 +9,9 @@
  */
 
 import { calculateChart, type ChartData } from "../calculations";
-import {
-  calculateCountedPosition,
-  calculateTaraNumber,
-  CLASSICAL_TARAS,
-} from "../navtara-engine";
+import { calculateTaraNumber, CLASSICAL_TARAS } from "../navtara-engine";
 import {
   computeDrishtiHitsForPlanet,
-  HOUSE_NAMES,
   SIGN_NAMES,
   NAKSHATRA_NAMES,
 } from "./aspect-profiles";
@@ -130,9 +125,7 @@ export function calculateTransitRippleData(
   );
 
   // 2. Map All 9 Planets into Sidereal Whole Sign Houses from Natal Lagna
-  const transitPositions: Record<TransitPlanet, TransitPlanetPosition> = {} as any;
-
-  for (const planet of ALL_TRANSIT_PLANETS) {
+  const transitPositions = Object.fromEntries(ALL_TRANSIT_PLANETS.map((planet) => {
     const pData = transitChart.planets[planet];
     const lon = pData ? pData.lon : 0;
     const signIdx = Math.floor(lon / 30) % 12;
@@ -142,7 +135,7 @@ export function calculateTransitRippleData(
     // Whole Sign House formula from natal Lagna
     const house = (((signIdx - natal.lagnaSign) % 12) + 12) % 12 + 1;
 
-    transitPositions[planet] = {
+    return [planet, {
       planet,
       longitude: lon,
       signIndex: signIdx,
@@ -153,8 +146,8 @@ export function calculateTransitRippleData(
       nakshatraIndex: nakIdx,
       nakshatraName: NAKSHATRA_NAMES[nakIdx],
       house,
-    };
-  }
+    }];
+  })) as Record<TransitPlanet, TransitPlanetPosition>;
 
   // 3. Compute Drishti Rays for All Planets
   const allDrishtiHits: DrishtiHit[] = [];
@@ -258,8 +251,8 @@ export function calculateTransitRippleData(
     tzNum
   );
 
-  const activeMahadasha = natal.activeMahadasha || "Jupiter";
-  const activeAntardasha = natal.activeAntardasha || "Saturn";
+  const activeMahadasha = natal.activeMahadasha || "Unavailable";
+  const activeAntardasha = natal.activeAntardasha || "Unavailable";
 
   // Helper to build Dasha Lord Tara Info
   function evaluateLordTara(lordName: string): DashaLordTaraInfo {

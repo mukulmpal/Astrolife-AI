@@ -1,5 +1,8 @@
-const fs = require("fs");
-const path = require("path");
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 // 1. Patch browserslist firefox.esr bug under Node 25
 const browserslistFile = path.resolve(__dirname, "../node_modules/next/dist/compiled/browserslist/index.js");

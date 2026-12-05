@@ -14,19 +14,18 @@
 // ============================================================================
 
 import type { ChartData } from "../astro-engine/calculations";
+import { resolveActiveDashaPeriods } from "../astro-engine/dasha";
 import { evaluateTransitNakshatraRemedy } from "../astro-engine/transit-nakshatra-remedies";
 import { evaluateNakshatraRemedyDossier } from "../astro-engine/nakshatra-remedy-engine";
 import { evaluateTradingRisk } from "../astro-engine/trading-risk-guardrail";
 import {
   evaluateTwelfthHouseIntelligence,
-  TWELFTH_HOUSE_SAMPADA_REGISTRY,
 } from "../astro-engine/twelfth-house-intelligence";
 import { evaluateCareerSpecifier } from "../astro-engine/career-specifier";
 import { evaluateMoonDispositorHealthTiming } from "../astro-engine/transit-health-timing";
 import {
   evaluateFunctionalDebilityGemstoneGuard,
   evaluateNadiDebilityPeak,
-  FUNCTIONAL_DEBILITY_REGISTRY,
 } from "../astro-engine/functional-debility-guard";
 import { calculateLineageKarma } from "../astro-engine/lineage-karma";
 import { resolvePilgrimagePrescription } from "../astro-engine/pilgrimage-engine";
@@ -36,7 +35,6 @@ import {
   getTradingRiskI18n,
   getShivlingUpacharaI18n,
   getNakshatraSocialI18n,
-  REPORT_LABELS,
   type ReportLang,
 } from "./report-i18n";
 
@@ -295,7 +293,7 @@ export function pageNakshatraSocialRegistry(chart: ChartData, pageNum = "NS", la
 
 // ── 3. Page: Speculative Trading & F&O Risk Circuit Breaker ──────────────────
 export function pageTradingRiskCircuitBreaker(chart: ChartData, pageNum = "TR", lang: ReportLang = "en"): string {
-  const activeMD = chart.dashas?.find((d) => d.active) ?? chart.dashas?.[0];
+  const activeMD = resolveActiveDashaPeriods({ mahadashas: chart.dashas, asOf: new Date() }).mahadasha;
   const fifthLordAfflicted = Boolean(chart.planets.Rahu?.house === 5 || chart.planets.Saturn?.house === 5);
   const rahuIn5812 = Boolean([5, 8, 12].includes(chart.planets.Rahu?.house || 0));
   const moonAfflicted = Boolean(
@@ -403,7 +401,7 @@ const RASHI_LORDS_12H = ["Mars", "Venus", "Mercury", "Moon", "Sun", "Mercury", "
 export function pageTwelfthHouseSecretWealth(chart: ChartData, pageNum = "12H", lang: ReportLang = "en"): string {
   const lagna = chart.lagnaRashi || "Aries";
   const lagnaNum = chart.lagnaNum ?? 0;
-  const activeMD = chart.dashas?.find((d) => d.active)?.planet || "Jupiter";
+  const activeMD = resolveActiveDashaPeriods({ mahadashas: chart.dashas, asOf: new Date() }).mahadasha?.planet || "Unavailable";
 
   const h4Lord = RASHI_LORDS_12H[(lagnaNum + 4 - 1) % 12];
   const h6Lord = RASHI_LORDS_12H[(lagnaNum + 6 - 1) % 12];
@@ -667,16 +665,15 @@ export function pageFunctionalDebilityGuard(chart: ChartData, pageNum = "DG", la
   ];
 
   const debilityProfiles = keyPlanets
-    .map((p) => {
+    .flatMap((p) => {
       const pD1 = chart.planets[p];
-      if (!pD1) return null;
+      if (!pD1) return [];
       const guard = evaluateFunctionalDebilityGemstoneGuard(p, pD1.sign);
       if (guard.hasFunctionalDebility && guard.profile) {
-        return { planet: p, sign: pD1.sign, profile: guard.profile };
+        return [{ planet: p, sign: pD1.sign, profile: guard.profile }];
       }
-      return null;
-    })
-    .filter(Boolean);
+      return [];
+    });
 
   const nadi = evaluateNadiDebilityPeak(chart);
 
@@ -695,7 +692,7 @@ export function pageFunctionalDebilityGuard(chart: ChartData, pageNum = "DG", la
       </div>
 
       <!-- Functional Superpower Cards -->
-      ${debilityProfiles.length > 0 ? debilityProfiles.map((dp: any) => `
+      ${debilityProfiles.length > 0 ? debilityProfiles.map((dp) => `
         <div class="card" style="padding:12px;border-left:3px solid var(--gold);margin-bottom:10px;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
             <div class="kicker" style="color:var(--gold-bright);">${esc(dp.planet)} in ${esc(dp.sign)} (${isEn ? "Functional Superpower" : "विशिष्ट सामर्थ्य"})</div>
@@ -704,10 +701,10 @@ export function pageFunctionalDebilityGuard(chart: ChartData, pageNum = "DG", la
             </span>
           </div>
           <div style="font-size:11px;color:var(--ivory);line-height:1.4;margin-bottom:6px;">
-            <strong>${isEn ? "Superpower:" : "विशिष्ट शक्ति:"}</strong> ${esc(isEn ? (dp.profile.functionalSuperpowerEn || "Deep analytical precision and acute perception.") : dp.profile.functionalSuperpowerHinglish)}
+            <strong>${isEn ? "Superpower:" : "विशिष्ट शक्ति:"}</strong> ${esc(isEn ? "Analytical precision and close attention to detail." : dp.profile.functionalSuperpowerHinglish)}
           </div>
           <div style="font-size:10px;color:var(--crimson);line-height:1.4;margin-bottom:6px;">
-            <strong>${isEn ? "Why Fatal:" : "रत्न निषेध कारण:"}</strong> ${esc(isEn ? (dp.profile.whyGemstoneIsFatalEn || "Strengthening comfort-seeking attributes dampens competitive edge.") : dp.profile.whyGemstoneIsFatalHinglish)}
+            <strong>${isEn ? "Why Fatal:" : "रत्न निषेध कारण:"}</strong> ${esc(isEn ? "Strengthening this planet may reduce the native's existing competitive edge." : dp.profile.whyGemstoneIsFatalHinglish)}
           </div>
           <div style="font-size:10px;color:var(--jade);">
             <strong>${isEn ? "Safe Alternative:" : "सुरक्षित विकल्प:"}</strong> ${esc(dp.profile?.safeAlternativeRemedies?.stoneOrMetal || (isEn ? "Natural substitute metals" : "प्राकृतिक धातु"))} · ${esc(dp.profile?.safeAlternativeRemedies?.actionPractice || (isEn ? "Lifestyle alignment" : "आचरण शुद्धि"))}

@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useMemo } from "react";
 import { calculatePanchang, type PanchangResult } from "@/lib/astro-engine/panchang";
 import { useUserChart } from "@/lib/user-chart";
+import { useCurrentMinute } from "@/hooks/use-current-minute";
 
 function timeToMinutes(t: string): number {
   if (!t) return -1;
@@ -13,28 +14,20 @@ function timeToMinutes(t: string): number {
 
 export function LiveMuhurtaAlert({ className = "" }: { className?: string }) {
   const { chart } = useUserChart();
-  const [panchang, setPanchang] = useState<PanchangResult | null>(null);
-  const [nowMinutes, setNowMinutes] = useState<number>(0);
-
-  useEffect(() => {
+  const nowMs = useCurrentMinute();
+  const panchang = useMemo<PanchangResult | null>(() => {
+    if (!nowMs) return null;
     try {
-      const now = new Date();
-      const tz = typeof chart?.tz === "number" ? chart.tz : 5.5;
       const loc = chart ? { lat: chart.lat, lon: chart.lon } : { lat: 28.6139, lon: 77.209 };
-      const p = calculatePanchang(now, tz, loc);
-      setPanchang(p);
-
-      const updateTime = () => {
-        const d = new Date();
-        setNowMinutes(d.getHours() * 60 + d.getMinutes());
-      };
-      updateTime();
-      const timer = setInterval(updateTime, 30000); // Check every 30s
-      return () => clearInterval(timer);
+      const tz = typeof chart?.tz === "number" ? chart.tz : 5.5;
+      return calculatePanchang(new Date(nowMs), tz, loc);
     } catch (err) {
       console.warn("LiveMuhurtaAlert calculation failed:", err);
+      return null;
     }
-  }, [chart]);
+  }, [chart, nowMs]);
+  const now = nowMs ? new Date(nowMs) : null;
+  const nowMinutes = now ? now.getHours() * 60 + now.getMinutes() : 0;
 
   if (!panchang) return null;
 

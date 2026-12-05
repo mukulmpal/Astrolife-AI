@@ -17,7 +17,6 @@
 
 import {
   ASTRO_VASTU_SIGN_DIRECTIONS,
-  type GPSPlanetaryCode,
 } from "./astro-vastu-types";
 import { MASTER_GPS_CODES } from "./gps-astro-vastu-engine";
 
@@ -225,10 +224,9 @@ export function calculateQueryGPSAnalysis(
   const triggerHouse = (((targetHouse - 1 - 3 + 120) % 12)) + 1;
   const triggerSignNum = (((lagnaSignNum - 1) + (triggerHouse - 1)) % 12) + 1;
   const triggerSignName = SIGN_NAMES_HI[triggerSignNum - 1];
-  const triggerSignEn = SIGN_NAMES_EN[triggerSignNum - 1];
-  const triggerDirDef = ASTRO_VASTU_SIGN_DIRECTIONS[triggerSignEn] || {
+  const triggerDirDef = ASTRO_VASTU_SIGN_DIRECTIONS[triggerSignNum] || {
     direction: "North",
-    directionHi: "उत्तर",
+    directionHindi: "उत्तर",
     code: "N",
   };
 
@@ -236,14 +234,13 @@ export function calculateQueryGPSAnalysis(
   const originHouse = (((targetHouse - 1 - gpsCode + 120) % 12)) + 1;
   const originSignNum = (((lagnaSignNum - 1) + (originHouse - 1)) % 12) + 1;
   const originSignName = SIGN_NAMES_HI[originSignNum - 1];
-  const originSignEn = SIGN_NAMES_EN[originSignNum - 1];
-  const originDirDef = ASTRO_VASTU_SIGN_DIRECTIONS[originSignEn] || {
+  const originDirDef = ASTRO_VASTU_SIGN_DIRECTIONS[originSignNum] || {
     direction: "North",
-    directionHi: "उत्तर",
+    directionHindi: "उत्तर",
     code: "N",
   };
 
-  const mathematicalProofHi = `शास्त्रीय सूत्र: अभीष्ट भाव ${targetHouse} (${houseSignName} राशि, स्वामी: ${houseLord}, GPS कोड: ${gpsCode})। वामावर्त 4-सेकंड रिवर्स काउंटिंग = भाव ${triggerHouse} (${triggerSignName} राशि - दिशा: ${triggerDirDef.directionHi})। मूल कारण ओरिजिन भाव = ((भाव ${targetHouse} - कोड ${gpsCode}) mod 12) = भाव ${originHouse} (${originSignName} राशि - दिशा: ${originDirDef.directionHi})।`;
+  const mathematicalProofHi = `शास्त्रीय सूत्र: अभीष्ट भाव ${targetHouse} (${houseSignName} राशि, स्वामी: ${houseLord}, GPS कोड: ${gpsCode})। वामावर्त 4-सेकंड रिवर्स काउंटिंग = भाव ${triggerHouse} (${triggerSignName} राशि - दिशा: ${triggerDirDef.directionHindi})। मूल कारण ओरिजिन भाव = ((भाव ${targetHouse} - कोड ${gpsCode}) mod 12) = भाव ${originHouse} (${originSignName} राशि - दिशा: ${originDirDef.directionHindi})।`;
 
   return {
     queryId: queryCategory,
@@ -259,12 +256,12 @@ export function calculateQueryGPSAnalysis(
     triggerSignNum,
     triggerSignName,
     triggerDirectionCode: triggerDirDef.code,
-    triggerDirectionHindi: triggerDirDef.directionHi,
+    triggerDirectionHindi: triggerDirDef.directionHindi,
     originHouse,
     originSignNum,
     originSignName,
     originDirectionCode: originDirDef.code,
-    originDirectionHindi: originDirDef.directionHi,
+    originDirectionHindi: originDirDef.directionHindi,
     diagnosticSymptomHi: queryDef.diagnosticSymptomHi,
     clutterInspectionZones: queryDef.clutterInspectionZones,
     clutterItemsToInspectHi: queryDef.clutterItemsToInspectHi,

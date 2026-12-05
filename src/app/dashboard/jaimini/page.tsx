@@ -18,17 +18,6 @@ import {
   type ArudhaPada,
   type CharaDashaPeriod,
   type CharaDashaAD,
-  type KarakamshaKundali,
-  type GkAnalysis,
-  type BkAnalysis,
-  type DkAnalysis,
-  type AkAmkAnalysis,
-  type RetrogradePlanetInfo,
-  type DashaLagnaAnalysis,
-  type BkSubconsciousAnalysis,
-  type MkEducationAnalysis,
-  type PkPurvaPunyaAnalysis,
-  type LoveMarriageAnalysis,
 } from "@/lib/astro-engine/jaimini";
 import { useLanguage } from "@/lib/language-context";
 import { PremiumFeature } from "@/components/premium-feature";
@@ -131,7 +120,6 @@ function CharaRow({
   onClick: () => void;
   adList?: CharaDashaAD[];
 }) {
-  const color = SIGN_COLOR[period.signNum] ?? "#B8860B";
   const now = new Date();
   const isPast = period.endDate < now;
 
@@ -276,7 +264,7 @@ export default function JaiminiPage() {
     if (!chart || !jaimini || selectedDashaIndex === null) return null;
     const period = jaimini.charaDasha[selectedDashaIndex];
     if (!period) return null;
-    return calculateCharaDashaAD(period, chart);
+    return calculateCharaDashaAD(period);
   }, [chart, jaimini, selectedDashaIndex]);
 
   const ak = jaimini ? jaimini.karakas.find((k) => k.role === "AK") : undefined;

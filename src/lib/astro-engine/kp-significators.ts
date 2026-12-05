@@ -87,8 +87,6 @@ export function extractNodeRepresentations(
       }
 
       // Aspects in KP: Standard special Parashari aspects
-      const houseDistance = ((other.occupiedHouse - nodePoint.occupiedHouse + 12) % 12);
-      // houseDistance from other to node:
       const targetHouseDist = ((nodePoint.occupiedHouse - other.occupiedHouse + 12) % 12) + 1; // 1 to 12
 
       if (targetHouseDist === 7) {
@@ -225,7 +223,24 @@ export function build4FoldHouseSignificators(
   }
 
   // 3. Construct Inverted Planet Significations
-  const planetSignifications: Record<KPPlanet, PlanetSignifications> = {} as any;
+  const emptyPlanetSignifications = (planet: KPPlanet): PlanetSignifications => ({
+    planet,
+    strongSignifications: [],
+    secondarySignifications: [],
+    allSignifications: [],
+    details: [],
+  });
+  const planetSignifications: Record<KPPlanet, PlanetSignifications> = {
+    Sun: emptyPlanetSignifications("Sun"),
+    Moon: emptyPlanetSignifications("Moon"),
+    Mars: emptyPlanetSignifications("Mars"),
+    Mercury: emptyPlanetSignifications("Mercury"),
+    Jupiter: emptyPlanetSignifications("Jupiter"),
+    Venus: emptyPlanetSignifications("Venus"),
+    Saturn: emptyPlanetSignifications("Saturn"),
+    Rahu: emptyPlanetSignifications("Rahu"),
+    Ketu: emptyPlanetSignifications("Ketu"),
+  };
 
   ALL_KP_PLANETS.forEach((pName) => {
     const p = pointEvidence[pName];

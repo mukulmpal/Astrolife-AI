@@ -3,6 +3,14 @@
 import { useState, useEffect } from 'react';
 import { CelestialInstrument, FolioMarker, OrnamentDivider } from './celestial';
 import { HumanPalmDrawing } from '@/components/palmistry/HumanPalmDrawing';
+import type { PalmLineId } from '@/lib/astro-engine/palmistry-engine';
+
+type FeaturedPalmLine = Extract<PalmLineId, 'heart' | 'head' | 'life' | 'fate'>;
+type AudioContextWindow = Window & { webkitAudioContext?: typeof AudioContext };
+
+function isFeaturedPalmLine(line: PalmLineId): line is FeaturedPalmLine {
+  return line === 'heart' || line === 'head' || line === 'life' || line === 'fate';
+}
 
 const TINT = (pct: number) =>
   `color-mix(in srgb, var(--al-surface) ${pct}%, transparent)`;
@@ -15,7 +23,7 @@ function useAudioPreview() {
   const playTone = () => {
     if (typeof window === 'undefined' || playing) return;
     try {
-      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      const AudioCtx = window.AudioContext || (window as AudioContextWindow).webkitAudioContext;
       if (!AudioCtx) return;
       const ctx = new AudioCtx();
 
@@ -54,7 +62,7 @@ function useAudioPreview() {
           osc2.stop();
           osc3.stop();
           ctx.close();
-        } catch (_) {}
+        } catch {}
         setPlaying(false);
       }, 5000);
     } catch (e) {
@@ -301,7 +309,6 @@ export function DirectionAFeatures() {
   // 3. AstroSound: Auto-detect local hour and active Prahar
   const [currentHour, setCurrentHour] = useState<number>(() => new Date().getHours());
   useEffect(() => {
-    setCurrentHour(new Date().getHours());
     const interval = setInterval(() => setCurrentHour(new Date().getHours()), 60000);
     return () => clearInterval(interval);
   }, []);
@@ -847,16 +854,16 @@ export function DirectionAFeatures() {
                 {/* Line Selector Buttons */}
                 <div className="flex flex-wrap items-center justify-between gap-1.5 pb-3 border-b" style={{ borderColor: 'rgba(184, 134, 11, 0.2)' }}>
                   <div className="flex flex-wrap gap-1">
-                    {[
+                    {([
                       { key: 'heart', label: '❤️ Heart Line', color: '#DC2626' },
                       { key: 'head', label: '🧠 Head Line', color: '#2563EB' },
                       { key: 'life', label: '🌿 Life Line', color: '#059669' },
                       { key: 'fate', label: '⚡ Fate Line', color: '#B8860B' },
-                    ].map((item) => (
+                    ] satisfies Array<{ key: FeaturedPalmLine; label: string; color: string }>).map((item) => (
                       <button
                         key={item.key}
                         type="button"
-                        onClick={() => setPalmLine(item.key as any)}
+                        onClick={() => setPalmLine(item.key)}
                         className={`cursor-pointer rounded px-2 py-1 text-9px font-bold transition-all ${
                           palmLine === item.key
                             ? 'bg-[#FFFFFF] border-2 shadow-xs'
@@ -890,7 +897,9 @@ export function DirectionAFeatures() {
                   <HumanPalmDrawing
                     hand="right"
                     selectedLine={palmLine}
-                    onSelectLine={(line) => setPalmLine(line as any)}
+                    onSelectLine={(line) => {
+                      if (isFeaturedPalmLine(line)) setPalmLine(line);
+                    }}
                     showMounts
                     showLines
                     showLabels={false}
@@ -1463,7 +1472,7 @@ export function DirectionAInsights() {
                         1. Sub-Arcsecond Planetary Coordinate
                       </div>
                       <p className="font-mono text-10px text-[#1A1A1A]">
-                        Venus ingress into 7th Rashi (Libra / Tula): <span className="font-bold text-[#8C6508]">Oct 19, 14:22:18 IST</span> at exactly 14°22'04&quot;. (Lahiri Ayanamsha: 24°13'42&quot;).
+                        Venus ingress into 7th Rashi (Libra / Tula): <span className="font-bold text-[#8C6508]">Oct 19, 14:22:18 IST</span> at exactly 14°22&apos;04&quot;. (Lahiri Ayanamsha: 24°13&apos;42&quot;).
                       </p>
                     </div>
 

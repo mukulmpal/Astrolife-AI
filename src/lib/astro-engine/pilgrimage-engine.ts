@@ -8,6 +8,7 @@
 // ============================================================
 
 import type { ChartData } from "./calculations";
+import { resolveActiveDashaPeriods } from "./dasha";
 
 export interface JyotirlingaProfile {
   id: string;
@@ -341,8 +342,9 @@ export function resolvePilgrimagePrescription(chart: ChartData | null): Pilgrima
   }
 
   const pls = chart.planets;
-  const activeMD = chart.dashas?.find(d => d.active)?.planet || "Unknown";
-  const activeAD = chart.antardasha?.find(a => a.active)?.planet || "Unknown";
+  const dashaResolution = resolveActiveDashaPeriods({ mahadashas: chart.dashas, antardashas: chart.antardasha, asOf: new Date() });
+  const activeMD = dashaResolution.mahadasha?.planet || "Unknown";
+  const activeAD = dashaResolution.antardasha?.planet || "Unknown";
 
   // ── RULE 1: JUPITER IN 6TH HOUSE / AFFLICTED ──────────────────
   const jup = pls["Jupiter"];
@@ -367,7 +369,6 @@ export function resolvePilgrimagePrescription(chart: ChartData | null): Pilgrima
   const sat = pls["Saturn"];
   const ketu = pls["Ketu"];
   const sun = pls["Sun"];
-  const mars = pls["Mars"];
 
   if (sat && ketu && Math.abs(sat.house - ketu.house) === 0) {
     scores["rameshwaram"]!.score += 90;
@@ -407,7 +408,6 @@ export function resolvePilgrimagePrescription(chart: ChartData | null): Pilgrima
 
   // ── RULE 5: 12TH HOUSE / KAAL SARP / RAHU-KETU AXIS ─────────
   if (rahu && ketu) {
-    const isKaalSarp = true; // Evaluated in comprehensive charts
     if (pls["Saturn"]?.house === 12 || pls["Ketu"]?.house === 12) {
       scores["trimbakeshwar"]!.score += 86;
       scores["trimbakeshwar"]!.reasons.push(

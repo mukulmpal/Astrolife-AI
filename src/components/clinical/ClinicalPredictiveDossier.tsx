@@ -14,22 +14,13 @@ import { calculateDivisional } from "@/lib/astro-engine/divisional";
 import { SIGN_RULERS, type ZodiacSign } from "@/lib/astro-engine/gemstone";
 import {
   ShieldAlert,
-  Sparkles,
-  TrendingDown,
-  Compass,
-  Activity,
-  Flame,
-  Zap,
   Lock,
-  Clock,
-  AlertTriangle,
   HeartPulse,
   Award,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
   Cpu,
-  Eye,
   Crosshair
 } from "lucide-react";
 
@@ -70,13 +61,11 @@ export function ClinicalPredictiveDossier({
 
       // 1. Functional Debility & Nadi Zenith
       const nadiDebility = evaluateNadiDebilityPeak(chart);
-      const debilityGuards = Object.entries(pls)
-        .map(([pName, pData]) => {
-          if (!pData?.sign) return null;
-          const guard = evaluateFunctionalDebilityGemstoneGuard(pName, pData.sign);
-          return { pName, pData, guard };
-        })
-        .filter((item): item is { pName: string; pData: any; guard: any } => Boolean(item && item.guard.hasFunctionalDebility));
+      const debilityGuards = Object.entries(pls).flatMap(([pName, pData]) => {
+        if (!pData?.sign) return [];
+        const guard = evaluateFunctionalDebilityGemstoneGuard(pName, pData.sign);
+        return guard.hasFunctionalDebility ? [{ pName, pData, guard }] : [];
+      });
 
       // 2. D10 Career Specifier
       const allDiv = calculateDivisional(pls as never, lagnaNum, lagnaLon);
@@ -131,11 +120,14 @@ export function ClinicalPredictiveDossier({
       const fourthHouseSignNum = (lagnaNum + 3) % 12;
       const fourthSignName = signNames[fourthHouseSignNum] || "Aquarius";
       const fourthLordPlanet = SIGN_RULERS[fourthSignName] || "Saturn";
+      const twelfthHouseSignNum = (lagnaNum + 11) % 12;
+      const twelfthHouseSignName = signNames[twelfthHouseSignNum] || "Pisces";
+      const twelfthLordPlanet = SIGN_RULERS[twelfthHouseSignName] || "Jupiter";
       const twelfthH = evaluateTwelfthHouseIntelligence(
         lagnaSign,
         pls[fourthLordPlanet]?.house || 4,
         activeMD,
-        pls.Jupiter?.house || 1,
+        twelfthLordPlanet,
         6,
         8,
         12
@@ -181,7 +173,6 @@ export function ClinicalPredictiveDossier({
 
   const {
     nadiDebility,
-    debilityGuards,
     careerSpec,
     healthTiming,
     twelfthH,
@@ -201,17 +192,17 @@ export function ClinicalPredictiveDossier({
           borderBottom: "1px solid rgba(184, 134, 11, 0.15)"
         }}
       >
-        {[
+        {([
           { id: "all", label: "✨ All 5 Clinical Engines" },
           { id: "debility", label: "👑 Debility Zenith (नीच पीक)" },
           { id: "career", label: "💼 D10 Niche Specifier" },
           { id: "health", label: "🌿 Solar Health Timing" },
           { id: "twelfth", label: "🗝️ 12H Sacred Currency" },
           { id: "trading", label: "🛑 Trading Circuit Breaker" }
-        ].map((btn) => (
+        ] as const).map((btn) => (
           <button
             key={btn.id}
-            onClick={() => setActiveFilter(btn.id as any)}
+            onClick={() => setActiveFilter(btn.id)}
             style={{
               padding: "8px 16px",
               borderRadius: 999,
@@ -440,7 +431,7 @@ export function ClinicalPredictiveDossier({
                 }}
               >
                 <p style={{ margin: 0, marginBottom: 8 }}>
-                  <strong>शास्त्रीय दर्शन एवं सूक्ष्म कर्म:</strong> केवल "आप आईटी में जाओगे या व्यापार करोगे" कहना आज के युग में व्यर्थ है। दशांश (D10) चार्ट आत्मा के वास्तविक ऑपरेशनल रोल को निर्धारित करता है। उदाहरण के लिए, जब <strong>6ठे भाव का स्वामी D10 लग्न में</strong> आता है, तो जातक शांत या सुरक्षित 9-टू-5 डेस्क जॉब नहीं कर सकता—उसकी आत्मा तब जागती है जब संकट, बग्स, या इमरजेंसी ऑपरेशन को ठीक करना हो।
+                  <strong>शास्त्रीय दर्शन एवं सूक्ष्म कर्म:</strong> केवल &quot;आप आईटी में जाओगे या व्यापार करोगे&quot; कहना आज के युग में व्यर्थ है। दशांश (D10) चार्ट आत्मा के वास्तविक ऑपरेशनल रोल को निर्धारित करता है। उदाहरण के लिए, जब <strong>6ठे भाव का स्वामी D10 लग्न में</strong> आता है, तो जातक शांत या सुरक्षित 9-टू-5 डेस्क जॉब नहीं कर सकता—उसकी आत्मा तब जागती है जब संकट, बग्स, या इमरजेंसी ऑपरेशन को ठीक करना हो।
                 </p>
                 <p style={{ margin: 0 }}>
                   इसी प्रकार, <strong>बुध-केतु की युति</strong> सतही बातों से नफरत करती है; वह व्यक्ति को डीप-टेक, कोर आर्किटेक्चर, कंपाइलर, कंपलेक्स डेटा मॉडल्स या गुप्त गणनाओं का मास्टर बनाती है। और राहु का संबंध अंतरराष्ट्रीय सीमाओं को पार कराता है।
@@ -648,7 +639,7 @@ export function ClinicalPredictiveDossier({
                 }}
               >
                 <p style={{ margin: 0, marginBottom: 8 }}>
-                  <strong>शास्त्रीय दर्शन एवं गर्भ-गृह का रहस्य:</strong> अधिकांश ज्योतिषी 12वें भाव को केवल "खर्च, हानि, अस्पताल और जेल" का भाव मानकर डरते हैं। किंतु वास्तव में 12वां भाव ब्रह्मांड का <strong>गर्भ-गृह (The Cosmic Womb)</strong> है। कोई भी बड़ी रचना, नई तकनीकी क्रांति, पुस्तक, या महान विचार पहले 12वें भाव के घने अंधेरे में इनक्यूबेट होता है, तभी वह 1ले भाव में जीवित जन्म ले सकता है।
+                  <strong>शास्त्रीय दर्शन एवं गर्भ-गृह का रहस्य:</strong> अधिकांश ज्योतिषी 12वें भाव को केवल &quot;खर्च, हानि, अस्पताल और जेल&quot; का भाव मानकर डरते हैं। किंतु वास्तव में 12वां भाव ब्रह्मांड का <strong>गर्भ-गृह (The Cosmic Womb)</strong> है। कोई भी बड़ी रचना, नई तकनीकी क्रांति, पुस्तक, या महान विचार पहले 12वें भाव के घने अंधेरे में इनक्यूबेट होता है, तभी वह 1ले भाव में जीवित जन्म ले सकता है।
                 </p>
                 <p style={{ margin: 0 }}>
                   <strong>इनक्यूबेशन नियम (The Sacred Preservation Rule):</strong> जब तक आपकी योजना, सॉफ्टवेयर या शोध पूर्ण न हो जाए, उसे किसी मित्र या सोशल मीडिया पर कभी प्रकट न करें। जो व्यक्ति 12वें भाव की परियोजना को समय से पहले ढिंढोरा पीटता है, उसका कार्य गर्भ में ही नष्ट हो जाता है। शांत रहकर एकांत में निर्माण करना ही इस भाव की परम सिद्धि है।
@@ -753,7 +744,7 @@ export function ClinicalPredictiveDossier({
                   <strong>शास्त्रीय दर्शन एवं वित्तीय मनोविज्ञान:</strong> आज के समय में लाखों युवा सट्टेबाजी, ऑप्शन ट्रेडिंग (F&O) और इंट्रा-डे में अपनी वर्षों की कमाई गँवा बैठते हैं। ज्योतिष में 5वां भाव सट्टा बुद्धि का है, लेकिन 8वां भाव अचानक बिना मेहनत के धन की लालसा के साथ-साथ अचानक विनाश का है, और 6ठा भाव कर्ज (Margin Debt) का है।
                 </p>
                 <p style={{ margin: 0 }}>
-                  जब राहु 5वें या 8वें में हो और चंद्रमा पापी ग्रहों से पीड़ित हो, तो व्यक्ति विवेक से ट्रेड नहीं करता। वह <strong>"Revenge Trading"</strong> के जाल में फँस जाता है—अर्थात् एक नुकसान होने पर घबराहट में उसे तुरंत रिकवर करने के लिए 5 गुना बड़ा रिस्क लेता है और शून्य हो जाता है। यह इंजन जातक को जुए से रोककर स्थिर, दीर्घकालिक संपदा निर्माण की ओर मोड़ता है।
+                  जब राहु 5वें या 8वें में हो और चंद्रमा पापी ग्रहों से पीड़ित हो, तो व्यक्ति विवेक से ट्रेड नहीं करता। वह <strong>&quot;Revenge Trading&quot;</strong> के जाल में फँस जाता है—अर्थात् एक नुकसान होने पर घबराहट में उसे तुरंत रिकवर करने के लिए 5 गुना बड़ा रिस्क लेता है और शून्य हो जाता है। यह इंजन जातक को जुए से रोककर स्थिर, दीर्घकालिक संपदा निर्माण की ओर मोड़ता है।
                 </p>
               </div>
 
@@ -761,8 +752,8 @@ export function ClinicalPredictiveDossier({
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 14 }}>
                 <div
                   style={{
-                    background: tradingAudit.speculativeRuinRisk === "EXTREME_RISK" ? "#FEF2F2" : "#FFFBEB",
-                    border: `1px solid ${tradingAudit.speculativeRuinRisk === "EXTREME_RISK" ? "#FECACA" : "#FDE68A"}`,
+                    background: tradingAudit.speculativeRuinRisk === "CRITICAL" ? "#FEF2F2" : "#FFFBEB",
+                    border: `1px solid ${tradingAudit.speculativeRuinRisk === "CRITICAL" ? "#FECACA" : "#FDE68A"}`,
                     borderRadius: 12,
                     padding: 16
                   }}
@@ -774,7 +765,7 @@ export function ClinicalPredictiveDossier({
                     <span
                       style={{
                         padding: "3px 10px",
-                        background: tradingAudit.speculativeRuinRisk === "EXTREME_RISK" ? "#EF4444" : "#F59E0B",
+                        background: tradingAudit.speculativeRuinRisk === "CRITICAL" ? "#EF4444" : "#F59E0B",
                         color: "#FFF",
                         borderRadius: 999,
                         fontSize: 11,

@@ -768,15 +768,14 @@ function buildMonthlyPhal(
     familyHealth = `Ghar-parivar mein shaanti banaye rakhein. ${houseMeta.significance} se judi chintaon ko samay par baat karke suljhayein. Niyamit aahar aur swachhta banaye rakhein.`;
   }
 
-  const activeLine = activePlanets.length
-    ? `${activePlanets.join(", ")} is mahine Varshphal H${activeHouse} mein hone ke karan direct trigger dete hain.`
-    : `Varshphal H${activeHouse} mein koi direct grah nahi hai; pakke swami (${houseMeta.pakkaRulers}) ka aashirwad kaam karega.`;
-
   const cautionLine = [6, 8, 12].includes(activeHouse)
     ? "Savdhani: Yeh vishesh correction ka mahina hai — udhaar, dispute, machinery fault ya anavashyak kharch se bachein."
     : "Yeh mahina unnatikari aur sakriya hai — shubh nimiton ko pehchanein aur imandari se aage badhein.";
 
-  const prediction = `${houseMeta.hindiName} activation (Varsh month ${runningMonth}): ${overview} ${cautionLine}`;
+  const activeLine = activePlanets.length
+    ? `${activePlanets.join(", ")} is mahine Varshphal H${activeHouse} mein hone ke karan direct trigger dete hain.`
+    : `Varshphal H${activeHouse} mein koi direct grah nahi hai; pakke swami (${houseMeta.pakkaRulers}) ka aashirwad kaam karega.`;
+  const prediction = `${houseMeta.hindiName} activation (Varsh month ${runningMonth}): ${overview} ${activeLine} ${cautionLine}`;
   const actionLine = activePlanets.length > 0
     ? `${activePlanets.join(", ")} trigger: Supportive grah ki vastu daan na karein; challenged grah ki nishani dikhne par soft seva karein.`
     : `Pakke swami (${houseMeta.pakkaRulers}) ki maryada aur Lal Kitab aacharan ka palan karein.`;

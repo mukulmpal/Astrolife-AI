@@ -1,4 +1,5 @@
-import type { ChartData, DashaEntry, PlanetData } from "./calculations";
+import type { ChartData, PlanetData } from "./calculations";
+import { resolveActiveDashaPeriods } from "./dasha";
 import {
   calculateMangalDosha,
   compareMangalDosha,
@@ -34,11 +35,6 @@ function asSign(value: unknown, fallback: Sign = 1): Sign {
   }
   if (typeof value === "string") return RASHI_TO_SIGN[value] ?? fallback;
   return fallback;
-}
-
-function activePlanet(entries?: DashaEntry[]): PlanetName | undefined {
-  const active = entries?.find((entry) => entry.active)?.planet;
-  return PLANET_NAMES.includes(active as PlanetName) ? (active as PlanetName) : undefined;
 }
 
 function planetToSnapshot(planet: PlanetData | undefined) {
@@ -109,13 +105,14 @@ export function chartToMangalSnapshot(chart: ChartData): ChartSnapshot {
 }
 
 export function buildMangalDoshaInput(chart: ChartData): MangalDoshaInput {
+  const dashaResolution = resolveActiveDashaPeriods({ mahadashas: chart.dashas, antardashas: chart.antardasha, asOf: new Date() });
   return {
     natal: chartToMangalSnapshot(chart),
     school: "expanded",
     includeTraditionalExceptions: true,
     dasha: {
-      mahadasha: activePlanet(chart.dashas),
-      antardasha: activePlanet(chart.antardasha),
+      mahadasha: dashaResolution.mahadasha?.planet as PlanetName | undefined,
+      antardasha: dashaResolution.antardasha?.planet as PlanetName | undefined,
     },
   };
 }

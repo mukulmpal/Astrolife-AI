@@ -21,23 +21,14 @@ import { calculateMilan, type MilanResult, type KootScore } from "./kundali-mila
 import {
   evaluateMarriageIntelligence,
   type MarriageIntelligenceReport,
-  type MeetingContextResult,
-  type Rashi7thImpactResult,
-  type D9MarriageAuditResult,
-  type PunarbuYogaResult,
-  type SeparativeInfluenceAudit,
-  type BarrenSignsAudit,
-  type MarriageDirectionResult,
-  type D1toD9CrossMapping,
   type MarriageRemedyItem,
   type Kalpurush7thRashiAnchor,
   type SeventhHouseOccupantNLAnalysis,
 } from "./marriage-intelligence";
 import {
-  analyzeMarriageTimingKNRao,
+
   detectConditionalDashas,
   type ConditionalDashaDetection,
-  type MarriageTimingResult,
 } from "./marriage-timing-kn-rao";
 import { compareMangalDoshaCharts } from "./mangal-dosha-adapter";
 import { type ManglikCompatibilityResult } from "./mangal-dosha";
@@ -340,7 +331,7 @@ export function generateMasterMarriageReport(
   const p2Name = options?.partner2Name || chart2.name || "Partner 2";
   const p1Gender = options?.partner1Gender || "male";
   const p2Gender = options?.partner2Gender || "female";
-  
+
   const defaultFutureDate = () => {
     const d = new Date();
     d.setMonth(d.getMonth() + 6);
@@ -721,7 +712,7 @@ export function generateMasterMarriageReport(
   const l1Idx = SIGNS_LIST.indexOf(chart1.lagnaRashi);
   const l2Idx = SIGNS_LIST.indexOf(chart2.lagnaRashi);
   const lagnaDiff = (l2Idx - l1Idx + 12) % 12;
-  
+
   // Element mapping: 0=Fire(Aries,Leo,Sag), 1=Earth(Taurus,Virgo,Cap), 2=Air(Gemini,Libra,Aquarius), 3=Water(Cancer,Scorpio,Pisces)
   const elem1 = l1Idx % 4;
   const elem2 = l2Idx % 4;

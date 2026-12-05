@@ -5,10 +5,9 @@
 import {
   getNakshatraById,
   getNakshatraByName,
-  type NakshatraData,
 } from "./nakshatra-data";
 import type { ChartData, PlanetData } from "./calculations";
-import type { DashaLord } from "./dasha";
+import { resolveActiveDashaPeriods, type DashaLord } from "./dasha";
 
 // ── Classical 9 Taras Reference ─────────────────────────────────────────────
 
@@ -207,13 +206,13 @@ export function evaluateLifeProblemNavtaraDossier(
   const lagnaNum = typeof chart.lagnaNum === "number" ? chart.lagnaNum : 0;
 
   // Fallback to active dashas from chart if not explicitly passed
-  const mdName = activeMD || chart.dashas?.find((d) => d.active)?.planet || "Rahu";
-  const adName = activeAD || chart.antardasha?.find((d) => d.active)?.planet || "Jupiter";
+  const dashaResolution = resolveActiveDashaPeriods({ mahadashas: chart.dashas, antardashas: chart.antardasha, asOf: new Date() });
+  const mdName = activeMD || dashaResolution.mahadasha?.planet || "Unavailable";
+  const adName = activeAD || dashaResolution.antardasha?.planet || "Unavailable";
 
   const mdPlanet = chart.planets[mdName];
   const adPlanet = chart.planets[adName];
 
-  const mdNakId = getPlanetNakshatraId(mdPlanet);
   const adNakId = getPlanetNakshatraId(adPlanet);
 
   // Define problem specifications
@@ -414,7 +413,7 @@ export function evaluateLifeProblemNavtaraDossier(
     }
 
     const bridgeStarInfo = getNakshatraById(bestBridge.id);
-    const bridgeReason = `यह नक्षत्र (${bestBridge.name}) कार्येश ${PLANET_HINDI[karyeshLord] || karyeshLord} का अतिमित्र है और वर्तमान अंतर्दशा ${PLANET_HINDI[adName] || adName} की ऊर्जा को संतुलित कर अवरोधों को तुरंत शांत करता है।`;
+    const bridgeReason = `यह नक्षत्र (${bestBridge.name}) कार्येश ${PLANET_HINDI[karyeshLord] || karyeshLord} का अतिमित्र है और वर्तमान अंतर्दशा ${PLANET_HINDI[adName] || adName} से ${bestBridgeTaraToAD} तारा संबंध रखकर उसकी ऊर्जा को संतुलित करता है।`;
 
     return {
       id: cfg.id,

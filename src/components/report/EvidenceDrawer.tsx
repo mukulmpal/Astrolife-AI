@@ -6,13 +6,12 @@ import { BoundaryPresentation } from "./BoundaryPresentation";
 import { EvidenceChainNavigator } from "./EvidenceChainNavigator";
 import { WhyAmISeeingThisModal } from "./WhyAmISeeingThisModal";
 import {
-  Layers,
+
   HelpCircle,
   Copy,
   Check,
   ChevronDown,
   ChevronUp,
-  Info,
   Shield,
   Code2,
 } from "lucide-react";

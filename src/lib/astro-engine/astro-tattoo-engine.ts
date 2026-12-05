@@ -29,7 +29,8 @@
  *    - Biometric tattoo activates solely on the native, leaving household members unaffected.
  */
 
-import { type ChartData } from "./calculations";
+import { type ChartData, type PlanetData } from "./calculations";
+import { resolveActiveDashaPeriods } from "./dasha";
 
 export type BiologicalGender = "male" | "female";
 
@@ -456,53 +457,45 @@ export const GOAL_DEFINITIONS: Record<LifeGoal, GoalMeta> = {
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
-function getPlanetList(chart: ChartData): any[] {
+function getPlanetList(chart: ChartData): PlanetData[] {
   if (!chart || !chart.planets) return [];
-  if (Array.isArray(chart.planets)) return chart.planets;
   return Object.values(chart.planets);
 }
 
-function findPlanetData(chart: ChartData, name: string): any | null {
+function findPlanetData(chart: ChartData, name: string): PlanetData | null {
   if (!chart || !chart.planets) return null;
-  if (Array.isArray(chart.planets)) {
-    return chart.planets.find((p: any) => p.name?.toLowerCase() === name.toLowerCase()) || null;
-  }
-  const planetsObj = chart.planets as unknown as Record<string, any>;
-  if (planetsObj[name]) return planetsObj[name];
-  const lower = name.toLowerCase();
-  for (const [k, v] of Object.entries(planetsObj)) {
-    if (k.toLowerCase() === lower || v?.name?.toLowerCase() === lower) {
-      return v;
-    }
-  }
-  return null;
+  const key = Object.keys(chart.planets).find((planet) => planet.toLowerCase() === name.toLowerCase());
+  return key ? chart.planets[key] : null;
 }
 
 function getLagnaSignNumber(chart: ChartData): number {
-  if (typeof (chart as any).lagnaNum === "number") {
-    return (chart as any).lagnaNum + 1; // 0-indexed in ChartData to 1-indexed
+  if (typeof chart.lagnaNum === "number") {
+    return chart.lagnaNum + 1; // 0-indexed in ChartData to 1-indexed
   }
-  if (typeof (chart as any).lagnaRashi === "string") {
-    const match = ANATOMICAL_SIGNS.find(s => s.signName.toLowerCase() === (chart as any).lagnaRashi.toLowerCase());
+  if (typeof chart.lagnaRashi === "string") {
+    const match = ANATOMICAL_SIGNS.find(s => s.signName.toLowerCase() === chart.lagnaRashi.toLowerCase());
     if (match) return match.signNumber;
   }
-  if (chart.houses && chart.houses.length > 0) {
-    const h1 = chart.houses[0];
-    if (typeof h1.signNumber === "number") return h1.signNumber;
-    if (typeof h1.sign === "string") {
-      const match = ANATOMICAL_SIGNS.find(s => s.signName.toLowerCase() === h1.sign.toLowerCase());
-      if (match) return match.signNumber;
-    }
-  }
-  if ((chart as any).houseCusps && (chart as any).houseCusps.length > 0) {
-    const c1 = (chart as any).houseCusps[0];
+  if (chart.houseCusps?.length) {
+    const c1 = chart.houseCusps[0];
     if (typeof c1.sign === "string") {
       const match = ANATOMICAL_SIGNS.find(s => s.signName.toLowerCase() === c1.sign.toLowerCase());
       if (match) return match.signNumber;
     }
   }
-  if (chart.ascendant && typeof chart.ascendant.signNumber === "number") {
-    return chart.ascendant.signNumber;
+  // Older saved charts expose ascendant details as an array of sign-numbered houses.
+  const legacyChart = chart as unknown as {
+    houses?: Array<{ sign?: string; signNumber?: number }>;
+    ascendant?: { sign?: string; signNumber?: number };
+  };
+  const firstHouse = legacyChart.houses?.[0];
+  if (typeof firstHouse?.signNumber === "number") return firstHouse.signNumber;
+  const legacySign = firstHouse?.sign ?? legacyChart.ascendant?.sign;
+  const legacySignNumber = legacyChart.ascendant?.signNumber;
+  if (typeof legacySignNumber === "number") return legacySignNumber;
+  if (legacySign) {
+    const match = ANATOMICAL_SIGNS.find((sign) => sign.signName.toLowerCase() === legacySign.toLowerCase());
+    if (match) return match.signNumber;
   }
   return 1; // Fallback Aries
 }
@@ -544,7 +537,11 @@ export function resolveActivatingPlanet(
   starLord: string;
   reasoning: string;
 } {
-  const defaultPlanet = preferredPlanet || chart.dasha?.currentDasha?.mahadasha || "Mercury";
+  const defaultPlanet = preferredPlanet || resolveActiveDashaPeriods({
+    mahadashas: chart.dashas,
+    antardashas: chart.antardasha,
+    asOf: new Date(),
+  }).mahadasha?.planet || "Mercury";
   const pData = findPlanetData(chart, defaultPlanet);
 
   const starLord = pData?.nakshatraLord || defaultPlanet;
@@ -577,14 +574,19 @@ export function generateAstroTattooAudit(
     selectedPlanet?: string;
   }
 ): AstroTattooAuditResult {
-  const gender: BiologicalGender = options?.gender || (chart.gender?.toLowerCase() === "female" ? "female" : "male");
+  const gender: BiologicalGender = options?.gender || "male";
   const activeGoal: LifeGoal = options?.activeGoal || "marriage";
 
   const lagnaSignNum = getLagnaSignNumber(chart);
   const lagnaSign = ANATOMICAL_SIGNS[lagnaSignNum - 1];
 
-  const currentMahadasha = (chart as any).dashas?.find((d: any) => d.active)?.planet || chart.dasha?.currentDasha?.mahadasha || "Venus";
-  const currentAntardasha = (chart as any).antardasha?.find((d: any) => d.active)?.planet || chart.dasha?.currentDasha?.antardasha || "Moon";
+  const dashaResolution = resolveActiveDashaPeriods({
+    mahadashas: chart.dashas,
+    antardashas: chart.antardasha,
+    asOf: new Date(),
+  });
+  const currentMahadasha = dashaResolution.mahadasha?.planet || "Unavailable";
+  const currentAntardasha = dashaResolution.antardasha?.planet || "Unavailable";
 
   const targetPlanetChoice = options?.selectedPlanet;
   const activatingResolution = targetPlanetChoice

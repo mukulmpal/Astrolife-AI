@@ -7,7 +7,7 @@ import {
   findThresholdCrossing,
   normalizeSignedAngle,
 } from "./numerical-refinement";
-import { dateToJulianDay, computeEphemerisVelocity } from "../ephemeris-precision";
+import { dateToJulianDay } from "../ephemeris-precision";
 import { segmentPassesByDirection, buildRetrogradePassInfo } from "./retrograde-loop";
 import type { LifeArea, TriggerSeverity } from "../types";
 
@@ -304,9 +304,7 @@ function processOrbWindow({
       const pAtPeak = computePlanets(peakJd);
       const lonA = pAtPeak[candidate.planetA] ?? 0;
       const lonB = candidate.isNatalB
-        ? (typeof (chart.planets?.[candidate.planetB] as any)?.longitude === "number"
-            ? (chart.planets?.[candidate.planetB] as any).longitude
-            : (chart.planets?.[candidate.planetB] as any)?.lon ?? 0)
+        ? (chart.planets?.[candidate.planetB]?.lon ?? 0)
         : (pAtPeak[candidate.planetB] ?? 0);
 
       // Chronological integrity check

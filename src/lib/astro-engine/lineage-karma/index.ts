@@ -37,7 +37,7 @@ export { generateRemedyIntelligence } from "./remedy-intelligence";
 export { calculateAntahkarana } from "./antahkarana-mapper";
 
 export function calculateLineageKarma(
-  chart: ChartData | null | undefined,
+  chart: ChartData,
   options?: {
     nativeName?: string;
     btrConfidence?: "Provisional" | "Moderate" | "High";
@@ -45,36 +45,6 @@ export function calculateLineageKarma(
 ): LineageKarmaResult {
   const nativeName = options?.nativeName || chart?.name || "Seeker";
   const btrConfidence = options?.btrConfidence || "High";
-
-  if (!chart || !chart.planets) {
-    // Return empty fallback
-    return {
-      nativeName,
-      btrConfidence,
-      ancestralGatePassed: false,
-      gateReasons: [],
-      elemental: {} as any,
-      nodalLineage: {} as any,
-      kulaDevata: {} as any,
-      ishtaDevata: {} as any,
-      anugraha: {} as any,
-      somatic: {} as any,
-      obstacles: [],
-      executiveSummary: {
-        oneSentenceSummary: "कुंडली के अनुसार पारिवारिक जिम्मेदारियों और आत्म-विकास के बीच संतुलन मुख्य विषय है।",
-        coreLineageTheme: "General balance",
-        burdenGiftSynthesis: "Understanding responsibility yields lasting maturity.",
-      },
-      narrativeHtml: "",
-      narrativeMarkdown: "",
-      technicalDrawer: {
-        certainty: "Hypothesis / Synthesis",
-        d12VerificationNotes: "Chart data pending",
-        d9NavamshaConfirmation: "Chart data pending",
-        kpBhavaVerification: "Chart data pending",
-      },
-    };
-  }
 
   // ── 1. ANCESTRAL GATE EVALUATION ──────────────────────────────────────────
   // Mandatory Rule: Ancestral claim is only triggered if valid lineage evidence exists.

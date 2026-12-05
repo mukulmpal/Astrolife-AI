@@ -1,5 +1,6 @@
 // AstroLife Family Karma Grid v2 — Classical Parashari Jyotish + Kaal Sarp Dosha
 import type { ChartData } from "./calculations";
+import { resolveActiveDashaPeriods } from "./dasha";
 
 export type Language = "hinglish" | "hindi" | "english";
 export type Planet = "Sun" | "Moon" | "Mars" | "Mercury" | "Jupiter" | "Venus" | "Saturn" | "Rahu" | "Ketu";
@@ -97,7 +98,7 @@ export function chartToFamilyMember(
     };
   });
 
-  const activeMD = chart.dashas[0];
+  const activeMD = resolveActiveDashaPeriods({ mahadashas: chart.dashas, asOf: new Date() }).mahadasha;
 
   return {
     id,

@@ -16,7 +16,6 @@ import {
   computeAllEphemerisVelocities,
   computeEphemerisVelocity,
   enrichWithEphemerisVelocities,
-  dateToJulianDay,
 } from "../ephemeris-precision";
 import { calculatePanchang } from "../../panchang";
 import type { ChartData } from "../../calculations";
@@ -207,7 +206,8 @@ test("Cosmic Pulse — Dasha Sandhi & Shift Boundaries (90-day, 30-day, 0-day)",
     { planet: "Saturn", start: "2024-01-01", end: "2026-10-05" },
     { planet: "Mercury", start: "2026-10-05", end: "2028-01-01" },
   ];
-  const adMilestone = detectDashaMilestones([], antardashas15d, mockNow);
+  const activeMahadasha = [{ planet: "Rahu", start: "2008-10-15", end: "2042-10-30" }];
+  const adMilestone = detectDashaMilestones(activeMahadasha, antardashas15d, mockNow);
   assert.ok(adMilestone);
   assert.equal(adMilestone.type, "antardasha_shift");
   assert.equal(adMilestone.currentLord, "Saturn");

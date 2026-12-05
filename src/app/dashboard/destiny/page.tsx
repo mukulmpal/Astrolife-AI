@@ -278,7 +278,7 @@ export default function DestinyPage() {
   const result = useMemo(() => {
     if (!chart?.planets || !chart?.dashas) return null;
     return calculateDestiny(chart.planets as never, chart.dashas, effectiveDob, chart.lagnaNum ?? 0);
-  }, [chart?.planets, chart?.dashas, effectiveDob, chart?.lagnaNum]);
+  }, [chart, effectiveDob]);
 
   const selectedMd = useMemo(() => {
     if (!result || !result.bands?.length) return null;
@@ -302,7 +302,7 @@ export default function DestinyPage() {
       chart.planets as never,
       chart.lagnaNum ?? 0,
     );
-  }, [selectedMd, chart?.planets, chart?.lagnaNum]);
+  }, [selectedMd, chart]);
 
   // Draw canvas curve
   useEffect(() => {

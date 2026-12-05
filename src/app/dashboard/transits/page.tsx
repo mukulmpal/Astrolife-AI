@@ -77,6 +77,8 @@ export default function TransitPage() {
   const [chartStyle, setChartStyle] = useState<"kundli" | "navtara">("kundli");
   const { chart: userChart, loading, hasUserChart } = useUserChart();
 
+  // The tab mirrors Next's external URL state when browser navigation changes the query string.
+  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     const tabParam = searchParams.get("tab");
     if (tabParam === "overview") {
@@ -87,6 +89,7 @@ export default function TransitPage() {
       setPageTab("ripple");
     }
   }, [searchParams]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const navtaraIntel = useMemo(() => {
     if (!userChart) return null;

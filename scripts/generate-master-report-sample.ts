@@ -1,9 +1,9 @@
-import puppeteer from "puppeteer-core";
+import puppeteer, { type Browser } from "puppeteer-core";
 import fs from "fs";
 import { calculateChart } from "../src/lib/astro-engine/calculations";
 import { generateReportHTML, REPORT_PAGE_SIZE } from "../src/lib/report-html-generator";
 
-async function renderPdf(browser: any, html: string, outputPath: string, label: string) {
+async function renderPdf(browser: Browser, html: string, outputPath: string, label: string) {
   console.log(`\n--- Rendering ${label} ---`);
   console.log(`HTML size: ${(html.length / 1024).toFixed(1)} KB`);
 
@@ -19,7 +19,7 @@ async function renderPdf(browser: any, html: string, outputPath: string, label: 
   // Wait for web fonts to load cleanly
   await page.evaluate(() =>
     Promise.race([
-      (document as any).fonts?.ready ?? Promise.resolve(),
+      document.fonts?.ready ?? Promise.resolve(),
       new Promise((resolve) => setTimeout(resolve, 8000)),
     ])
   );

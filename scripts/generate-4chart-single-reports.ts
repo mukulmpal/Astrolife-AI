@@ -144,7 +144,7 @@ async function generate() {
         gender: profile.gender,
       });
       const page = await browser.newPage();
-      await page.setContent(html, { waitUntil: "networkidle0" });
+      await page.setContent(html, { waitUntil: "load" });
       const pdf = await page.pdf({ format: "A4", printBackground: true, margin: { top: 0, right: 0, bottom: 0, left: 0 }, preferCSSPageSize: true });
       await page.close();
       fs.writeFileSync(outPath, pdf);

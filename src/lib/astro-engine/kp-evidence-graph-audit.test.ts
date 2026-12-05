@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 
 import {
   runCompleteEvidenceGraphAudit,
-  auditCanonicalScenario,
   build14PointEvidenceTrace,
   validateNarrativeClaim,
   CANONICAL_SCENARIO_DEFINITIONS,
@@ -61,10 +60,10 @@ test("2I-I Audit Test 2 — Every scenario contains all 14 explicit evidence lay
 
   for (const def of CANONICAL_SCENARIO_DEFINITIONS) {
     const trace = build14PointEvidenceTrace(chart, kp, def.ruleId);
-    const presentLayers = new Set(Object.values(trace).map((n) => n.layer));
+    const presentLayers = new Set<string>(Object.values(trace).map((n) => n.layer));
     for (const layer of requiredLayers) {
       assert.ok(
-        presentLayers.has(layer as any),
+        presentLayers.has(layer),
         `Layer ${layer} must be present in ${def.scenarioId}`
       );
     }

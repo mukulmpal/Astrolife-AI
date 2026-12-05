@@ -14,7 +14,7 @@
  * ============================================================================
  */
 
-import { calculateChart, getJD, lahiri } from "../../src/lib/astro-engine/calculations";
+import { calculateChart, getJD } from "../../src/lib/astro-engine/calculations";
 import {
   computePlacidusCusps,
   computeKPAyanamsha,

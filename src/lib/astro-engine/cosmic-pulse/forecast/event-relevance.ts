@@ -1,4 +1,5 @@
 import type { ChartData } from "../../calculations";
+import { resolveActiveDashaPeriods } from "../../dasha";
 import type { CosmicForecastEvent, EventRelevanceTier } from "./forecast-types";
 
 /**
@@ -23,8 +24,11 @@ export function classifyEventRelevance(
   }
 
   // Check active Dasha lords if chart is provided
-  const activeMahaLord = chart?.dashas?.[0]?.planet;
-  const activeAntarLord = chart?.antardasha?.[0]?.planet;
+  const activeDasha = chart
+    ? resolveActiveDashaPeriods({ mahadashas: chart.dashas, antardashas: chart.antardasha, asOf: new Date() })
+    : undefined;
+  const activeMahaLord = activeDasha?.mahadasha?.planet;
+  const activeAntarLord = activeDasha?.antardasha?.planet;
   const involvesDashaLord =
     (activeMahaLord && event.planets.includes(activeMahaLord as never)) ||
     (activeAntarLord && event.planets.includes(activeAntarLord as never));

@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import type { KPDashaHierarchyEvidence } from "@/lib/astro-engine/kp-dasha-evidence";
 import { KP_PLANET_COLORS } from "@/lib/astro-engine/kp";
-import { GitBranch, Layers, ShieldAlert, Sparkles, ChevronDown, ChevronUp, CheckCircle2 } from "lucide-react";
+import { GitBranch, Layers, ShieldAlert, ChevronDown, ChevronUp, CheckCircle2 } from "lucide-react";
 
 interface KPDashaEvidenceTreeProps {
   evidence: KPDashaHierarchyEvidence;

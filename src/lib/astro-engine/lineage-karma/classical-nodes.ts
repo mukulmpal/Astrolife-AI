@@ -10,8 +10,7 @@
 // - 19th Constellation Eclipse Sensitivity Check
 // ============================================================================
 
-import type { ChartData } from "../calculations";
-import type { GandamoolaAssessment, NodalLineageProfile } from "./types";
+import type { GandamoolaAssessment, LineageChartData, NodalLineageProfile } from "./types";
 
 const NAKSHATRAS = [
   "Ashwini", "Bharani", "Krittika", "Rohini", "Mrigashira", "Ardra",
@@ -60,7 +59,7 @@ const GANDAMOOLA_MAP: Record<string, Record<number, string>> = {
   }
 };
 
-export function calculateClassicalNodalLineage(chart: ChartData): NodalLineageProfile {
+export function calculateClassicalNodalLineage(chart: LineageChartData): NodalLineageProfile {
   const rahu = chart.planets?.Rahu;
   const ketu = chart.planets?.Ketu;
   const moon = chart.planets?.Moon;
@@ -91,8 +90,8 @@ export function calculateClassicalNodalLineage(chart: ChartData): NodalLineagePr
   const ketuD1Sign = ketu?.sign;
   
   // Approximate or retrieve D9 signs
-  const rahuD9Sign = chart.planets?.Rahu?.navamsha || (chart as any).navamsha?.planets?.Rahu?.sign;
-  const ketuD9Sign = chart.planets?.Ketu?.navamsha || (chart as any).navamsha?.planets?.Ketu?.sign;
+  const rahuD9Sign = chart.planets?.Rahu?.navamsha || chart.navamsha?.planets?.Rahu?.sign;
+  const ketuD9Sign = chart.planets?.Ketu?.navamsha || chart.navamsha?.planets?.Ketu?.sign;
   
   const isRahuVargottama = Boolean(rahuD1Sign && rahuD9Sign && rahuD9Sign === rahuD1Sign);
   const isKetuVargottama = Boolean(ketuD1Sign && ketuD9Sign && ketuD9Sign === ketuD1Sign);

@@ -1,4 +1,5 @@
 import { calculateChart, type ChartData, type PlanetData } from "./calculations";
+import { resolveActiveDashaPeriods } from "./dasha";
 
 export type TransitRipplePlanet = "Saturn" | "Jupiter" | "Rahu" | "Ketu" | "Mars" | "Venus" | "Mercury" | "Sun" | "Moon";
 
@@ -88,8 +89,16 @@ function currentDateTimeForTimezone(tz: number) {
   };
 }
 
-function activePlanet(periods: Array<{ planet: string; active?: boolean }> | undefined, fallback: string) {
-  return periods?.find((period) => period.active)?.planet ?? periods?.[0]?.planet ?? fallback;
+function activeDashaPlanets(chart: ChartData) {
+  const resolution = resolveActiveDashaPeriods({
+    mahadashas: chart.dashas,
+    antardashas: chart.antardasha,
+    asOf: new Date(),
+  });
+  return {
+    mahadasha: resolution.mahadasha?.planet ?? "Unavailable",
+    antardasha: resolution.antardasha?.planet ?? "Unavailable",
+  };
 }
 
 function getPlanet(chart: ChartData, planet: string): PlanetData | null {
@@ -172,8 +181,7 @@ export function buildTransitRipplePayloadFromChart(
     throw new Error(`${transitPlanet} transit data could not be calculated.`);
   }
 
-  const currentMahadasha = activePlanet(chart.dashas, "Saturn");
-  const currentAntardasha = activePlanet(chart.antardasha, "Mercury");
+  const { mahadasha: currentMahadasha, antardasha: currentAntardasha } = activeDashaPlanets(chart);
 
   return {
     payload: {
@@ -210,8 +218,7 @@ export function buildMonthlyTransitRipplePayloadFromChart(
     throw new Error("Moon sign is missing from the saved birth chart.");
   }
 
-  const currentMahadasha = activePlanet(chart.dashas, "Saturn");
-  const currentAntardasha = activePlanet(chart.antardasha, "Mercury");
+  const { mahadasha: currentMahadasha, antardasha: currentAntardasha } = activeDashaPlanets(chart);
   const { date, time } = currentDateTimeForTimezone(chart.tz);
   const start = new Date(`${date}T00:00:00Z`);
   const clampedDays = Math.min(Math.max(days, 1), 45);

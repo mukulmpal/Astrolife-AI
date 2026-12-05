@@ -4,7 +4,7 @@ import { calculateDivisional } from "../src/lib/astro-engine/divisional";
 
 const chart = calculateChart("Mukul Mohan Pal", "1995-07-04", "12:30", "Delhi", 28.6139, 77.2090, 5.5);
 const jaimini = buildJaiminiChart(chart);
-const charts = calculateDivisional(chart.planets as any, chart.lagnaNum || 5, chart.lagnaLon);
+const charts = calculateDivisional(chart.planets, chart.lagnaNum || 5, chart.lagnaLon);
 const d9 = charts.find(c => c.key === "D9");
 
 console.log("=== D9 NAVAMSHA CHART ===");
@@ -44,6 +44,6 @@ jaimini.charaDasha.forEach(cd => {
 });
 
 console.log("\n=== SPECIAL FINDINGS ===");
-jaimini.specialFindings.forEach(sf => {
-  console.log(`- ${sf.title}: ${sf.observation} (${sf.impact})`);
+jaimini.specialFindings.forEach((finding) => {
+  console.log(`- ${finding}`);
 });

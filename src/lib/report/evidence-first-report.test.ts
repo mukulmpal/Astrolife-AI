@@ -40,8 +40,6 @@ import {
   deserializeEvidenceFirstReport,
   renderSectionForPdfAdapter,
   renderSectionForDashboardAdapter,
-  STANDARD_ETHICAL_BOUNDARIES,
-  type EvidenceFirstSection,
 } from "./evidence-first-report";
 
 function getCanonicalChartAndKP() {

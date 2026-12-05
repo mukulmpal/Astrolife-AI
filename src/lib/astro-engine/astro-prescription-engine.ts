@@ -213,12 +213,6 @@ const TARA_NAMES = [
   "Parama Mitra (परम मित्र)"
 ];
 
-const RASHIS_ORDER = [
-  "Aries", "Taurus", "Gemini", "Cancer",
-  "Leo", "Virgo", "Libra", "Scorpio",
-  "Sagittarius", "Capricorn", "Aquarius", "Pisces"
-] as const;
-
 export const PLANET_COLORS: Record<string, { name: string; hex: string }> = {
   Sun: { name: "Ruby Red / Copper Saffron", hex: "#EA580C" },
   Moon: { name: "Pearl White / Silver", hex: "#F8FAFC" },
@@ -325,7 +319,7 @@ function hslToHex(h: number, s: number, l: number): string {
 
 export function computeDegreeChromaticModulation(
   planetName: string,
-  pData: PlanetData | undefined
+  pData: Pick<PlanetData, "degree" | "minutes"> | undefined
 ): DegreeChromaticModulation {
   const degInSign = pData ? pData.degree + pData.minutes / 60 : 15;
   const degFormatted = `${degInSign.toFixed(2)}°`;
@@ -624,11 +618,20 @@ export function getCompoundThreadColorBlend(
     },
   };
 
+  const validHex = (value?: string) => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);
+  const overrideHex = validHex(baseHexOverride) && validHex(shieldHexOverride)
+    ? `#${[1, 3, 5].map((index) => {
+        const first = Number.parseInt(baseHexOverride!.slice(index, index + 2), 16);
+        const second = Number.parseInt(shieldHexOverride!.slice(index, index + 2), 16);
+        return Math.round((first + second) / 2).toString(16).padStart(2, "0");
+      }).join("")}`
+    : undefined;
+
   if (BLENDS[pairKey]) {
     return {
       blendedColorName: BLENDS[pairKey].name,
       blendedColorHindi: BLENDS[pairKey].hindi,
-      blendedHex: BLENDS[pairKey].hex,
+      blendedHex: overrideHex ?? BLENDS[pairKey].hex,
       compoundWhy: BLENDS[pairKey].why
     };
   }
@@ -637,7 +640,7 @@ export function getCompoundThreadColorBlend(
     return {
       blendedColorName: BLENDS[reversePairKey].name,
       blendedColorHindi: BLENDS[reversePairKey].hindi,
-      blendedHex: BLENDS[reversePairKey].hex,
+      blendedHex: overrideHex ?? BLENDS[reversePairKey].hex,
       compoundWhy: BLENDS[reversePairKey].why
     };
   }
@@ -654,7 +657,7 @@ export function getCompoundThreadColorBlend(
   return {
     blendedColorName: `${PLANET_COLORS[basePlanet]?.name || basePlanet} + ${PLANET_COLORS[shieldPlanet]?.name || shieldPlanet}`,
     blendedColorHindi: `${PLANET_HINDI[basePlanet] || basePlanet} + ${PLANET_HINDI[shieldPlanet] || shieldPlanet} का संयुक्त रक्षा सूत्र`,
-    blendedHex: fallbackHex,
+    blendedHex: overrideHex ?? fallbackHex,
     compoundWhy: `${PLANET_HINDI[basePlanet] || basePlanet} की सक्रिय शक्ति को ${PLANET_HINDI[shieldPlanet] || shieldPlanet} की रक्षक ढाल के साथ सुरक्षित संतुलित किया गया है।`
   };
 }
@@ -1557,6 +1560,7 @@ export function evaluateDailyAccessories(
   const capSpec = LAGNA_HEADWEAR_SPECS[lagnaIndex] || LAGNA_HEADWEAR_SPECS[0];
   const beltSpec = LAGNA_BELT_SPECS[lagnaIndex] || LAGNA_BELT_SPECS[0];
   const maskSpec = LAGNA_MASK_SPECS[lagnaIndex] || LAGNA_MASK_SPECS[0];
+  const planetaryContext = `Active ${activeSaltPlanet} drive, balanced by the ${shieldPlanet} protection factor.`;
 
   // If chromatic modulation is provided for the native's active planet, include its hex
   const recommendedHexes = [...spec.hexes];
@@ -1571,7 +1575,7 @@ export function evaluateDailyAccessories(
       recommendedHexes,
       colorsToAvoid: spec.avoid,
       caseMaterial: spec.material,
-      planetaryMechanism: spec.mechanism,
+      planetaryMechanism: `${spec.mechanism} ${planetaryContext}`,
       idealWallpaperAffirmation: spec.wallpaper,
       cautionNotice: spec.caution,
     },
@@ -1581,7 +1585,7 @@ export function evaluateDailyAccessories(
       recommendedHexes: footSpec.hexes,
       colorsToAvoid: footSpec.avoid,
       materialType: footSpec.material,
-      planetaryMechanism: footSpec.mechanism,
+      planetaryMechanism: `${footSpec.mechanism} ${planetaryContext}`,
       cautionNotice: footSpec.caution,
     },
     headwearCap: {
@@ -1590,7 +1594,7 @@ export function evaluateDailyAccessories(
       recommendedHexes: capSpec.hexes,
       colorsToAvoid: capSpec.avoid,
       style: capSpec.style,
-      planetaryMechanism: capSpec.mechanism,
+      planetaryMechanism: `${capSpec.mechanism} ${planetaryContext}`,
       cautionNotice: capSpec.caution,
     },
     belt: {
@@ -1600,7 +1604,7 @@ export function evaluateDailyAccessories(
       colorsToAvoid: beltSpec.avoid,
       material: beltSpec.material,
       buckleMetal: beltSpec.buckleMetal,
-      planetaryMechanism: beltSpec.mechanism,
+      planetaryMechanism: `${beltSpec.mechanism} ${planetaryContext}`,
       cautionNotice: beltSpec.caution,
     },
     faceMask: {
@@ -1609,7 +1613,7 @@ export function evaluateDailyAccessories(
       recommendedHexes: maskSpec.hexes,
       colorsToAvoid: maskSpec.avoid,
       fabric: maskSpec.fabric,
-      planetaryMechanism: maskSpec.mechanism,
+      planetaryMechanism: `${maskSpec.mechanism} ${planetaryContext}`,
       cautionNotice: maskSpec.caution,
     }
   };
@@ -1619,7 +1623,7 @@ export function evaluateDailyAccessories(
 
 export function evaluateAstroPrescriptionFormula(
   chart: ChartData,
-  hitDossier: AstroVastuHitDossier
+  hitDossier: Omit<AstroVastuHitDossier, "astroPrescription">
 ): AstroPharmacologicalPrescription {
   const nativeName = chart.name || "Seeker";
   const moonData = chart.planets?.Moon;

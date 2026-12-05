@@ -18,7 +18,7 @@ export interface KetuPlanetSynergyTemplate {
   careerKeywords: string[];
 }
 
-export const KETU_SYNERGY_REGISTRY: Record<string, KetuPlanetSynergyTemplate> = {
+export const KETU_SYNERGY_REGISTRY: Record<ClassicPlanetWithLagna, KetuPlanetSynergyTemplate> = {
   Sun: {
     planet: "Sun",
     titleHinglish: "The Uncrowned Sovereign (अनाम सम्राट आर्केटाइप)",
@@ -116,6 +116,10 @@ export const KETU_SYNERGY_REGISTRY: Record<string, KetuPlanetSynergyTemplate> = 
   }
 };
 
+function isClassicPlanetWithLagna(value: string): value is ClassicPlanetWithLagna {
+  return Object.hasOwn(KETU_SYNERGY_REGISTRY, value);
+}
+
 export interface KetuSynergyEvaluation {
   hasKetuConjunction: boolean;
   conjoinedPlanet?: ClassicPlanetWithLagna;
@@ -136,10 +140,10 @@ export function evaluateKetuSynergy(
   planetDignity?: string,
   ketuNakshatra?: string
 ): KetuSynergyEvaluation {
-  const profile = KETU_SYNERGY_REGISTRY[conjoinedPlanetName];
-  if (!profile) {
+  if (!isClassicPlanetWithLagna(conjoinedPlanetName)) {
     return { hasKetuConjunction: false };
   }
+  const profile = KETU_SYNERGY_REGISTRY[conjoinedPlanetName];
 
   const isExalted = planetDignity === "Exalted";
 
@@ -151,7 +155,7 @@ export function evaluateKetuSynergy(
 
   return {
     hasKetuConjunction: true,
-    conjoinedPlanet: conjoinedPlanetName as any,
+    conjoinedPlanet: conjoinedPlanetName,
     isConjoinedPlanetExalted: isExalted,
     profile,
     paradoxHeadlineHinglish: isExalted

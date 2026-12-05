@@ -2,6 +2,7 @@
 
 import { Aurora, StarField } from './celestial';
 import { BirthDetailsForm } from './birth-form';
+import Link from 'next/link';
 
 export function DirectionAHero() {
   return (
@@ -112,13 +113,13 @@ export function DirectionAHero() {
               >
                 <span>🖋️</span> Astro Tattoo
               </a>
-              <a
+              <Link
                 href="/dashboard/palmistry"
                 className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-all hover:scale-105"
                 style={{ background: '#FAF5EB', color: '#8C6508', border: '1px solid rgba(184, 134, 11, 0.35)' }}
               >
                 <span>✋</span> Samudrika Palmistry
-              </a>
+              </Link>
             </div>
 
             {/* Trust Strip */}

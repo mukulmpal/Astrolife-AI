@@ -128,7 +128,7 @@ export default function TransitPurchasePage() {
   // Feature 1: Storytelling Mentor Narrative
   const narrative = useMemo<TransitPurchaseNarrative | null>(() => {
     if (!chart || !transitReport || !guidance || !planetReport) return null;
-    return generateTransitPurchaseNarrative({ chart, transitReport, guidance, planetReport });
+    return generateTransitPurchaseNarrative({ transitReport, guidance, planetReport });
   }, [chart, transitReport, guidance, planetReport]);
 
   // Feature 2: Instant Object Search

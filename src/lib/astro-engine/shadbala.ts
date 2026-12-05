@@ -137,11 +137,6 @@ const BALA_DESC = {
   Drik: "दृग् बल (Drik Bala) — दृष्टियों का बल। शुभ ग्रहों (गुरु, शुक्र) की दृष्टि से बल में वृद्धि और क्रूर ग्रहों (शनि, मंगल) के दबाव से संघर्ष उत्पन्न होता है।",
 };
 
-const MEAN_MOTION: Record<string, number> = {
-  Sun: 0.9856, Moon: 13.1764, Mars: 0.5240,
-  Mercury: 1.3833, Jupiter: 0.0831, Venus: 1.2, Saturn: 0.0335,
-};
-
 export function calculateShadbala(
   planets: Record<string, PD>,
   birthHourLocal: number = 12

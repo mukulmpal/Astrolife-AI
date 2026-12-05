@@ -9,7 +9,6 @@
  */
 
 import PDFDocument from "pdfkit";
-import * as fs from "fs";
 import type { ChartData, PlanetData } from "../astro-engine/calculations";
 import { RASHIS } from "../astro-engine/calculations";
 
@@ -1149,7 +1148,7 @@ function renderPageDashaCalendar(doc: PDFDoc, chart: ChartData, subject: string)
   (chart.dashas || []).slice(0, 9).forEach((d, idx) => {
     const isMdActive = dashaStateCal.activeMD
       ? d === dashaStateCal.activeMD || (d.planet === activeMD && fmtDate(d.start) === fmtDate(dashaStateCal.activeMD.start))
-      : Boolean(d.active);
+      : false;
     const bg = isMdActive ? "#FAF0D7" : idx % 2 === 0 ? "#FAF8F5" : "#FFFFFF";
     doc.rect(45, y, 505, 20).fill(bg);
     doc.fontSize(8.2).fillColor(isMdActive ? "#8C6508" : "#1A1A1A");
@@ -1178,7 +1177,7 @@ function renderPageDashaCalendar(doc: PDFDoc, chart: ChartData, subject: string)
   dashaStateCal.adSeq.slice(0, 9).forEach((ad, idx) => {
     const isAdActive = dashaStateCal.activeAD
       ? ad.planet === activeAD && fmtDate(ad.start) === dashaStateCal.activeAD.start.slice(0, 10)
-      : Boolean(ad.active);
+      : false;
     const bg = isAdActive ? "#FAF0D7" : idx % 2 === 0 ? "#FAF8F5" : "#FFFFFF";
     doc.rect(45, y, 505, 20).fill(bg);
     doc.fontSize(8.2).fillColor(isAdActive ? "#8C6508" : "#1A1A1A");

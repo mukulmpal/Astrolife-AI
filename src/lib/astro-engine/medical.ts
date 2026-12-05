@@ -8,7 +8,7 @@
 // ============================================================
 
 import { type ChartData, computePlanets, formatZonedDateIso, getJD, parseLocalDateToUtcMs } from "./calculations";
-import { getCurrentDashaHierarchy5Levels, getNakshatraFromLongitude, NAVTARA } from "./dasha";
+import { getCurrentDashaHierarchy5Levels, getNakshatraFromLongitude, NAVTARA, resolveActiveDashaPeriods } from "./dasha";
 import {
   PLANETARY_SNAN_AUSHADHI,
   PLANETARY_DAAN_KAAL,
@@ -18,19 +18,12 @@ import {
   type VyadhiPrognosis,
 } from "./ayurveda-chikitsa";
 import {
-  FAMILY_RELATIONSHIPS,
-  calculateDerivedHouses,
   scanFamilyMemberHealth,
   scanFutureHealthWindows,
   type FamilyMemberKey,
   type FamilyMedicalScanResult,
   type FutureHealthWindow,
 } from "./medical-relationship";
-import {
-  MASTER_MEDICAL_RULES,
-  type MasterMedicalRule,
-} from "./medical-rules-kb";
-
 // Re-export modules for consumers
 export * from "./ayurveda-chikitsa";
 export * from "./medical-relationship";
@@ -116,14 +109,14 @@ export interface MedicalResult {
   moonSign: string;
   moonSignDisease: string;
   birthNakshatraUpay: string;
-  
+
   // Advanced Ayurvedic Metrics
   tridoshaBreakdown: TridoshaBreakdown;
   agniProfile: AgniProfile;
   ojasScore: number; // 0-100 Vitality & Constitutional Resilience
   ojasRating: "Robust Resilience" | "Moderate Vitality" | "Delicate Constitution";
   dhatuAfflictions: DhatuAffliction[];
-  
+
   // Cards & Vulnerabilities
   planetCards: PlanetHealthCard[];
   houseLords: Record<number, HouseLordInfo>;
@@ -1206,7 +1199,7 @@ export function calculateMedical(chart: ChartData, targetDate: Date = new Date()
   accidentScore = Math.max(5, accidentScore - h8Benefics * 12);
 
   // Dynamic Transit & Timing Modifiers for targetDate
-  let transitHouses: Record<string, number> = {};
+  const transitHouses: Record<string, number> = {};
   let transitLons: Record<string, number> = {};
   try {
     const tz = typeof chart.tz === "number" && Number.isFinite(chart.tz) ? chart.tz : 5.5;
@@ -1224,8 +1217,8 @@ export function calculateMedical(chart: ChartData, targetDate: Date = new Date()
   }
 
   // Active Dasha with full 3 levels (MD, AD, PD) for targetDate
-  let mdLord = "Moon";
-  let adLord = "Mars";
+  let mdLord = "Unavailable";
+  let adLord = "Unavailable";
   let pdLord: string | undefined;
 
   try {
@@ -1236,10 +1229,9 @@ export function calculateMedical(chart: ChartData, targetDate: Date = new Date()
     adLord = hierarchy.antardasha.lord;
     pdLord = hierarchy.pratyantardasha.lord;
   } catch {
-    const activeMD = chart.dashas?.find(d => d.start <= targetDate && d.end > targetDate);
-    const activeAD = chart.antardasha?.find(d => d.start <= targetDate && d.end > targetDate);
-    mdLord = activeMD?.planet || "Moon";
-    adLord = activeAD?.planet || "Mars";
+    const dashaResolution = resolveActiveDashaPeriods({ mahadashas: chart.dashas, antardashas: chart.antardasha, asOf: targetDate });
+    mdLord = dashaResolution.mahadasha?.planet || "Unavailable";
+    adLord = dashaResolution.antardasha?.planet || "Unavailable";
   }
 
   // Dynamic Transit Multipliers for Accident/Surgery on targetDate

@@ -5,8 +5,6 @@ import {
   generateKP249Table,
   getKP249ByNumber,
   DEEPTAAMSHA,
-  TOPIC_HOUSES,
-  SAHAM_CONFIG,
 } from "../prashna";
 
 describe("Master Prashna Kundali Engine — 10-Layer Shastra Suite", () => {

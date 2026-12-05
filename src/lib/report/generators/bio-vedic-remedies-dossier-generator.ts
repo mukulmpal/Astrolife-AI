@@ -21,9 +21,6 @@
  */
 
 import type { ChartData } from "../../astro-engine/calculations";
-import { generateGemstoneReportFromChart, makeRudrakshaRecommendation } from "../../astro-engine/gemstone";
-import { calculateLalKitab } from "../../astro-engine/lalkitab";
-import { generateAstroTattooAudit } from "../../astro-engine/astro-tattoo-engine";
 import { evaluateTransitNakshatraRemedy } from "../../astro-engine/transit-nakshatra-remedies";
 import type { PackageDossierOptions } from "../package-dossier-html-generator";
 import {
@@ -35,15 +32,11 @@ import {
   resolveGender,
 } from "../dossier-shared-helpers";
 import {
-  ALL_RASHIS,
-  ALL_NAKSHATRAS,
-  RASHI_LORDS,
   getDynamicGemstonePrescription,
   getPlanetaryDignity,
   getSignLord,
   houseFromLagna,
   ordinal,
-  renderHumanImpactCardHtml,
   signFromHouse,
   withArticle
 } from "../../astro/human-translator";
@@ -79,20 +72,6 @@ function escapeHtml(str: string): string {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#039;");
-}
-
-function formatDMS(lon: number): string {
-  const degInSign = Math.abs(lon % 30);
-  const d = Math.floor(degInSign);
-  const m = Math.floor((degInSign - d) * 60);
-  const s = Math.floor(((degInSign - d) * 60 - m) * 60);
-  return `${d}° ${String(m).padStart(2, "0")}' ${String(s).padStart(2, "0")}"`;
-}
-
-function getHouseFromLagna(signName: string, lagnaNumber: number): number {
-  const signIndex = SIGN_NAMES.indexOf(signName);
-  if (signIndex === -1) return 1;
-  return ((signIndex - lagnaNumber + 12) % 12) + 1;
 }
 
 function computeClassicalDignity(planet: string, sign: string, lon: number): string {
@@ -160,12 +139,6 @@ function renderNorthIndianSvg(
 </svg>`;
 }
 
-function getOrdinalSuffix(n: number): string {
-  const s = ["th", "st", "nd", "rd"];
-  const v = n % 100;
-  return s[(v - 20) % 10] || s[v] || s[0];
-}
-
 function getPlanetRemedyRecommendation(planet: string): string {
   switch (planet) {
     case "Sun": return "Surya Arghya with copper vessel at sunrise";
@@ -220,38 +193,17 @@ export function generateBioVedicRemediesDossierHTML(
   const seekerAgeStr = typeof seekerAge === "number" ? `${seekerAge} years` : "Recorded";
   const moonPada = moonPlanet?.pada || 1;
 
-  // Engines execution
-  let gemReport: ReturnType<typeof generateGemstoneReportFromChart>;
-  try {
-    gemReport = generateGemstoneReportFromChart(chart);
-  } catch {
-    gemReport = {} as any;
-  }
-
-  let lkReport: ReturnType<typeof calculateLalKitab>;
-  try {
-    lkReport = calculateLalKitab(chart.planets as any, lagnaNum);
-  } catch {
-    lkReport = { planets: [], rins: [], homeOmens: [], kismat: { planet: lagnaLord } } as any;
-  }
-
-  let tattooAudit: ReturnType<typeof generateAstroTattooAudit>;
-  try {
-    tattooAudit = generateAstroTattooAudit(chart, subjectGender, "wealth", "permanent_ink");
-  } catch {
-    tattooAudit = { activatingPlanet: lagnaLord, recommendedColorName: "Turquoise Green" } as any;
-  }
-
-  let transitRemedy: ReturnType<typeof evaluateTransitNakshatraRemedy>;
+  // This dossier only displays the transit remedy's Navtara guidance.
+  let transitRemedy: ReturnType<typeof evaluateTransitNakshatraRemedy> | null;
   try {
     transitRemedy = evaluateTransitNakshatraRemedy(chart);
   } catch {
-    transitRemedy = { activeDashaLord: "Rahu", taraName: "Vipat Tara" } as any;
+    transitRemedy = null;
   }
 
   const dashaState = getActiveDashaState(chart);
-  const activeDasha = dashaState.activeDasha || "Rahu";
-  const activeAntar = dashaState.activeAntar || "Jupiter";
+  const activeDasha = dashaState.activeDasha || "Unavailable";
+  const activeAntar = dashaState.activeAntar || "Unavailable";
 
   // Dynamic 5th & 9th lord secondary gemstones (never repeat Lagnesh)
   const fifthSign = signFromHouse(lagnaRashi, 5);

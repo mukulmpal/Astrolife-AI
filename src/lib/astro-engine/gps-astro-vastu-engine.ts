@@ -22,7 +22,6 @@ import {
   RASHIS_HINDI,
   PLANETS_HINDI,
   getSignNumber,
-  type AstroVastuDirection,
 } from "./astro-vastu-types";
 
 // ── Types & Contracts ───────────────────────────────────────────────────────
@@ -319,9 +318,6 @@ export function runGPSAstroVastuEngine(chart: ChartData | null | undefined): GPS
     if (typeof chart.lagnaRashi === "string" && chart.lagnaRashi.trim()) {
       return getSignNumber(chart.lagnaRashi.trim());
     }
-    if (typeof (chart as any).ascendant?.sign === "string") {
-      return getSignNumber((chart as any).ascendant.sign);
-    }
     if (typeof chart.lagnaLon === "number") {
       const idx = Math.floor((((chart.lagnaLon % 360) + 360) % 360) / 30);
       return idx + 1;
@@ -342,12 +338,7 @@ export function runGPSAstroVastuEngine(chart: ChartData | null | undefined): GPS
     if (!chart?.planets) return undefined;
     if (chart.planets[p]) return chart.planets[p];
     if (chart.planets[p.toLowerCase()]) return chart.planets[p.toLowerCase()];
-    const entry = Object.entries(chart.planets).find(
-      ([k, v]: [string, any]) =>
-        k.toLowerCase() === p.toLowerCase() ||
-        (v?.name && String(v.name).toLowerCase() === p.toLowerCase()) ||
-        (v?.planet && String(v.planet).toLowerCase() === p.toLowerCase())
-    );
+    const entry = Object.entries(chart.planets).find(([key]) => key.toLowerCase() === p.toLowerCase());
     return entry ? entry[1] : undefined;
   };
 
@@ -498,11 +489,11 @@ export function runGPSAstroVastuEngine(chart: ChartData | null | undefined): GPS
   const getHouseOccupants = (houseNum: number): string[] => {
     if (!chart.planets) return [];
     return Object.entries(chart.planets)
-      .filter(([_, p]: [string, any]) => {
-        const ph = p?.house || p?.rashiHouse;
+      .filter(([, planet]) => {
+        const ph = planet.house || planet.rashiHouse;
         return ph === houseNum;
       })
-      .map(([name, _]) => PLANETS_HINDI[name] || name);
+      .map(([name]) => PLANETS_HINDI[name] || name);
   };
 
   const h8SignNum = getHouseSignNum(8);

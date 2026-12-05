@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import type { CosmicForecastEvent } from "../forecast/forecast-types";
 import {
   evaluateNotificationEligibility,
-  generateNotificationFingerprint,
   scheduleDeliveryTimestamp,
   getCivilTimeInTimezone,
   type NotificationContext,
@@ -288,7 +287,7 @@ test("Notification Eligibility — 12. Overnight event (02:30 AM local) is sched
   });
 
   const scheduled = scheduleDeliveryTimestamp(
-    new Date("2026-10-03T21:00:00Z"),
+    overnightEvent.timing.exactAt!,
     "same_day",
     "Asia/Kolkata",
     defaultPreferences,

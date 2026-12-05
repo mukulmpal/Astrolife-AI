@@ -369,7 +369,7 @@ export default function AstroSoundPage() {
 
 
   const [musicReferenceType, setMusicReferenceType] = useState<MusicReferenceType>("film_bollywood");
-  const { chart, loading: chartLoading, hasUserChart } = useUserChart();
+  const { chart, loading: chartLoading } = useUserChart();
   const chartData = useMemo(() => normalizeAstroSoundChart(chart), [chart]);
   const dashaPlanets = useMemo(() => {
     const rawChart = chart as unknown as GenericObj | null | undefined;

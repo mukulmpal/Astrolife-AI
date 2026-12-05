@@ -299,8 +299,8 @@ test("2I-J Test 11 — Contract serialization and explainability prompt are 100%
   const c2 = buildKPPredictiveEvidenceContract(chart, kp, "KP-RULE-MARRIAGE-01");
 
   // Omit generatedAt for strict payload comparison
-  const { generatedAt: g1, ...rest1 } = c1;
-  const { generatedAt: g2, ...rest2 } = c2;
+  const rest1 = Object.fromEntries(Object.entries(c1).filter(([key]) => key !== "generatedAt"));
+  const rest2 = Object.fromEntries(Object.entries(c2).filter(([key]) => key !== "generatedAt"));
 
   assert.deepEqual(rest1, rest2, "Repeated contract serialization must be bit-identical");
 

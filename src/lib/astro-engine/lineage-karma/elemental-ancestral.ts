@@ -10,8 +10,7 @@
 // - Somatic & Mr. A Energy Field Depletion Profile
 // ============================================================================
 
-import type { ChartData } from "../calculations";
-import type { ElementType, ElementalAncestralProfile, SomaticAncestralProfile } from "./types";
+import type { ElementType, ElementalAncestralProfile, LineageChartData, SomaticAncestralProfile } from "./types";
 
 const SIGN_ELEMENT_MAP: Record<string, ElementType> = {
   Aries: "Fire",
@@ -43,7 +42,7 @@ const SIGN_LORDS: Record<string, string> = {
   Pisces: "Jupiter",
 };
 
-export function calculateElementalAncestral(chart: ChartData): {
+export function calculateElementalAncestral(chart: LineageChartData): {
   elemental: ElementalAncestralProfile;
   somatic: SomaticAncestralProfile;
 } {
@@ -134,8 +133,8 @@ export function calculateElementalAncestral(chart: ChartData): {
       const idx = Object.values(SIGN_NAMES_BY_NUM).indexOf(chart.lagnaRashi.trim());
       if (idx >= 0) return idx + 1;
     }
-    if (typeof (chart as any).ascendant?.sign === "string") {
-      const idx = Object.values(SIGN_NAMES_BY_NUM).indexOf((chart as any).ascendant.sign);
+    if (typeof chart.ascendant?.sign === "string") {
+      const idx = Object.values(SIGN_NAMES_BY_NUM).indexOf(chart.ascendant.sign);
       if (idx >= 0) return idx + 1;
     }
     if (typeof chart.lagnaNum === "number") {

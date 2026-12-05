@@ -1,6 +1,31 @@
 import fs from 'fs/promises';
 import path from 'path';
 
+interface AstroBankEntry {
+  name: string;
+  category: string;
+  birthDate: string;
+  birthTime: string;
+  birthPlace: string;
+  latitude: number | null;
+  longitude: number | null;
+  tz: number | null;
+}
+
+type JsonRecord = Record<string, unknown>;
+
+function isJsonRecord(value: unknown): value is JsonRecord {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function firstString(...values: unknown[]): string | undefined {
+  return values.find((value): value is string => typeof value === 'string' && value.length > 0);
+}
+
+function finiteNumber(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
 /**
  * Recursively reads the Astro Data Bank repository located in the user's Downloads folder.
  * Expected path: ~/Downloads/astro-data-bank-main/data/celebrities/
@@ -18,7 +43,7 @@ export async function fetchRepoAstroBank() {
     'celebrities'
   );
 
-  const results: any[] = [];
+  const results: AstroBankEntry[] = [];
 
   async function walk(dir: string) {
     let entries;
@@ -39,20 +64,26 @@ export async function fetchRepoAstroBank() {
       ) {
         try {
           const raw = await fs.readFile(fullPath, 'utf8');
-          const data = JSON.parse(raw);
+          const parsed: unknown = JSON.parse(raw);
+          if (!isJsonRecord(parsed)) continue;
+          const data = parsed;
           // Derive category from the folder name that directly contains the file
           const parts = fullPath.split(path.sep);
           const category = parts[parts.length - 2]; // e.g., "film_actor" or "politician"
           // Ensure required fields exist; if the source uses different keys, map them.
-          const entryObj = {
-            name: data.name,
+          const name = firstString(data.name);
+          const birthDate = firstString(data.dateOfBirth, data.birthDate);
+          if (!name || !birthDate) continue;
+          const coordinates = isJsonRecord(data.birthCoordinates) ? data.birthCoordinates : {};
+          const entryObj: AstroBankEntry = {
+            name,
             category: category,
-            birthDate: data.dateOfBirth || data.birthDate,
-            birthTime: data.birthTime || '12:00:00',
-            birthPlace: data.birthPlace || data.location || 'Unknown',
-            latitude: data.birthCoordinates?.latitude ?? data.latitude ?? null,
-            longitude: data.birthCoordinates?.longitude ?? data.longitude ?? null,
-            tz: data.tz ?? data.timezone ?? null,
+            birthDate,
+            birthTime: firstString(data.birthTime) || '12:00:00',
+            birthPlace: firstString(data.birthPlace, data.location) || 'Unknown',
+            latitude: finiteNumber(coordinates.latitude) ?? finiteNumber(data.latitude),
+            longitude: finiteNumber(coordinates.longitude) ?? finiteNumber(data.longitude),
+            tz: finiteNumber(data.tz) ?? finiteNumber(data.timezone),
           };
           results.push(entryObj);
         } catch (e) {

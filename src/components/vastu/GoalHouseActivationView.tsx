@@ -9,12 +9,8 @@ import {
   evaluatePartnershipRiskAudit,
   evaluatePlanetToHouseHits,
   evaluateTransitDashaConcurrency,
-  getDevataFloorHardwareProtocols,
-  getVirtualDoorProtocol,
   MASTER_LECTURE_CASE_STUDIES,
   type GoalActivationId,
-  type GoalActivationResult,
-  type LectureCaseStudy,
 } from "@/lib/astro-engine/goal-house-activation-engine";
 
 interface GoalHouseActivationViewProps {
@@ -43,8 +39,6 @@ export function GoalHouseActivationView({ chart }: GoalHouseActivationViewProps)
     [chart, selectedGoal]
   );
   const partnershipAudit = useMemo(() => evaluatePartnershipRiskAudit(chart), [chart]);
-  const floorProtocols = useMemo(() => getDevataFloorHardwareProtocols(), []);
-  const virtualDoor = useMemo(() => getVirtualDoorProtocol(), []);
   const cuspHits = useMemo(() => evaluatePlanetToHouseHits(chart), [chart]);
   const transitConcurrency = useMemo(() => evaluateTransitDashaConcurrency(chart), [chart]);
   const [selectedCaseId, setSelectedCaseId] = useState<string>("case_chirag");

@@ -13,14 +13,13 @@ import {
 } from "@/lib/astro-engine/navtara-engine";
 import { resolveNakshatraCoordinate } from "@/lib/astro-engine/ayanamsa-config";
 import { getNakshatraByName } from "@/lib/astro-engine/nakshatra-data";
-import { Sparkles, Compass, Share2, Check, ArrowRight, ShieldAlert, ShieldCheck } from "lucide-react";
+import { Share2, Check, ArrowRight, ShieldAlert, ShieldCheck } from "lucide-react";
 
 interface AajKaTaraCardProps {
   chart?: ChartData | null;
-  compact?: boolean;
 }
 
-export function AajKaTaraCard({ chart, compact = false }: AajKaTaraCardProps) {
+export function AajKaTaraCard({ chart }: AajKaTaraCardProps) {
   const [copied, setCopied] = useState(false);
 
   const dailyTaraInfo = useMemo(() => {
@@ -46,7 +45,6 @@ export function AajKaTaraCard({ chart, compact = false }: AajKaTaraCardProps) {
 
     const isConcern = [3, 5, 7].includes(taraNum);
     const isJanma = taraNum === 1;
-    const isSupport27 = countedPos === 27;
 
     return {
       panchang,
@@ -59,7 +57,6 @@ export function AajKaTaraCard({ chart, compact = false }: AajKaTaraCardProps) {
       paryayaIntensity,
       isConcern,
       isJanma,
-      isSupport27,
     };
   }, [chart]);
 
@@ -76,7 +73,6 @@ export function AajKaTaraCard({ chart, compact = false }: AajKaTaraCardProps) {
     paryayaIntensity,
     isConcern,
     isJanma,
-    isSupport27,
   } = dailyTaraInfo;
 
   // Best For and Avoid bullets based on classical Tara

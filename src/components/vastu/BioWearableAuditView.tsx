@@ -15,7 +15,7 @@ import {
 import { evaluateNavtaraHitPrecedence } from "@/lib/astro-engine/micro-vastu-auditor";
 
 interface BioWearableAuditViewProps {
-  chart: ChartData | any;
+  chart: ChartData;
 }
 
 export function BioWearableAuditView({ chart }: BioWearableAuditViewProps) {

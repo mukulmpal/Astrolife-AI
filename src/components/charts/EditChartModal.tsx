@@ -46,6 +46,8 @@ export default function EditChartModal({ isOpen, chart, onClose, onSaved }: Prop
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
+  // When the selected chart changes while the modal is open, refresh its editable form fields from the prop.
+  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     if (!chart || !isOpen) return;
 
@@ -93,6 +95,7 @@ export default function EditChartModal({ isOpen, chart, onClose, onSaved }: Prop
     setError("");
     setSaving(false);
   }, [chart, isOpen]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   if (!isOpen || !chart) return null;
 

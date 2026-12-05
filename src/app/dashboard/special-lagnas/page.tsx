@@ -6,13 +6,7 @@ import {
   calculateSpecialLagnas,
   RASHI_ICONS,
   type SpecialLagnaItem,
-  type InduLagnaAnalysis,
-  type AlUlSynastry,
-  type SpecialLagnaRajayoga,
-  type ActiveDashaActivation,
   type SpecialLagnaNarrative,
-  type VarnadaLagnaAnalysis,
-  type PranapadaLagnaAnalysis,
 } from "@/lib/astro-engine/special-lagnas";
 import { PremiumFeature } from "@/components/premium-feature";
 import "@/app/dashboard/shared.css";

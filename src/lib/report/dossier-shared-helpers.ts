@@ -1,4 +1,3 @@
-import { getMahadashaFullStart } from "../astro-engine/calculations";
 /**
  * ============================================================================
  * ASTROLIFE — SHARED DOSSIER CORE HELPERS (M1 Single Source of Truth)
@@ -12,7 +11,8 @@ import { getMahadashaFullStart } from "../astro-engine/calculations";
  */
 
 import type { ChartData, DashaEntry, PlanetData, VedicPlanet } from "../astro-engine/calculations";
-import { buildAntarDasha, computePlanets, getJD } from "../astro-engine/calculations";
+import { buildAntarDasha, computePlanets, getJD, getMahadashaFullStart } from "../astro-engine/calculations";
+import { resolveActiveDashaPeriods } from "../astro-engine/dasha";
 import {
   getGenderLateralization,
   getPlanetaryDignity,
@@ -305,6 +305,8 @@ export function getFunctionalBeneficLords(lagnaNum: number): string[] {
 export interface ActiveDashaState {
   activeDasha: string;
   activeAntar: string;
+  status: "active" | "mahadasha_only" | "unavailable";
+  reason?: string;
   activeMD?: DashaEntry;
   activeAD?: { planet: string; start: string; end: string };
   adSeq: DashaEntry[];
@@ -337,57 +339,31 @@ export function getActiveDashaState(
 ): ActiveDashaState {
   const refMs = refDate.getTime();
   const dashas = Array.isArray(chart?.dashas) ? chart.dashas : [];
-
-  let activeMD = dashas.find((d) => {
-    const s = toValidDate(d.start);
-    const e = toValidDate(d.end);
-    return s !== null && e !== null && refMs >= s.getTime() && refMs < e.getTime();
-  });
-  if (!activeMD) {
-    activeMD = dashas.find((d) => d.active) || dashas[0];
-  }
-
-  const activeDasha =
-    activeMD?.planet ||
-    chart?.planets?.Moon?.nakshatraLord ||
-    "Jupiter";
-
+  const mdResolution = resolveActiveDashaPeriods({ mahadashas: dashas, asOf: refMs });
+  const activeMD = mdResolution.mahadasha;
   let adSeq: DashaEntry[] = [];
   if (activeMD) {
     const mdStart = toValidDate(activeMD.start);
     const mdYrs = Number(activeMD.yrs);
-    const mdEnd = toValidDate(activeMD.end);
-    if (mdStart && mdEnd && refMs >= mdStart.getTime() && refMs < mdEnd.getTime() && Number.isFinite(mdYrs) && mdYrs > 0) {
+    if (mdStart && Number.isFinite(mdYrs) && mdYrs > 0) {
       try {
-        adSeq = buildAntarDasha(activeDasha, mdStart, mdYrs, getMahadashaFullStart(activeMD));
+        adSeq = buildAntarDasha(activeMD.planet, mdStart, mdYrs, getMahadashaFullStart(activeMD), refMs);
       } catch {
         adSeq = [];
       }
     }
   }
-  if (adSeq.length === 0 && Array.isArray(chart?.antardasha)) {
-    adSeq = chart.antardasha;
-  }
-
-  let activeADEntry = adSeq.find((a) => {
-    const s = toValidDate(a.start);
-    const e = toValidDate(a.end);
-    return s !== null && e !== null && refMs >= s.getTime() && refMs < e.getTime();
-  });
-  if (!activeADEntry) {
-    activeADEntry =
-      adSeq.find((a) => a.active) ||
-      (Array.isArray(chart?.antardasha)
-        ? chart.antardasha.find((a) => a.active)
-        : undefined) ||
-      adSeq[0];
-  }
-
-  const activeAntar = activeADEntry?.planet || activeDasha;
+  const dashaResolution = activeMD
+    ? resolveActiveDashaPeriods({ mahadashas: [activeMD], antardashas: adSeq, asOf: refMs })
+    : mdResolution;
+  const activeADEntry = dashaResolution.antardasha;
+  const status = dashaResolution.status;
+  const activeDasha = activeMD?.planet || "Unavailable";
+  const activeAntar = activeADEntry?.planet || "Unavailable";
   const mdStartDate = toValidDate(activeMD?.start);
   const mdEndDate = toValidDate(activeMD?.end);
   const mdStartYear = mdStartDate ? mdStartDate.getFullYear() : refDate.getFullYear();
-  const mdEndYear = mdEndDate ? mdEndDate.getFullYear() : mdStartYear + 10;
+  const mdEndYear = mdEndDate ? mdEndDate.getFullYear() : mdStartYear;
 
   const adStartDate = toValidDate(activeADEntry?.start);
   const adEndDate = toValidDate(activeADEntry?.end);
@@ -395,6 +371,8 @@ export function getActiveDashaState(
   return {
     activeDasha,
     activeAntar,
+    status,
+    reason: dashaResolution.reason,
     activeMD,
     activeAD:
       activeADEntry && adStartDate && adEndDate

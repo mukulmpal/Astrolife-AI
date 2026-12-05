@@ -17,11 +17,6 @@ import { PremiumFeature } from "@/components/premium-feature";
 import { useUserChart } from "@/lib/user-chart";
 import { useLanguage } from "@/lib/language-context";
 
-const SIGN_NAMES = [
-  "Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo",
-  "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"
-];
-const SIGN_ICONS = ["♈","♉","♊","♋","♌","♍","♎","♏","♐","♑","♒","♓"];
 const SIGN_LORDS = [
   "Mars", "Venus", "Mercury", "Moon", "Sun", "Mercury",
   "Venus", "Mars", "Jupiter", "Saturn", "Saturn", "Jupiter"
@@ -416,7 +411,7 @@ export default function DivisionalPage() {
   const divs = useMemo(() => {
     if (!chart?.planets) return [];
     return calculateDivisional(chart.planets as never, chart.lagnaNum, chart.lagnaLon);
-  }, [chart?.planets, chart?.lagnaNum, chart?.lagnaLon]);
+  }, [chart]);
 
   const findings = useMemo(() => (divs.length ? getSpecialFindings(divs) : []), [divs]);
 
@@ -459,13 +454,13 @@ export default function DivisionalPage() {
   const d1Karaka = karyaConfig.karaka;
 
   const getPlanetCuspData = (plName: string) => {
-    const raw = (chart.planets as Record<string, any>)?.[plName];
+    const raw = chart.planets?.[plName];
     if (!raw) return { house: "—", sign: "—", nakshatra: "—", subLord: "—" };
     return {
       house: `H${raw.house}`,
       sign: raw.sign,
       nakshatra: raw.nakshatra || "—",
-      subLord: raw.subLord || raw.nakshatraLord || "—",
+      subLord: raw.nakshatraLord || "—",
     };
   };
 

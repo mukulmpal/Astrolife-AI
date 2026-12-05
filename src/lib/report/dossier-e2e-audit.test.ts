@@ -6,7 +6,6 @@ import path from "node:path";
 import {
   calculateChart,
   type ChartData,
-  type DashaEntry,
 } from "../astro-engine/calculations";
 import { calculateAshtakavarga } from "../astro-engine/ashtakavarga";
 import { calculateKunda } from "../astro-engine/birth-rectification-engine";
@@ -15,7 +14,6 @@ import { buildJaiminiChart } from "../astro-engine/jaimini";
 import { calculateSarvatobhadraGrid } from "../astro-engine/sarvatobhadra-grid";
 import {
   generatePackageDossierHTML,
-  type PackageDossierOptions,
 } from "./package-dossier-html-generator";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -782,8 +780,8 @@ describe("Tier 2 — Boundary & Corner Cases (9 Strict Engine Contracts)", () =>
       dashas: [
         {
           planet: "Venus",
-          start: "1900-01-01",
-          end: "1910-01-01",
+          start: new Date("1900-01-01"),
+          end: new Date("1910-01-01"),
           yrs: 10,
           active: false,
         },
@@ -980,7 +978,7 @@ describe("Tier 3 — Mukul-Leak Exclusion, Cross-Chart Uniqueness & Static Audit
   it("zero Mukul-specific leaks appear on any non-Mukul chart across all 9 generators", () => {
     for (const profile of nonMukulProfiles) {
       const chart = getQaChart(profile);
-      const sb = calculateSarvatobhadraGrid(chart.planets.Moon.nakshatra);
+      const sb = calculateSarvatobhadraGrid(chart);
 
       for (const gen of GENERATORS) {
         const html = getMasterHtml(profile, gen);

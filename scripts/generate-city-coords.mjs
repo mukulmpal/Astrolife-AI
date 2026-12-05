@@ -1,5 +1,8 @@
-const fs = require('fs');
-const path = require('path');
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const inputPath = path.join(__dirname, '../data/geonames/cities5000.txt');
 const outputPath = path.join(__dirname, '../src/lib/astro-engine/all-cities.ts');
@@ -48,7 +51,7 @@ for (const line of lines) {
         if (countryCode) {
             countryName = regionNames.of(countryCode) || countryCode;
         }
-    } catch (e) {}
+    } catch {}
 
     const key = `${name}, ${countryName}`;
     if (!seen.has(key)) {

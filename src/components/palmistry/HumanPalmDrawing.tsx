@@ -635,6 +635,29 @@ export function HumanPalmDrawing({
             {/* Marriage Lines (Vivah Rekha) */}
             <path d="M 386 260 L 372 260" stroke="#f472b6" strokeWidth="1.5" strokeLinecap="round" opacity="0.8" />
             <path d="M 388 270 L 370 270" stroke="#f472b6" strokeWidth="1.8" strokeLinecap="round" opacity="0.9" />
+
+            {customLines?.filter((line) => line.points && line.points.length > 0).map((line) => (
+              <path
+                key={line.id}
+                d={line.points!.map((point, index) => {
+                  const x = (mirror ? 100 - point.x : point.x) * 4.4;
+                  const y = point.y * 5.6;
+                  return `${index === 0 ? "M" : "L"} ${x} ${y}`;
+                }).join(" ")}
+                fill="none"
+                stroke={line.color}
+                strokeWidth={activeLine === line.id ? 4 : 2.5}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                opacity={line.confidence === undefined ? 0.9 : Math.max(0.35, Math.min(1, line.confidence / 100))}
+                className="cursor-pointer"
+                onMouseEnter={() => setHoveredLine(line.id)}
+                onMouseLeave={() => setHoveredLine(null)}
+                onClick={() => onSelectLine?.(line.id as PalmLineId)}
+              >
+                <title>{line.name}{line.summary ? `: ${line.summary}` : ""}</title>
+              </path>
+            ))}
           </g>
         )}
 

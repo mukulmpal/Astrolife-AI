@@ -1,5 +1,6 @@
-const fs = require('fs').promises;
-const path = require('path');
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 /**
  * Recursively reads the Astro Data Bank repository located in the user's Downloads folder.
@@ -76,6 +77,6 @@ async function updateAstroBank() {
   }
 }
 
-if (require.main === module) {
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   updateAstroBank();
 }

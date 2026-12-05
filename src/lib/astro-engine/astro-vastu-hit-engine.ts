@@ -15,7 +15,8 @@
 // 8. Personal Astro-Vastu vs Generic MahaVastu Conflict Detection.
 // ============================================================================
 
-import type { ChartData, PlanetData } from "./calculations";
+import type { ChartData } from "./calculations";
+import { resolveActiveDashaPeriods } from "./dasha";
 import {
   type AstroVastuDirection,
   RASHIS_HINDI,
@@ -703,21 +704,20 @@ export function runAstroVastuHitEngine(
     if (!chart?.planets) return undefined;
     if (chart.planets[p]) return chart.planets[p];
     if (chart.planets[p.toLowerCase()]) return chart.planets[p.toLowerCase()];
-    const entry = Object.entries(chart.planets).find(
-      ([k, v]: [string, any]) =>
-        k.toLowerCase() === p.toLowerCase() ||
-        (v?.name && String(v.name).toLowerCase() === p.toLowerCase()) ||
-        (v?.planet && String(v.planet).toLowerCase() === p.toLowerCase())
-    );
-    return entry ? entry[1] : undefined;
+    const key = Object.keys(chart.planets).find((planet) => planet.toLowerCase() === p.toLowerCase());
+    return key ? chart.planets[key] : undefined;
   };
 
   const resolveLagnaSign = (): string => {
     if (typeof chart.lagnaRashi === "string" && chart.lagnaRashi.trim()) return chart.lagnaRashi.trim();
-    if (typeof (chart as any).ascendant?.sign === "string") return (chart as any).ascendant.sign;
-    if (typeof (chart as any).lagna?.sign === "string") return (chart as any).lagna.sign;
-    if (typeof (chart as any).ascendant === "string") return (chart as any).ascendant;
-    if (typeof (chart as any).lagna === "string") return (chart as any).lagna;
+    const legacyChart = chart as unknown as {
+      ascendant?: { sign?: string } | string;
+      lagna?: { sign?: string } | string;
+    };
+    if (typeof legacyChart.ascendant === "object" && typeof legacyChart.ascendant?.sign === "string") return legacyChart.ascendant.sign;
+    if (typeof legacyChart.lagna === "object" && typeof legacyChart.lagna?.sign === "string") return legacyChart.lagna.sign;
+    if (typeof legacyChart.ascendant === "string") return legacyChart.ascendant;
+    if (typeof legacyChart.lagna === "string") return legacyChart.lagna;
     if (typeof chart.lagnaLon === "number") {
       const idx = Math.floor((((chart.lagnaLon % 360) + 360) % 360) / 30);
       return RASHIS_ORDER[idx] || "Aries";
@@ -735,18 +735,13 @@ export function runAstroVastuHitEngine(
   const lagnaCompoundDeg = calculateCompoundDegree(lagnaSignNum, lagnaDegInSign);
 
   // 1. Resolve Active Dasha Lords
-  const moonData = getPlanetData("Moon");
-  const fallbackLord = moonData?.nakshatraLord || "Sun";
-
-  let activeMD = chart.dashas?.find(d => {
-    const s = new Date(d.start), e = new Date(d.end);
-    return evaluationDate >= s && evaluationDate < e;
-  })?.planet || chart.dashas?.find(d => d.active)?.planet || (chart as any).currentDasha?.mahadasha || fallbackLord;
-
-  let activeAD = chart.antardasha?.find(a => {
-    const s = new Date(a.start), e = new Date(a.end);
-    return evaluationDate >= s && evaluationDate < e;
-  })?.planet || chart.antardasha?.find(a => a.active)?.planet || (chart as any).currentDasha?.antardasha || activeMD;
+  const dashaResolution = resolveActiveDashaPeriods({
+    mahadashas: chart.dashas,
+    antardashas: chart.antardasha,
+    asOf: evaluationDate,
+  });
+  const activeMD = dashaResolution.mahadasha?.planet || "Unavailable";
+  const activeAD = dashaResolution.antardasha?.planet || "Unavailable";
 
   // 2. Build Planet Coordinates Map
   const planetCoords: Record<string, {
@@ -1128,7 +1123,6 @@ export function runAstroVastuHitEngine(
   const genericVastuConflicts: GenericVastuConflict[] = [];
 
   // Scorpio (Sign 8) Check: Generic Vastu says SSW is Disposal / Toilet
-  const scorpioDir = ASTRO_VASTU_SIGN_DIRECTIONS[8];
   const scorpioHouse = Object.values(cuspCoords).find(c => c.signNum === 8)?.house || (((8 - lagnaSignNum + 12) % 12) + 1);
   const scorpioPlanets = Object.values(planetCoords).filter(p => p.signNum === 8).map(p => p.name);
 
@@ -1144,7 +1138,6 @@ export function runAstroVastuHitEngine(
   }
 
   // Sagittarius / Pisces (Sign 9 & 12) Check: Generic Vastu says Temple in NE
-  const neDir = ASTRO_VASTU_SIGN_DIRECTIONS[9];
   const house9Sign = Object.values(cuspCoords).find(c => c.signNum === 9)?.house || (((9 - lagnaSignNum + 12) % 12) + 1);
   if (house9Sign === 8 || house9Sign === 12 || house9Sign === 6) {
     genericVastuConflicts.push({
@@ -1399,7 +1392,9 @@ export function runAstroVastuHitEngine(
     dashaLordHitsAnalysis.push({
       hitTitle: `${h.sourceName} की ${h.targetName} पर ${h.hitDef.hindiName || h.hitDef.name}`,
       hitAngle: h.hitDef.angle,
-      severity: h.hitDef.severity as any,
+      severity: h.hitDef.severity === "Opportunity" || h.hitDef.severity === "Minor"
+        ? "Shield"
+        : h.hitDef.severity,
       sourcePlanet: h.sourceName,
       sourceCompoundDeg: h.sourceCompoundDeg,
       targetName: h.targetName,
@@ -1480,15 +1475,8 @@ export function runAstroVastuHitEngine(
   }
 
   // Active Dasha Dates formatting
-  const activeMDEntry = chart.dashas?.find(d => {
-    const s = new Date(d.start), e = new Date(d.end);
-    return evaluationDate >= s && evaluationDate < e;
-  }) || chart.dashas?.find(d => d.active);
-
-  const activeADEntry = chart.antardasha?.find(a => {
-    const s = new Date(a.start), e = new Date(a.end);
-    return evaluationDate >= s && evaluationDate < e;
-  }) || chart.antardasha?.find(a => a.active);
+  const activeMDEntry = dashaResolution.mahadasha;
+  const activeADEntry = dashaResolution.antardasha;
 
   const formatDateShort = (d?: string | Date) => {
     if (!d) return undefined;
@@ -1761,6 +1749,7 @@ export function runAstroVastuHitEngine(
     planetCoordinates,
     cuspCoordinates,
     clusters,
+    cosmicFrictionLocks: trafficPoliceBlockades,
     dashaLordHitsAnalysis,
     spatialFieldTest,
     trafficPoliceBlockades,
@@ -1792,7 +1781,7 @@ export function runAstroVastuHitEngine(
     virtualDoorProtocol: getVirtualDoorProtocol(),
   };
 
-  const astroPrescription = evaluateAstroPrescriptionFormula(chart, dossier as any);
+  const astroPrescription = evaluateAstroPrescriptionFormula(chart, dossier);
 
   return {
     ...dossier,

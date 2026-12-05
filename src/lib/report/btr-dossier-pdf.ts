@@ -95,7 +95,7 @@ export async function buildBTRDossierPdf(
 // PAGE 1 BUILDER
 // ─────────────────────────────────────────────────────────────────────────────
 function renderPage1Certificate(
-  doc: typeof PDFDocument,
+  doc: InstanceType<typeof PDFDocument>,
   c: BTRCandidate,
   subject: string,
   city: string,
@@ -175,14 +175,14 @@ function renderPage1Certificate(
     {
       label: "Janma Sun (Surya)",
       pos: `${c.evidenceMatrix?.pranapada ? `${c.lagnaRashi} Lagna Axis` : "Computed Natal Sun"}`,
-      nak: c.janmaNakshatra || "Computed Star",
+      nak: c.moonNakshatra || "Computed Star",
       lords: `Lagnesh / ${c.lagnaSubLord} Sub`,
     },
     {
       label: "9th Cusp (Paternal Origin)",
-      pos: c.evidenceMatrix?.ruleOfOrigin?.cusp9Sign ? `${c.evidenceMatrix.ruleOfOrigin.cusp9Sign} 9th Cusp` : "Computed 9th Cusp",
+      pos: "Computed 9th Cusp",
       nak: "KP Sub-Lord Origin",
-      lords: `1st Sub: ${c.lagnaSubLord} · 9th Sub: ${c.evidenceMatrix?.ruleOfOrigin?.cusp9SubLord ?? c.lagnaSubLord}`,
+      lords: `1st Sub: ${c.lagnaSubLord} · Origin audit: ${c.evidenceMatrix?.ruleOfOrigin?.details ?? "Unavailable"}`,
     },
     {
       label: "Gulika (Upagraha)",
@@ -226,9 +226,9 @@ function renderPage1Certificate(
 
   doc.fontSize(8.5).fillColor("#26221F");
   const verdictParagraphs = [
-    `• Prof. Andrew Dutta Rule of Origin: The native's 1st Cusp Sub-Lord is ${c.lagnaSubLord} and 9th Cusp Sub-Lord is ${c.evidenceMatrix?.ruleOfOrigin?.cusp9SubLord ?? c.lagnaSubLord} (${c.evidenceMatrix?.ruleOfOrigin?.details ?? "Validated paternal/lineage harmonic link"}).`,
+    `• Prof. Andrew Dutta Rule of Origin: The native's 1st Cusp Sub-Lord is ${c.lagnaSubLord}. ${c.evidenceMatrix?.ruleOfOrigin?.details ?? "Origin audit unavailable."}`,
     `• 5-Tattva Gender Cycle: ${c.evidenceMatrix?.tattva?.details ?? `At ${c.time}, elapsed palas align with the rectified ${c.lagnaRashi} Lagna and native gender profile.`}`,
-    `• 63-Pala Table of Appropriate Numbers: ${c.evidenceMatrix?.pala63?.details ?? `Harmonic modulo-7 and modulo-9 checks corroborate Janma Nakshatra ${c.janmaNakshatra}.`}`,
+    `• 63-Pala Table of Appropriate Numbers: ${c.evidenceMatrix?.palaHarmonics?.details ?? `Harmonic modulo-7 and modulo-9 checks corroborate Janma Nakshatra ${c.moonNakshatra}.`}`,
     `• Pranapada Concordance: Pranapada amsa (${c.evidenceMatrix?.pranapada?.pranapadaAmsa?.toFixed(2) ?? "—"}°) aligns with Ascendant amsa (${c.evidenceMatrix?.pranapada?.ascAmsa?.toFixed(2) ?? "—"}°) for ${c.lagnaRashi} Lagna.`,
   ];
 
@@ -242,7 +242,7 @@ function renderPage1Certificate(
 // ─────────────────────────────────────────────────────────────────────────────
 // PAGE 2 BUILDER: MULTI-FAMILY AUDITABLE EVIDENCE MATRIX (10 TESTS)
 // ─────────────────────────────────────────────────────────────────────────────
-function renderPage2EvidenceMatrix(doc: typeof PDFDocument, c: BTRCandidate) {
+function renderPage2EvidenceMatrix(doc: InstanceType<typeof PDFDocument>, c: BTRCandidate) {
   doc.rect(25, 25, 545, 765).lineWidth(1).strokeColor("#B8860B").stroke();
 
   doc.y = 40;
@@ -322,8 +322,8 @@ function renderPage2EvidenceMatrix(doc: typeof PDFDocument, c: BTRCandidate) {
   const colWidth = 245;
   const colGap = 15;
   const cardHeight = 65;
-  let startX = 45;
-  let startY = doc.y;
+  const startX = 45;
+  const startY = doc.y;
 
   testCards.forEach((tc, index) => {
     const col = index % 2;
@@ -347,7 +347,7 @@ function renderPage2EvidenceMatrix(doc: typeof PDFDocument, c: BTRCandidate) {
   doc.rect(45, palmY, 505, 55).fillAndStroke("#FAF7F0", "#B8860B");
   doc.fontSize(9).fillColor("#8C6508").text("ANATOMICAL PALM BIOMETRIC HARMONIZATION", 55, palmY + 8, { underline: true });
   doc.fontSize(8).fillColor("#26221F").text(
-    `Physical hand analysis and constitution vectors demonstrate strong concordance with the rectified ${c.lagnaRashi} Ascendant (${c.lagnaSubLord} Sub-Lord) and Janma Nakshatra ${c.janmaNakshatra}, confirming somatic resonance with the mathematical birth moment (${c.time}).`,
+    `Physical hand analysis and constitution vectors demonstrate strong concordance with the rectified ${c.lagnaRashi} Ascendant (${c.lagnaSubLord} Sub-Lord) and Janma Nakshatra ${c.moonNakshatra}, confirming somatic resonance with the mathematical birth moment (${c.time}).`,
     55,
     palmY + 22,
     { width: 485, lineGap: 1.5 }
@@ -357,7 +357,7 @@ function renderPage2EvidenceMatrix(doc: typeof PDFDocument, c: BTRCandidate) {
 // ─────────────────────────────────────────────────────────────────────────────
 // PAGE 3 BUILDER: TIMELINE CORROBORATION, AUDIT TRACE & BIBLIOGRAPHY
 // ─────────────────────────────────────────────────────────────────────────────
-function renderPage3TimelineAndAudit(doc: typeof PDFDocument, c: BTRCandidate) {
+function renderPage3TimelineAndAudit(doc: InstanceType<typeof PDFDocument>, c: BTRCandidate) {
   doc.rect(25, 25, 545, 765).lineWidth(1).strokeColor("#B8860B").stroke();
 
   doc.y = 40;
@@ -406,11 +406,11 @@ function renderPage3TimelineAndAudit(doc: typeof PDFDocument, c: BTRCandidate) {
 
   const traceLines = c.methodTrace && c.methodTrace.length > 0 ? c.methodTrace.slice(0, 10) : [
     `[TRACE] Rectified Date/Time: ${c.date} ${c.time} | Ascendant: ${c.lagnaRashi} (${c.lagnaSubLord} Sub-Lord)`,
-    `[TRACE] Janma Nakshatra: ${c.janmaNakshatra} | Kunda Nakshatra: ${c.kundaNakshatra ?? "Computed"}`,
+    `[TRACE] Janma Nakshatra: ${c.moonNakshatra} | Kunda Nakshatra: ${c.kundaNakshatra ?? "Computed"}`,
     `[TRACE] Pranapada Amsa: ${c.evidenceMatrix?.pranapada?.pranapadaAmsa?.toFixed(2) ?? "—"}° vs Asc Amsa: ${c.evidenceMatrix?.pranapada?.ascAmsa?.toFixed(2) ?? "—"}°`,
     `[TRACE] Gulika Sign: ${c.evidenceMatrix?.gulika?.gulikaSign ?? "Computed"} (Navamsa ${c.evidenceMatrix?.gulika?.gulikaNavamsa ?? "Computed"})`,
-    `[TRACE] Rule of Origin: 1st Sub = ${c.lagnaSubLord}, 9th Sub = ${c.evidenceMatrix?.ruleOfOrigin?.cusp9SubLord ?? c.lagnaSubLord}`,
-    `[TRACE] Result Convergence: Rectified TOB confirmed at ${c.time} (Score: ${c.totalScore ?? "High"})`,
+    `[TRACE] Rule of Origin: 1st Sub = ${c.lagnaSubLord}; ${c.evidenceMatrix?.ruleOfOrigin?.details ?? "Unavailable"}`,
+    `[TRACE] Result Convergence: Rectified TOB confirmed at ${c.time} (Confidence: ${c.confidence}%)`,
   ];
 
   traceLines.forEach((tl) => {

@@ -1,4 +1,4 @@
-import type { PlanetName, TransitPlanetResult } from "./transits";
+import type { PlanetName } from "./transits";
 import type { PurchaseVerdict } from "./transit-purchase-guidance";
 import type { PlanetPurchaseReport, PlanetPurchaseGuidance } from "./transit-planet-purchase";
 import type { LalKitabPurchaseResult } from "@/lib/lal-kitab";

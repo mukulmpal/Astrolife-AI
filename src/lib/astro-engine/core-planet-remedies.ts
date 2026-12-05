@@ -5,6 +5,7 @@
 // Moon Psychological Heart-Sharing Map, Conjunction Resolutions, and Specific Charity Dosages.
 
 import type { ChartData, PlanetData } from "./calculations";
+import { resolveActiveDashaPeriods } from "./dasha";
 import { resolveHouseTrikonaRemedy, type HouseTrikonaRule } from "./house-trikona-remedies";
 
 export type PlanetId = "Sun" | "Moon" | "Mars" | "Mercury" | "Jupiter" | "Venus" | "Saturn" | "Rahu" | "Ketu";
@@ -1021,11 +1022,9 @@ export function evaluateConjunctionInHouse(
   const hasRahu = names.includes("Rahu");
   const hasKetu = names.includes("Ketu");
   const hasSaturn = names.includes("Saturn");
-  const hasMars = names.includes("Mars");
   const hasSun = names.includes("Sun");
   const hasVenus = names.includes("Venus");
   const hasJupiter = names.includes("Jupiter");
-  const hasMercury = names.includes("Mercury");
   const hasMoon = names.includes("Moon");
 
   // Specific Classical Combos:
@@ -1171,17 +1170,17 @@ export function resolveContextualRemedies(
 ): ContextualRemedyResponse | null {
   if (!chart || !chart.planets) return null;
 
-  const activeMD = chart?.dashas?.find((d) => d.active) ?? chart?.dashas?.[0];
-  const activeAD = chart?.antardasha?.find((a) => a.active);
-  const mdPlanet = (activeMD?.planet || "Jupiter") as PlanetId;
-  const adPlanet = (activeAD?.planet || "Saturn") as PlanetId;
+  const dashaResolution = resolveActiveDashaPeriods({ mahadashas: chart.dashas, antardashas: chart.antardasha, asOf: new Date() });
+  const mdPlanet = dashaResolution.mahadasha?.planet as PlanetId | undefined;
+  const adPlanet = dashaResolution.antardasha?.planet as PlanetId | undefined;
 
   // 1. TIER 1: ACTIVE DASHA & ANTARDASHA (Current Life Engine)
   if (context === "dasha") {
+    if (!mdPlanet) return null;
     const planetsToEval: { planet: PlanetId; role: string }[] = [
       { planet: mdPlanet, role: "Active Mahadasha Adhipati (Pradhan Fal-Data)" }
     ];
-    if (adPlanet !== mdPlanet) {
+    if (adPlanet && adPlanet !== mdPlanet) {
       planetsToEval.push({ planet: adPlanet, role: "Active Antardasha Adhipati (Karmic Executor)" });
     }
 
@@ -1239,11 +1238,13 @@ export function resolveContextualRemedies(
     return {
       context: "dasha",
       titleHinglish: "⏰ Active Dasha & Antardasha Priority Dossier",
-      subtitleHinglish: `Mahadasha: ${mdPlanet} · Antardasha: ${adPlanet}`,
-      primaryRationaleHinglish: "Shastric Niyam: 'Chart me 50 rajyog ho ya 50 dosh, fal wahi deta hai jo Dasha aur Antardasha me active hai!' Abhi inhi do grahon ka prabhav aapke vartaman jeevan par 70% chal raha hai.",
+      subtitleHinglish: `Mahadasha: ${mdPlanet} · Antardasha: ${adPlanet || "Unavailable"}`,
+      primaryRationaleHinglish: adPlanet
+        ? "Shastric Niyam: 'Chart me 50 rajyog ho ya 50 dosh, fal wahi deta hai jo Dasha aur Antardasha me active hai!' Abhi inhi grahon ka prabhav dekha ja raha hai."
+        : "Mahadasha period resolve hua hai; active Antardasha available nahi hai.",
       signifiedHouses: [
         chart.planets[mdPlanet]?.house || 1,
-        chart.planets[adPlanet]?.house || 1
+        ...(adPlanet ? [chart.planets[adPlanet]?.house || 1] : [])
       ],
       activatedPlanets,
       specialFormulas,

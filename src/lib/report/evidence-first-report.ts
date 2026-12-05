@@ -21,7 +21,7 @@
  */
 
 import type { ChartData } from "../astro-engine/calculations";
-import type { KPEngineResult, KPPlanet } from "../astro-engine/kp";
+import type { KPEngineResult } from "../astro-engine/kp";
 import { KP_EVENT_RULE_REGISTRY } from "../astro-engine/kp-rule-registry";
 import type { KPConflictState } from "../astro-engine/kp-conflict-resolver";
 import {

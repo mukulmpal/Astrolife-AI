@@ -24,7 +24,6 @@ import { runKPEngine } from "./kp";
 import {
   evaluateDashaActivation,
   evaluateAllDashaActivations,
-  KPDashaTimingState,
 } from "./kp-dasha-activation";
 import {
   KP_EVENT_RULE_REGISTRY,
@@ -424,14 +423,14 @@ test("2I-E-B — Test I: Complete Absence of Scores, Percentages, Probabilities,
 
   const result = evaluateDashaActivation(promise, dashaHierarchy, marriageRule);
 
-  const checkNoScores = (obj: any) => {
-    assert.equal(obj.score, undefined);
-    assert.equal(obj.probability, undefined);
-    assert.equal(obj.confidence, undefined);
-    assert.equal(obj.confidenceTier, undefined);
-    assert.equal(obj.percentage, undefined);
-    assert.equal(obj.weight, undefined);
-    assert.equal(obj.ranking, undefined);
+  const checkNoScores = (obj: object) => {
+    assert.equal(Reflect.get(obj, "score"), undefined);
+    assert.equal(Reflect.get(obj, "probability"), undefined);
+    assert.equal(Reflect.get(obj, "confidence"), undefined);
+    assert.equal(Reflect.get(obj, "confidenceTier"), undefined);
+    assert.equal(Reflect.get(obj, "percentage"), undefined);
+    assert.equal(Reflect.get(obj, "weight"), undefined);
+    assert.equal(Reflect.get(obj, "ranking"), undefined);
   };
 
   checkNoScores(result);

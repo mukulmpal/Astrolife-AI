@@ -1,24 +1,48 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import type { PanchangData } from "@/lib/astro-engine/panchang";
+import React, { useSyncExternalStore } from "react";
+import type { PanchangResult } from "@/lib/astro-engine/panchang";
 import type { ChartData } from "@/lib/astro-engine/calculations";
 
 interface DailyCosmicAlertBannerProps {
-  panchang?: PanchangData | null;
+  panchang?: PanchangResult | null;
   chart?: ChartData | null;
 }
 
-export function DailyCosmicAlertBanner({ panchang, chart }: DailyCosmicAlertBannerProps) {
-  const [notificationStatus, setNotificationStatus] = useState<"default" | "granted" | "denied">("default");
-  const [alertTime, setAlertTime] = useState<string>("08:00");
-  const [copiedStatus, setCopiedStatus] = useState<boolean>(false);
+function subscribeToNotificationPermission(onStoreChange: () => void) {
+  if (typeof navigator === "undefined" || !navigator.permissions) return () => {};
+  let permissionStatus: PermissionStatus | undefined;
+  let cancelled = false;
+  void navigator.permissions
+    .query({ name: "notifications" as PermissionName })
+    .then((status) => {
+      if (cancelled) return;
+      permissionStatus = status;
+      status.addEventListener("change", onStoreChange);
+      onStoreChange();
+    })
+    .catch(() => {});
+  return () => {
+    cancelled = true;
+    permissionStatus?.removeEventListener("change", onStoreChange);
+  };
+}
 
-  useEffect(() => {
-    if (typeof window !== "undefined" && "Notification" in window) {
-      setNotificationStatus(Notification.permission);
-    }
-  }, []);
+function getNotificationPermissionSnapshot(): NotificationPermission {
+  return typeof Notification === "undefined" ? "default" : Notification.permission;
+}
+
+function getServerNotificationPermissionSnapshot(): NotificationPermission {
+  return "default";
+}
+
+export function DailyCosmicAlertBanner({ panchang, chart }: DailyCosmicAlertBannerProps) {
+  const notificationStatus = useSyncExternalStore(
+    subscribeToNotificationPermission,
+    getNotificationPermissionSnapshot,
+    getServerNotificationPermissionSnapshot
+  );
+  const alertTime = "08:00";
 
   const handleEnableNotification = async () => {
     if (typeof window === "undefined" || !("Notification" in window)) {
@@ -28,13 +52,12 @@ export function DailyCosmicAlertBanner({ panchang, chart }: DailyCosmicAlertBann
 
     try {
       const permission = await Notification.requestPermission();
-      setNotificationStatus(permission);
 
       if (permission === "granted") {
         try {
           new Notification("ॐ AstroLife Daily Cosmic Pulse", {
             body: `Daily Cosmic Weather active! Today's Nakshatra: ${
-              panchang?.nakshatra?.name || "Auspicious"
+              panchang?.nakshatra || "Auspicious"
             }. Auspicious Muhurat alert set for ${alertTime} AM.`,
             icon: "/icons/icon-192.png",
           });
@@ -56,8 +79,8 @@ export function DailyCosmicAlertBanner({ panchang, chart }: DailyCosmicAlertBann
     year: "numeric",
   });
 
-  const nakshatraName = panchang?.nakshatra?.name || "Janma Nakshatra";
-  const tithiName = panchang?.tithi?.name || "Shukla Paksha";
+  const nakshatraName = panchang?.nakshatra || "Janma Nakshatra";
+  const tithiName = panchang?.tithi || "Shukla Paksha";
   const rahuKaalStr = panchang?.rahuKaal
     ? `${panchang.rahuKaal.start} – ${panchang.rahuKaal.end}`
     : "10:30 AM – 12:00 PM";
@@ -159,7 +182,7 @@ https://astrolife-ai.vercel.app/dashboard`;
             className="flex-1 sm:flex-none px-4 py-2 rounded-xl bg-[#25D366] hover:bg-[#20bd5a] text-white font-semibold text-xs flex items-center justify-center gap-1.5 shadow-md transition-all"
           >
             <span>💬</span>
-            <span>Share Today's Panchang on WhatsApp</span>
+            <span>Share Today&apos;s Panchang on WhatsApp</span>
           </a>
         </div>
       </div>

@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { EngineEmptyState } from "@/components/engine/engine-intro";
 import { PremiumFeature } from "@/components/premium-feature";
 import { downloadVastuPDFReport } from "@/lib/report-generator";
 import { calculateVastu, type VastuResult as CompleteVastuResult } from "@/lib/astro-engine/vastu";
@@ -23,6 +22,15 @@ import {
   type WallClockZoneAudit,
 } from "@/lib/astro-engine/micro-vastu-auditor";
 import "@/app/dashboard/shared.css";
+
+const CUT_LOCATIONS = ["NE", "NW", "SE", "SW"] as const;
+const KITCHEN_ZONES = ["SE", "SOUTH", "EAST", "NORTH", "NE", "NW", "SW"] as const;
+type CutLocation = (typeof CUT_LOCATIONS)[number];
+type KitchenZone = (typeof KITCHEN_ZONES)[number];
+
+function parseSelectOption<T extends string>(options: readonly T[], value: string): T | undefined {
+  return options.find((option) => option === value);
+}
 
 const DEMO_VASTU_BIRTH: BirthDetails = {
   name: "Sample Chart (Demo)",
@@ -580,12 +588,12 @@ export default function VastuDashboardPage() {
   const [plotWidthFeet, setPlotWidthFeet] = useState<number>(35);
   const [cutLengthFeet, setCutLengthFeet] = useState<number>(20);
   const [cutWidthFeet, setCutWidthFeet] = useState<number>(15);
-  const [cutLocation, setCutLocation] = useState<"NE" | "NW" | "SE" | "SW">("NE");
+  const [cutLocation, setCutLocation] = useState<CutLocation>("NE");
   const [showDualGridControls, setShowDualGridControls] = useState<boolean>(false);
 
   // Kitchen Micro-Grid State
-  const [stoveZoneKitchen, setStoveZoneKitchen] = useState<"SE" | "SOUTH" | "EAST" | "NORTH" | "NE" | "NW" | "SW">("SE");
-  const [sinkZoneKitchen, setSinkZoneKitchen] = useState<"NORTH" | "NE" | "NW" | "SE" | "SOUTH" | "EAST" | "SW">("NORTH");
+  const [stoveZoneKitchen, setStoveZoneKitchen] = useState<KitchenZone>("SE");
+  const [sinkZoneKitchen, setSinkZoneKitchen] = useState<KitchenZone>("NORTH");
   const [sameCounter, setSameCounter] = useState<boolean>(true);
   const [stoveSinkDist, setStoveSinkDist] = useState<number>(3);
 
@@ -828,9 +836,9 @@ export default function VastuDashboardPage() {
                     🌙 चंद्र: {effectiveChart.planets.Moon.sign} ({effectiveChart.planets.Moon.nakshatra || "नक्षत्र"})
                   </span>
                 )}
-                {effectiveChart?.dashas?.find((d: any) => d.active) && (
+                {effectiveChart?.dashas?.find((d) => d.active) && (
                   <span style={{ fontSize: 12, color: "#1E3A8A", background: "#DBEAFE", padding: "3px 8px", borderRadius: 6, fontWeight: 600 }}>
-                    ⏳ सक्रिय: {effectiveChart.dashas.find((d: any) => d.active)?.planet} महादशा
+                    ⏳ सक्रिय: {effectiveChart.dashas.find((d) => d.active)?.planet} महादशा
                   </span>
                 )}
               </div>
@@ -868,8 +876,8 @@ export default function VastuDashboardPage() {
                 onChange={async (e) => {
                   const chartId = e.target.value;
                   if (!chartId) return;
-                  const res = await selectSavedChart(chartId);
-                  if (res.chart) {
+                  const selectedChart = await selectSavedChart(chartId);
+                  if (selectedChart) {
                     setSelectedPresetLagna(null);
                     setCustomBirth(null);
                     setShowCustomForm(false);
@@ -1351,7 +1359,10 @@ export default function VastuDashboardPage() {
                     <span style={{ fontSize: 12, color: "#6B635B" }}>कट किस दिशा में है:</span>
                     <select
                       value={cutLocation}
-                      onChange={(e) => setCutLocation(e.target.value as any)}
+                      onChange={(e) => {
+                        const nextLocation = parseSelectOption(CUT_LOCATIONS, e.target.value);
+                        if (nextLocation) setCutLocation(nextLocation);
+                      }}
                       style={{ padding: "8px 10px", borderRadius: 8, border: "1px solid #D1D5DB", fontSize: 13 }}
                     >
                       <option value="NE">उत्तर-पूर्व (NE)</option>
@@ -1471,7 +1482,10 @@ export default function VastuDashboardPage() {
                   <span style={{ fontSize: 12, color: "#6B635B" }}>रसोई में गैस चूल्हा किस दिशा में है:</span>
                   <select
                     value={stoveZoneKitchen}
-                    onChange={(e) => setStoveZoneKitchen(e.target.value as any)}
+                    onChange={(e) => {
+                      const nextZone = parseSelectOption(KITCHEN_ZONES, e.target.value);
+                      if (nextZone) setStoveZoneKitchen(nextZone);
+                    }}
                     style={{ padding: "8px 10px", borderRadius: 8, border: "1px solid #D1D5DB", fontSize: 13 }}
                   >
                     <option value="SE">माइक्रो-आग्नेय (SE - सर्वोत्तम)</option>
@@ -1488,7 +1502,10 @@ export default function VastuDashboardPage() {
                   <span style={{ fontSize: 12, color: "#6B635B" }}>रसोई में सिंक/पानी किस दिशा में है:</span>
                   <select
                     value={sinkZoneKitchen}
-                    onChange={(e) => setSinkZoneKitchen(e.target.value as any)}
+                    onChange={(e) => {
+                      const nextZone = parseSelectOption(KITCHEN_ZONES, e.target.value);
+                      if (nextZone) setSinkZoneKitchen(nextZone);
+                    }}
                     style={{ padding: "8px 10px", borderRadius: 8, border: "1px solid #D1D5DB", fontSize: 13 }}
                   >
                     <option value="NORTH">माइक्रो-उत्तर (North - सर्वोत्तम)</option>

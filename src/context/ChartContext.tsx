@@ -225,9 +225,12 @@ export function ChartProvider({ children }: { children: React.ReactNode }) {
     setLoading(false);
   }, []);
 
+  // This effect starts asynchronous auth/storage loading; state changes follow the awaited external reads.
+  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     loadChart();
   }, [loadChart]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const setChartData = useCallback((newChart: ChartData) => {
     setBirth(getBirthFromChart(newChart));

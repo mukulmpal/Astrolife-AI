@@ -24,10 +24,8 @@ export function buildDossierEmailHtml(params: DossierEmailParams): string {
     reportTitle,
     price,
     orderId,
-    paymentId,
     lagnaRashi = "Vedic Ascendant",
     moonSign = "Chandra Rashi",
-    nakshatra = "Janma Nakshatra",
     mahadasha = "Active Dasha Cycle",
     downloadUrl = "https://astrolife-ai.vercel.app/dashboard/history",
   } = params;

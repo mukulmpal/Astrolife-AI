@@ -11,13 +11,9 @@ import {
   ChevronDown,
   ChevronUp,
   AlertCircle,
-  CheckCircle2,
   Copy,
   Check,
-  Flame,
-  Droplets,
   Compass,
-  ArrowRight,
   Star,
   Activity,
   Zap,
@@ -288,7 +284,7 @@ export function NavtaraProblemSolverDeck({
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                      {problem.karyeshAtimitraStars.map((star, idx) => (
+                      {problem.karyeshAtimitraStars.map((star) => (
                         <div
                           key={star.id}
                           className="rounded-2xl border border-amber-500/30 bg-gradient-to-br from-white to-amber-50/40 p-4 flex flex-col gap-1.5 shadow-sm"

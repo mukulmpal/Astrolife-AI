@@ -17,8 +17,7 @@
 //    - Jivat-Pitruk: Sons/Grandsons are fully authorized to do Tarpana even if father lives
 // ============================================================================
 
-import type { ChartData } from "../calculations";
-import type { AntahkaranaProfile, PvrTarpanaProfile } from "./types";
+import type { AntahkaranaProfile, LineageChartData, PvrTarpanaProfile } from "./types";
 
 function uniqueCarriers(carriers: string[]): string[] {
   const seen = new Set<string>();
@@ -29,7 +28,7 @@ function uniqueCarriers(carriers: string[]): string[] {
   });
 }
 
-export function calculateAntahkarana(chart: ChartData): {
+export function calculateAntahkarana(chart: LineageChartData): {
   antahkarana: AntahkaranaProfile;
   pvrTarpana: PvrTarpanaProfile;
 } {
@@ -39,7 +38,7 @@ export function calculateAntahkarana(chart: ChartData): {
   const sevenPlanets = ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn"]
     .map((name) => {
       const p = planets[name];
-      const longitude = (p as any)?.lon ?? (p as any)?.longitude ?? 0;
+      const longitude = p?.lon ?? 0;
       const degInSign = longitude % 30;
       return { name, degInSign, p };
     })
@@ -48,7 +47,7 @@ export function calculateAntahkarana(chart: ChartData): {
   const atmakaraka = sevenPlanets[0]?.name || "Sun";
   const amatyakaraka = sevenPlanets[1]?.name || "Jupiter";
 
-  const lagnaSign = chart.lagnaRashi || (chart as any).ascendant?.sign || "Aries";
+  const lagnaSign = chart.lagnaRashi || chart.ascendant?.sign || "Aries";
   const moonSign = planets.Moon?.sign || "Moon";
   const moonHouse = planets.Moon?.house || 1;
   const sunSign = planets.Sun?.sign || "Sun";

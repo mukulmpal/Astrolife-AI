@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { EducationTooltip } from "@/components/education-tooltip";
@@ -19,20 +19,41 @@ import {
 } from "@/lib/user-reports";
 import "@/app/dashboard/shared.css";
 
+function subscribePurchasedReports(onStoreChange: () => void) {
+  window.addEventListener("astrolife:report-purchased", onStoreChange);
+  window.addEventListener("storage", onStoreChange);
+  return () => {
+    window.removeEventListener("astrolife:report-purchased", onStoreChange);
+    window.removeEventListener("storage", onStoreChange);
+  };
+}
+
+function getPurchasedReportsSnapshot() {
+  return JSON.stringify(getPurchasedReports());
+}
+
+function getServerPurchasedReportsSnapshot() {
+  return "[]";
+}
+
 export default function HistoryPage() {
   const router = useRouter();
   const { chart, hasUserChart } = useUserChart();
   const [charts, setCharts] = useState<SavedChartSummary[]>([]);
-  const [purchasedReports, setPurchasedReports] = useState<PurchasedReportRecord[]>([]);
+  const purchasedReportsSnapshot = useSyncExternalStore(
+    subscribePurchasedReports,
+    getPurchasedReportsSnapshot,
+    getServerPurchasedReportsSnapshot
+  );
+  const purchasedReports = useMemo(
+    () => JSON.parse(purchasedReportsSnapshot) as PurchasedReportRecord[],
+    [purchasedReportsSnapshot]
+  );
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saveMessage, setSaveMessage] = useState("");
   const [saveError, setSaveError] = useState("");
   const [switchingId, setSwitchingId] = useState<string | null>(null);
-
-  const refreshPurchasedReports = useCallback(() => {
-    setPurchasedReports(getPurchasedReports());
-  }, []);
 
   const refreshCharts = useCallback(async () => {
     setLoading(true);
@@ -62,19 +83,10 @@ export default function HistoryPage() {
     }
 
     void loadInitialCharts();
-    refreshPurchasedReports();
-
-    const handleReportPurchased = () => {
-      refreshPurchasedReports();
-    };
-
-    window.addEventListener("astrolife:report-purchased", handleReportPurchased);
-
     return () => {
       active = false;
-      window.removeEventListener("astrolife:report-purchased", handleReportPurchased);
     };
-  }, [refreshPurchasedReports]);
+  }, []);
 
   const handleDownloadPurchasedPdf = async (record: PurchasedReportRecord) => {
     try {

@@ -20,6 +20,7 @@
  */
 
 import type { KPPlanet } from "./kp";
+import type { ChartData } from "./calculations";
 import type {
   KPPredictiveEvidence,
   SignificationGrade,
@@ -286,7 +287,7 @@ export function extractDashaEventEvidence(
  * Extracts dates from the existing Dasha engine and maps all 5 levels to KP significations.
  */
 export function buildCurrentDashaHierarchyEvidence(
-  chart: any,
+  chart: ChartData,
   kpEvidence: KPPredictiveEvidence,
   asOfDate: Date = new Date(),
   rules: KPEventRule[] = Object.values(KP_EVENT_RULE_REGISTRY)

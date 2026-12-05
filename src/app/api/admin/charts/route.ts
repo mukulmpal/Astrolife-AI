@@ -173,7 +173,7 @@ export async function GET(req: NextRequest) {
     }
 
     // 4. Fetch tracked user_charts table
-    let dbQuery = admin
+    const dbQuery = admin
       .from("user_charts")
       .select("id, user_id, name, dob, tob, city, lat, lon, tz, chart_data, created_at", { count: "exact" })
       .order("created_at", { ascending: false })

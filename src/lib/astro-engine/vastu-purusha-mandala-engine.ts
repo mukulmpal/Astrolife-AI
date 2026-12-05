@@ -1363,8 +1363,6 @@ export function evaluateOccultKundliDiagnostic(chart: ChartData): OccultKundliDi
 
   // Check 8th house lordship / connection
   const cusp8 = chart?.houseCusps?.find(c => c.house === 8);
-  const cusp4 = chart?.houseCusps?.find(c => c.house === 4);
-  const cusp1 = chart?.houseCusps?.find(c => c.house === 1);
 
   const saturnHouse = saturn.house || 1;
   const rahuHouse = rahu.house || 1;
@@ -1415,11 +1413,6 @@ export function evaluateOccultKundliDiagnostic(chart: ChartData): OccultKundliDi
 // ─────────────────────────────────────────────────────────────────────────────
 // 4. MAIN DISPATCHER FUNCTION
 // ─────────────────────────────────────────────────────────────────────────────
-
-const RASHIS_ORDER = [
-  "Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo",
-  "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"
-];
 
 function resolveNative1IndexedLagna(chart: ChartData): number {
   if (!chart) return 1;

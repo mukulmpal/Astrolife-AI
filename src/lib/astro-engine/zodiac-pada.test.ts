@@ -23,7 +23,7 @@ test("all 108 boundaries and adjacent positions agree across astrology engines",
       assert.deepEqual([natal.idx, natal.pada], [index, pada], label);
       assert.deepEqual([navtara.nakshatra.id - 1, navtara.pada], [index, pada], label);
       assert.deepEqual([dasha.index, dasha.pada], [index, pada], label);
-      assert.deepEqual([NAK.indexOf(getNakshatra(lon)), getPada(lon)], [index, pada], label);
+      assert.deepEqual([NAK.indexOf(getNakshatra(lon) as (typeof NAK)[number]), getPada(lon)], [index, pada], label);
       assert.equal(getNavamshaSignNum(lon), bin % 12, label);
       assert.equal(calculateDivisional({}, 0, lon).find(chart => chart.key === "D9")?.lagnaNum, bin % 12, label);
       assert.ok(dasha.degreeInNakshatra >= 0 && dasha.degreeInNakshatra < 360 / 27, label);

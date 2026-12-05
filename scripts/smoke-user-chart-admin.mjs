@@ -62,7 +62,7 @@ const admin = createClient(url, serviceRoleKey, {
   } catch (e) {
     // Retry without onboarding_completed if column doesn't exist
     console.warn('Upsert with onboarding_completed failed, retrying without that column:', String(e));
-    const { data: retryProfile, error: retryErr } = await admin.from('profiles').upsert({
+    const { error: retryErr } = await admin.from('profiles').upsert({
       id: userId,
       name: 'Smoke Admin User',
       dob: '1995-05-10',

@@ -10,6 +10,7 @@
 // ============================================================================
 
 import type { ChartData } from "./calculations";
+import { resolveActiveDashaPeriods } from "./dasha";
 import type { DivChart } from "./divisional";
 import type { ShadbalaResult } from "./shadbala";
 import type { MangalDoshaInsight } from "./mangal-dosha-adapter";
@@ -134,7 +135,6 @@ export function generateCareerPillarNarrative(
   const p = chart.planets || {};
   const lagnaNum = resolveLagnaNum(chart);
   const lagnaRashi = chart.lagnaRashi || Object.keys(SIGN_NAMES_HINDI)[lagnaNum] || "Aries";
-  const moonRashi = p.Moon?.sign || "Aries";
 
   // D-1 Natal Foundations (Bija - Potential & Karma Seed)
   const tenthLord = getHouseLord(lagnaNum, 10);
@@ -144,13 +144,12 @@ export function generateCareerPillarNarrative(
   const eleventhLord = getHouseLord(lagnaNum, 11);
   const eleventhPlanets = getPlanetsInHouse(chart, 11);
 
-  const amatyakarakaEntry = Object.entries(charaKarakas).find(([_, v]) => v.includes("AmK") || v.includes("Amatya"));
-  const amatyakarakaPlanet = amatyakarakaEntry ? amatyakarakaEntry[0] : (chart.lagnaLord || tenthLord);
+  const amatyakarakaEntry = Object.entries(charaKarakas).find(([, v]) => v.includes("AmK") || v.includes("Amatya"));
+  const amatyakarakaPlanet = amatyakarakaEntry ? amatyakarakaEntry[0] : tenthLord;
 
   // D-10 Dasamsha Operational Reality (Phala - Workplace Status & Execution)
   const d10LagnaSign = d10?.lagna || lagnaRashi;
   const d10LagnaNum = typeof d10?.lagnaNum === "number" ? d10.lagnaNum : lagnaNum;
-  const d10LagnaLord = RASHI_LORDS[d10LagnaNum] || "Mercury";
 
   const d10TenthSignIndex = (d10LagnaNum + 9) % 12;
   const d10TenthSignName = Object.keys(SIGN_NAMES_HINDI)[d10TenthSignIndex] || "Capricorn";
@@ -161,16 +160,11 @@ export function generateCareerPillarNarrative(
   const d10LagnaPlanets = d10PlanetsList.filter((pl) => pl.house === 1);
   const d10SecondPlanets = d10PlanetsList.filter((pl) => pl.house === 2);
   const d10EleventhPlanets = d10PlanetsList.filter((pl) => pl.house === 11);
-  const d10SixthPlanets = d10PlanetsList.filter((pl) => pl.house === 6);
-
   const d10Exalted = d10PlanetsList.filter((pl) => pl.dignity === "Exalted");
-  const d10Own = d10PlanetsList.filter((pl) => pl.dignity === "Own");
-  const d10Deb = d10PlanetsList.filter((pl) => pl.dignity === "Debilitated");
 
   const d10TenthLordPl = d10PlanetsList.find((pl) => pl.planet === d10TenthLord);
-  const d10LagnaLordPl = d10PlanetsList.find((pl) => pl.planet === d10LagnaLord);
 
-  const lagnaLord = chart.lagnaLord || getHouseLord(lagnaNum, 1);
+  const lagnaLord = getHouseLord(lagnaNum, 1);
   const lagnaLordHindi = PLANET_NAMES_HINDI[lagnaLord] || lagnaLord;
   const tenthLordHindi = PLANET_NAMES_HINDI[tenthLord] || tenthLord;
   const lagnaGem = GEMSTONES_BY_LORD[lagnaLord] || GEMSTONES_BY_LORD.Mercury;
@@ -179,8 +173,6 @@ export function generateCareerPillarNarrative(
   let saturnSign = "Pisces";
   let saturnHouseLagna = 10;
   let saturnHouseMoon = 8;
-  let jupiterSign = "Taurus";
-  let jupiterHouseLagna = 9;
 
   try {
     const transitCalc = calculateTransitRippleData({
@@ -192,15 +184,13 @@ export function generateCareerPillarNarrative(
       lagnaSign: lagnaNum,
       moonLongitude: p.Moon?.lon || 15,
       moonNakshatra: Math.floor((p.Moon?.lon || 15) / (360 / 27)),
-      activeMahadasha: chart.dashas?.find((d) => d.active)?.planet || "Rahu",
-      activeAntardasha: chart.antardasha?.find((d) => d.active)?.planet || "Jupiter",
+      activeMahadasha: resolveActiveDashaPeriods({ mahadashas: chart.dashas, asOf: new Date() }).mahadasha?.planet || "Unavailable",
+      activeAntardasha: resolveActiveDashaPeriods({ mahadashas: chart.dashas, antardashas: chart.antardasha, asOf: new Date() }).antardasha?.planet || "Unavailable",
     });
     saturnSign = transitCalc.transitPositions.Saturn.signName;
     saturnHouseLagna = transitCalc.transitPositions.Saturn.house;
     saturnHouseMoon = (((transitCalc.transitPositions.Saturn.signIndex - (Math.floor((p.Moon?.lon || 15) / 30) % 12)) % 12) + 12) % 12 + 1;
-    jupiterSign = transitCalc.transitPositions.Jupiter.signName;
-    jupiterHouseLagna = transitCalc.transitPositions.Jupiter.house;
-  } catch (e) {
+  } catch {
     // safe fallback
   }
 
@@ -365,7 +355,6 @@ export function generateMarriagePillarNarrative(
   // D-9 Navamsha Operational Reality (Phala - Marital Core & Spouse Soul)
   const d9LagnaSign = d9?.lagna || lagnaRashi;
   const d9LagnaNum = typeof d9?.lagnaNum === "number" ? d9.lagnaNum : lagnaNum;
-  const d9LagnaLord = RASHI_LORDS[d9LagnaNum] || "Venus";
 
   const d9SeventhSignIndex = (d9LagnaNum + 6) % 12;
   const d9SeventhSignName = Object.keys(SIGN_NAMES_HINDI)[d9SeventhSignIndex] || Object.keys(SIGN_NAMES_HINDI)[(lagnaNum + 6) % 12];
@@ -373,17 +362,18 @@ export function generateMarriagePillarNarrative(
 
   const d9PlanetsList = d9?.planets || [];
   const d9SeventhPlanets = d9PlanetsList.filter((pl) => pl.house === 7);
-  const d9LagnaPlanets = d9PlanetsList.filter((pl) => pl.house === 1);
   const d9Venus = d9PlanetsList.find((pl) => pl.planet === "Venus");
   const d9Jupiter = d9PlanetsList.find((pl) => pl.planet === "Jupiter");
   const d9SeventhLordPl = d9PlanetsList.find((pl) => pl.planet === d9SeventhLord);
-  const d9LagnaLordPl = d9PlanetsList.find((pl) => pl.planet === d9LagnaLord);
   const d9Exalted = d9PlanetsList.filter((pl) => pl.dignity === "Exalted");
 
-  const darakarakaEntry = Object.entries(charaKarakas).find(([_, v]) => v.includes("DK") || v.includes("Dara"));
+  const darakarakaEntry = Object.entries(charaKarakas).find(([, v]) => v.includes("DK") || v.includes("Dara"));
   const darakarakaPlanet = darakarakaEntry ? darakarakaEntry[0] : (chart.planets?.Venus ? "Venus" : seventhLord);
 
-  const hasManglik = Boolean(mangalDosha?.hasDosha);
+  const hasManglik = Boolean(mangalDosha?.result?.severityLabel && ![
+    "Insufficient data for Manglik assessment",
+    "No meaningful Manglik influence",
+  ].includes(mangalDosha.result.severityLabel));
   const marsHouse = p.Mars?.house || 1;
 
   const seventhSummary = seventhPlanets.length > 0
@@ -512,16 +502,14 @@ export function generateMarriagePillarNarrative(
 }
 
 // ── 3. TIMING & DASHAS (VIMSHOTTARI) NARRATIVE ──────────────────────────────
-export function generateTimingPillarNarrative(
-  chart: ChartData,
-  charaKarakas: Record<string, string> = {}
-): PillarNarrativeData {
+export function generateTimingPillarNarrative(chart: ChartData): PillarNarrativeData {
   const name = chart.name || "जातक";
   const p = chart.planets || {};
-  const activeMD = chart.dashas?.find((d) => d.active);
-  const activeAD = chart.antardasha?.find((d) => d.active);
-  const mdPlanet = activeMD?.planet || "Rahu";
-  const adPlanet = activeAD?.planet || "Jupiter";
+  const dashaResolution = resolveActiveDashaPeriods({ mahadashas: chart.dashas, antardashas: chart.antardasha, asOf: new Date() });
+  const activeMD = dashaResolution.mahadasha;
+  const activeAD = dashaResolution.antardasha;
+  const mdPlanet = activeMD?.planet || "Unavailable";
+  const adPlanet = activeAD?.planet || "Unavailable";
 
   const mdHouse = p[mdPlanet]?.house || 1;
   const adHouse = p[adPlanet]?.house || 1;
@@ -630,13 +618,18 @@ export function generateSpecsPillarNarrative(
   shadbala?: ShadbalaResult | null
 ): PillarNarrativeData {
   const name = chart.name || "जातक";
-  const p = chart.planets || {};
   const presentYogas = yogas.filter((y) => y.present);
   const rareYogas = presentYogas.filter((y) => y.rare);
   const totalYogaCount = presentYogas.length || 12;
 
   const topBenefic = presentYogas.filter((y) => !y.isDosha).slice(0, 3);
   const topBeneficNames = topBenefic.map(y => y.name).join(", ") || "शुभ राजयोग";
+  const shadbalaSummary = shadbala
+    ? ` षड्बल में ${shadbala.strongest} सबसे बलवान और ${shadbala.weakest} अपेक्षाकृत कमजोर हैं।`
+    : "";
+  const rareYogaSummary = rareYogas.length
+    ? ` दुर्लभ योग: ${rareYogas.slice(0, 3).map((y) => y.name).join(", ")}.`
+    : "";
 
   const chapters: PillarChapter[] = [
     {
@@ -644,7 +637,7 @@ export function generateSpecsPillarNarrative(
       title: "शास्त्रीय योगों का वास्तविक विज्ञान — सुप्त बीज बनाम जाग्रत वृक्ष",
       subtitle: "महर्षि पराशर का योगफल सिद्धांत: कब और कैसे फलित होते हैं कुंडली के योग?",
       icon: "🔬",
-      keyHighlight: `आपकी कुंडली में ${totalYogaCount} शास्त्रीय योग उपस्थित हैं — यह आपकी जन्म-कुंडली का अद्वितीय डीएनए है`,
+      keyHighlight: `आपकी कुंडली में ${totalYogaCount} शास्त्रीय योग उपस्थित हैं — यह आपकी जन्म-कुंडली का अद्वितीय डीएनए है।${rareYogaSummary}${shadbalaSummary}`,
       paragraphs: [
         `सामान्य ज्योतिष में लोग कुंडली में 'राजयोग' या 'धनयोग' का नाम सुनते ही यह उम्मीद करने लगते हैं कि हर दिन चमत्कार होगा। लेकिन महर्षि पराशर का 'योगफल सिद्धांत' (Yogaphala Siddhanta) यह सिखाता है कि कुंडली में उपस्थित योग वास्तव में 'भूमि में दबे हुए शक्तिशाली बीज' (Dormant Potential) की तरह होते हैं।`,
         `आपकी कुंडली में ${totalYogaCount} शास्त्रीय योगों की उपस्थिति यह सिद्ध करती है कि आपकी जन्म-कुंडली का आधार अत्यंत समृद्ध और विविधतापूर्ण है। लेकिन कोई भी बीज तब तक वृक्ष बनकर फल नहीं देता जब तक उसे तीन चीज़ें न मिलें: पहला, उपयुक्त ऋतु (ग्रह की महादशा); दूसरा, पानी और खाद (उपयुक्त अंतर्दशा); और तीसरा, अनुकूल मौसम का झोंका (गोचर का आकाशीय संरेखण)।`,

@@ -1,4 +1,5 @@
 import { buildAntarDasha, type ChartData } from "./calculations";
+import { resolveActiveDashaPeriods, resolveUniqueDashaPeriod } from "./dasha";
 
 // ── Classical Vedic — Planet × House upays (Hindi) ─────────────────────
 const LK_AMRIT_DATA: Record<string, Record<number, { upay: string[] }>> = {
@@ -432,10 +433,19 @@ export function calculateRemedies(chart: ChartData): RemedyResult {
   const planets = ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu"];
 
   // ── Active dasha planets ──────────────────────────────────────────
-  const activeMD = chart.dashas.find(d => d.active) || chart.dashas[0];
-  const activeAD = chart.antardasha.find(d => d.active) || chart.antardasha[0];
-  const pratyantardasha = activeAD ? buildAntarDasha(activeAD.planet, activeAD.start, activeAD.yrs, activeAD.fullStartMs) : [];
-  const activePD = pratyantardasha.find(d => d.active) || pratyantardasha[0];
+  const asOf = new Date();
+  const mdResolution = resolveActiveDashaPeriods({ mahadashas: chart.dashas, asOf });
+  const activeMD = mdResolution.mahadasha;
+  const antardashas = activeMD
+    ? buildAntarDasha(activeMD.planet, activeMD.start, activeMD.yrs, activeMD.fullStartMs, asOf.getTime())
+    : [];
+  const activeAD = activeMD
+    ? resolveActiveDashaPeriods({ mahadashas: [activeMD], antardashas, asOf }).antardasha
+    : undefined;
+  const pratyantardasha = activeAD
+    ? buildAntarDasha(activeAD.planet, activeAD.start, activeAD.yrs, activeAD.fullStartMs, asOf.getTime())
+    : [];
+  const activePD = resolveUniqueDashaPeriod(pratyantardasha, asOf);
   const dashaActivePlanet = activeMD?.planet || "";
   const antardashaActivePlanet = activeAD?.planet || "";
   const pratyantardashaActivePlanet = activePD?.planet || "";

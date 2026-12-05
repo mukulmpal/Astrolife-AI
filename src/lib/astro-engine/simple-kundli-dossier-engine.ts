@@ -18,6 +18,7 @@
 // ============================================================================
 
 import type { ChartData, PlanetData } from "./calculations";
+import { resolveActiveDashaPeriods } from "./dasha";
 import { NAKSHATRA_DATA } from "./nakshatra-data";
 import { calculateDivisional } from "./divisional";
 import { buildMangalDoshaInsight } from "./mangal-dosha-adapter";
@@ -139,21 +140,6 @@ const RASHIS_HINDI = [
   "मीन (Pisces)",
 ];
 
-const RASHIS_SHORT = [
-  "मेष",
-  "वृषभ",
-  "मिथुन",
-  "कर्क",
-  "सिंह",
-  "कन्या",
-  "तुला",
-  "वृश्चिक",
-  "धनु",
-  "मकर",
-  "कुंभ",
-  "मीन",
-];
-
 const RASHIS_NAMES = [
   "Aries",
   "Taurus",
@@ -251,7 +237,7 @@ function getSecretTimeClimate(moonNakshatraName: string, targetNakshatraName: st
 /**
  * Returns human outcome of Lagna and Lagnesh in house (1-12)
  */
-function getLagneshOutcome(lagnaNum: number, lagneshHouse: number, lagneshName: string): { lagnaTrait: string; houseOutcome: string } {
+function getLagneshOutcome(lagnaNum: number, lagneshHouse: number): { lagnaTrait: string; houseOutcome: string } {
   const lagnaTraits: Record<number, string> = {
     0: "मेष लग्न होने से आप स्वभाव से अत्यंत साहसी, निडर, ऊर्जावान, सीधे मुद्दे पर बात करने वाले और किसी भी नई पहल को तुरंत शुरू करने वाले हैं।",
     1: "वृषभ लग्न होने से आप स्वभाव से शांत, स्थिर, व्यावहारिक, सुरुचिपूर्ण और किसी भी काम को धैर्यपूर्वक अंजाम तक पहुँचाने वाले हैं।",
@@ -446,7 +432,7 @@ export function generateSimpleKundliDossierData(chart: ChartData): SimpleKundliD
   const lagneshData = chart.planets[lagnaLord];
   const lagneshHouse = lagneshData?.house ?? 1;
 
-  const { soulPlanet, careerPlanet, spousePlanet } = getSecretKarakas(chart.planets);
+  const { careerPlanet, spousePlanet } = getSecretKarakas(chart.planets);
 
   // ── SISTER ENGINE INTEGRATIONS (D-9 NAVAMSHA & MANGLIK INSIGHT) ──
   const divCharts = calculateDivisional(chart.planets as never, lagnaNum, chart.lagnaLon ?? 0);
@@ -454,7 +440,6 @@ export function generateSimpleKundliDossierData(chart: ChartData): SimpleKundliD
   const mangalInsight = buildMangalDoshaInsight(chart);
 
   const moon = chart.planets.Moon;
-  const moonHouse = moon ? moon.house : 1;
   const moonNakshatra = moon ? moon.nakshatra : "—";
   const sun = chart.planets.Sun;
   const mars = chart.planets.Mars;
@@ -470,7 +455,7 @@ export function generateSimpleKundliDossierData(chart: ChartData): SimpleKundliD
   const tenthLord = RASHI_LORDS[tenthSignNum];
   const tenthLordData = chart.planets[tenthLord];
   const planetsIn10th = Object.entries(chart.planets)
-    .filter(([_, p]) => p.house === 10)
+    .filter(([, p]) => p.house === 10)
     .map(([name, p]) => ({ name, ...p }));
 
   // 5th house & lord
@@ -579,7 +564,7 @@ export function generateSimpleKundliDossierData(chart: ChartData): SimpleKundliD
   // Vayu (2, 6, 10) -> Gemini, Libra, Aquarius
   // Jala (3, 7, 11) -> Cancer, Scorpio, Pisces
   let deskDirection = "उत्तर (North) अथवा पूर्व (East)";
-  let sleepDirection = "दक्षिण (South) अथवा पूर्व (East)";
+  const sleepDirection = "दक्षिण (South) अथवा पूर्व (East)";
   let vastuExplanation = "";
 
   if ([0, 4, 8].includes(lagnaNum)) {
@@ -604,25 +589,25 @@ export function generateSimpleKundliDossierData(chart: ChartData): SimpleKundliD
 
   // ── DYNAMIC 100% SHASTRIC MARRIAGE ENGINE (D-1 + D-9 NAVAMSHA + MANGLIK + JAIMINI) ──
   const seventhSignNum = (lagnaNum + 6) % 12;
-  const seventhRashiHindi = RASHIS_HINDI[seventhSignNum];
   const seventhLord = RASHI_LORDS[seventhSignNum];
   const seventhLordHindi = PLANET_NAMES_HINDI[seventhLord] || seventhLord;
   const seventhLordData = chart.planets[seventhLord];
   const seventhLordHouse = seventhLordData ? seventhLordData.house : 7;
-  const seventhLordDignity = seventhLordData?.dignity || "—";
   const planetsIn7th = Object.entries(chart.planets)
-    .filter(([_, pl]) => pl.house === 7)
+    .filter(([, pl]) => pl.house === 7)
     .map(([name, pl]) => ({ name, ...pl }));
 
   // D-9 Navamsha Marriage Indicators
-  const d9LagnaSign = d9?.lagna || chart.lagnaRashi || RASHI_NAMES[lagnaNum] || "Aries";
   const d9LagnaNum = typeof d9?.lagnaNum === "number" ? d9.lagnaNum : lagnaNum;
   const d9SeventhSignIndex = (d9LagnaNum + 6) % 12;
   const d9SeventhLord = RASHI_LORDS[d9SeventhSignIndex] || "Mars";
   const d9SeventhLordHindi = PLANET_NAMES_HINDI[d9SeventhLord] || d9SeventhLord;
 
   // Manglik Insight from sister engine
-  const hasManglik = Boolean(mangalInsight?.result?.hasDosha);
+  const hasManglik = Boolean(mangalInsight?.result?.severityLabel && ![
+    "Insufficient data for Manglik assessment",
+    "No meaningful Manglik influence",
+  ].includes(mangalInsight.result.severityLabel));
   const mangalSeverityLabel = mangalInsight?.result?.severityLabel || "सौम्य";
   const mangalProtection = mangalInsight?.result?.scores?.protection ?? 0;
   const marsHouse = mars?.house ?? 1;
@@ -742,29 +727,30 @@ export function generateSimpleKundliDossierData(chart: ChartData): SimpleKundliD
   }
 
   // Active Dashas
-  const activeMD = chart.dashas?.find((d) => d.active) || chart.dashas?.[0];
-  const activeAD = chart.antardasha?.find((d) => d.active) || chart.antardasha?.[0];
-  const mdPlanet = activeMD?.planet || "Mars";
+  const dashaResolution = resolveActiveDashaPeriods({ mahadashas: chart.dashas, antardashas: chart.antardasha, asOf: new Date() });
+  const activeMD = dashaResolution.mahadasha;
+  const activeAD = dashaResolution.antardasha;
+  const mdPlanet = activeMD?.planet || "Unavailable";
   const mdHindi = PLANET_NAMES_HINDI[mdPlanet] || mdPlanet;
-  const adPlanet = activeAD?.planet || "Saturn";
+  const adPlanet = activeAD?.planet || "Unavailable";
   const adHindi = PLANET_NAMES_HINDI[adPlanet] || adPlanet;
 
-  const mdStartYear = activeMD?.start ? new Date(activeMD.start).getFullYear() : 2023;
-  const mdEndYear = activeMD?.end ? new Date(activeMD.end).getFullYear() : 2030;
+  const mdStartYear = activeMD?.start ? new Date(activeMD.start).getFullYear() : "Unavailable";
+  const mdEndYear = activeMD?.end ? new Date(activeMD.end).getFullYear() : "Unavailable";
 
   const adStartFormatted = activeAD?.start
     ? new Date(activeAD.start).toLocaleDateString("hi-IN", { month: "long", year: "numeric" })
-    : "दिसंबर 2025";
+    : "Unavailable";
   const adEndFormatted = activeAD?.end
     ? new Date(activeAD.end).toLocaleDateString("hi-IN", { month: "long", year: "numeric" })
-    : "जनवरी 2027";
+    : "Unavailable";
 
   const adNakshatra = chart.planets[adPlanet]?.nakshatra || "";
   const timeClimateText = getSecretTimeClimate(moonNakshatra, adNakshatra);
 
   // Score candidate upcoming ADs to find the game-changer
-  const activeAdIndex = chart.antardasha?.findIndex((a) => a.active) ?? 0;
-  const remainingADs = (chart.antardasha || []).slice(activeAdIndex + 1);
+  const activeAdIndex = activeAD ? chart.antardasha?.indexOf(activeAD) ?? -1 : -1;
+  const remainingADs = activeAD && activeAdIndex >= 0 ? (chart.antardasha || []).slice(activeAdIndex + 1) : [];
 
   let bestAd = remainingADs[0];
   let bestScore = -100;
@@ -797,7 +783,7 @@ export function generateSimpleKundliDossierData(chart: ChartData): SimpleKundliD
     : "जनवरी 2028";
 
   // Lagna & Lagnesh outcome
-  const { lagnaTrait, houseOutcome } = getLagneshOutcome(lagnaNum, lagneshHouse, lagnaLord);
+  const { lagnaTrait, houseOutcome } = getLagneshOutcome(lagnaNum, lagneshHouse);
 
   // ── DYNAMIC MASTER RAJYOGAS DETECTION (NO HARDCODING) ──
   const masterRajyogas: MasterYogaItem[] = [];
@@ -916,7 +902,7 @@ export function generateSimpleKundliDossierData(chart: ChartData): SimpleKundliD
   }
 
   // 7. Neechabhanga Raja Yoga
-  const debEntry = Object.entries(chart.planets).find(([_, p]) => p.dignity === "Debilitated");
+  const debEntry = Object.entries(chart.planets).find(([, p]) => p.dignity === "Debilitated");
   const debPlanetName = debEntry ? (PLANET_NAMES_HINDI[debEntry[0]] || debEntry[0]) : "";
   if (debEntry) {
     masterRajyogas.push({

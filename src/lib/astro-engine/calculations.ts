@@ -1,4 +1,4 @@
-import { getAntardashas, type DashaLord, type DashaPeriod } from "./dasha";
+import { getAntardashas, resolveActiveDashaPeriods, type DashaLord, type DashaPeriod } from "./dasha";
 import { classifyZodiacPada } from "./zodiac-pada";
 // ============================================================
 // ASTROLIFE CALCULATION ENGINE v3.0
@@ -511,7 +511,7 @@ export function buildDashaSeq(moonLon: number, dob: string, tob: string, tz = 5.
   return seq;
 }
 
-export function buildAntarDasha(md_planet: string, mdStart: Date, mdYrs: number, fullStartMs?: number): DashaEntry[] {
+export function buildAntarDasha(md_planet: string, mdStart: Date, mdYrs: number, fullStartMs?: number, atMs = Date.now()): DashaEntry[] {
   const startMs = new Date(mdStart).getTime();
   const endMs = Math.trunc(startMs + mdYrs * 365.25 * 24 * 3600 * 1000);
   const period: DashaPeriod = {
@@ -525,7 +525,7 @@ export function buildAntarDasha(md_planet: string, mdStart: Date, mdYrs: number,
     daysRemaining: 0,
     ...(fullStartMs !== undefined ? { fullStartMs, fullEndMs: endMs } : {}),
   };
-  return getAntardashas(period).map((ad) => ({
+  return getAntardashas(period, atMs).map((ad) => ({
     planet: ad.lord,
     start: ad.startDate,
     end: ad.endDate,
@@ -712,8 +712,11 @@ export function calculateChart(
 
   // Build Dasha sequence (timezone-accurate UTC anchor)
   const dashas    = buildDashaSeq(rawPlanets.Moon, dob, tob, tz);
-  const activeMD  = dashas.find(d => d.active) || dashas[0];
-  const antardasha = buildAntarDasha(activeMD.planet, activeMD.start, activeMD.yrs, getMahadashaFullStart(activeMD));
+  const asOfMs = Date.now();
+  const activeMD = resolveActiveDashaPeriods({ mahadashas: dashas, asOf: asOfMs }).mahadasha;
+  const antardasha = activeMD
+    ? buildAntarDasha(activeMD.planet, activeMD.start, activeMD.yrs, getMahadashaFullStart(activeMD), asOfMs)
+    : [];
 
   // Provenance & Lunar Boundary checks
   const timeScaleInfo = buildTimeScaleProvenance(jd);

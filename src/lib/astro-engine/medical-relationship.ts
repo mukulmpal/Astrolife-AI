@@ -6,8 +6,8 @@
 //             Future Transit Window Scanning, Medical Safe Tone
 // ============================================================
 
-import { type ChartData, type PlanetData, computePlanets, getJD } from "./calculations";
-import { getCurrentDashaHierarchy5Levels, getNakshatraFromLongitude, NAVTARA } from "./dasha";
+import { type ChartData, computePlanets, getJD } from "./calculations";
+import { getCurrentDashaHierarchy5Levels, getNakshatraFromLongitude, NAVTARA, resolveActiveDashaPeriods } from "./dasha";
 
 export type FamilyMemberKey =
   | "Self"
@@ -185,31 +185,6 @@ const SIGN_LORDS: Record<number, string> = {
   8: "Jupiter", 9: "Saturn", 10: "Saturn", 11: "Jupiter",
 };
 
-// House Signification map from chart (Ruler + Occupant)
-function buildSignificationMap(chart: ChartData): Record<string, number[]> {
-  const result: Record<string, number[]> = {};
-  const lagnaNum = chart.lagnaNum;
-  const planets = chart.planets;
-
-  const PLANET_NAMES = ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu"];
-  PLANET_NAMES.forEach(p => {
-    const houses = new Set<number>();
-    if (planets[p]) {
-      houses.add(planets[p].house);
-    }
-    // Rulerships
-    for (let h = 1; h <= 12; h++) {
-      const sNum = (lagnaNum + (h - 1)) % 12;
-      if (SIGN_LORDS[sNum] === p) {
-        houses.add(h);
-      }
-    }
-    result[p] = Array.from(houses).sort((a, b) => a - b);
-  });
-
-  return result;
-}
-
 // ── Core Relationship Health Scanner ───────────────────────────────────
 export function scanFamilyMemberHealth(
   chart: ChartData,
@@ -219,12 +194,11 @@ export function scanFamilyMemberHealth(
 ): FamilyMedicalScanResult {
   const config = FAMILY_RELATIONSHIPS[memberKey] || FAMILY_RELATIONSHIPS.Self;
   const derived = calculateDerivedHouses(config.primaryHouse);
-  const significations = buildSignificationMap(chart);
   const planets = chart.planets;
 
   // Active Dasha with full 3-level calculation
-  let mdPlanet = "Mars";
-  let adPlanet = "Mars";
+  let mdPlanet = "Unavailable";
+  let adPlanet = "Unavailable";
   let pdPlanet: string | undefined = undefined;
 
   try {
@@ -235,10 +209,9 @@ export function scanFamilyMemberHealth(
     adPlanet = dHierarchy.antardasha.lord;
     pdPlanet = dHierarchy.pratyantardasha.lord;
   } catch {
-    const activeMD = chart.dashas?.find(d => d.start <= targetDate && d.end > targetDate);
-    const activeAD = chart.antardasha?.find(d => d.start <= targetDate && d.end > targetDate);
-    mdPlanet = activeMD?.planet || "Moon";
-    adPlanet = activeAD?.planet || "Mars";
+    const dashaResolution = resolveActiveDashaPeriods({ mahadashas: chart.dashas, antardashas: chart.antardasha, asOf: targetDate });
+    mdPlanet = dashaResolution.mahadasha?.planet || "Unavailable";
+    adPlanet = dashaResolution.antardasha?.planet || "Unavailable";
   }
 
   // Active Transits: use provided overrides or compute accurate sidereal transits for targetDate
@@ -280,7 +253,6 @@ export function scanFamilyMemberHealth(
   const vyayaLord = getLordOfHouse(derived["12"]);
 
   let hasDualMarakaActive = false;
-  let hasSingleMarakaActive = false;
   let has12HActive = false;
 
   // Layer 1: Dasha Significations (MD, AD, PD) with Marakesh Priority
@@ -309,7 +281,6 @@ export function scanFamilyMemberHealth(
         targetHouses: [derived["2"], derived["7"]],
       });
     } else if (isSingle) {
-      hasSingleMarakaActive = true;
       const pts = lord === vyayaLord ? Math.round(10 * weightMul) : Math.round(WEIGHTS.maraka_single_md * weightMul);
       hits.push({
         relationship: config.name,
@@ -466,7 +437,6 @@ export function scanFamilyMemberHealth(
   // Layer 4: Father Clinical Research Hypotheses
   if (config.name === "Father") {
     const marsPos = activeTransits["Mars"];
-    const rahuPos = activeTransits["Rahu"];
     const mercPos = activeTransits["Mercury"];
     const satPos = activeTransits["Saturn"];
 

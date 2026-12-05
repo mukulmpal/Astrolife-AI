@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useMemo } from "react";
 import { calculatePanchang, type PanchangResult } from "@/lib/astro-engine/panchang";
 import { useUserChart } from "@/lib/user-chart";
+import { useCurrentMinute } from "@/hooks/use-current-minute";
 
 export interface DailyPanchangWidgetProps {
   compact?: boolean;
@@ -36,25 +37,22 @@ function isTimeBetween(nowStr: string, startStr: string, endStr: string): boolea
 
 export function DailyPanchangWidget({ compact = false, className = "" }: DailyPanchangWidgetProps) {
   const { chart } = useUserChart();
-  const [panchang, setPanchang] = useState<PanchangResult | null>(null);
-  const [currentTimeStr, setCurrentTimeStr] = useState<string>("");
-  const [showDetails, setShowDetails] = useState(!compact);
-
-  useEffect(() => {
+  const nowMs = useCurrentMinute();
+  const panchang = useMemo<PanchangResult | null>(() => {
+    if (!nowMs) return null;
     try {
-      const now = new Date();
-      const tz = 5.5; // Default Indian Standard Time or chart tz
       const location = chart ? { lat: chart.lat, lon: chart.lon } : { lat: 28.6139, lon: 77.209 };
-      const res = calculatePanchang(now, tz, location);
-      setPanchang(res);
-
-      const hours = String(now.getHours()).padStart(2, "0");
-      const minutes = String(now.getMinutes()).padStart(2, "0");
-      setCurrentTimeStr(`${hours}:${minutes}`);
+      const tz = typeof chart?.tz === "number" ? chart.tz : 5.5;
+      return calculatePanchang(new Date(nowMs), tz, location);
     } catch (err) {
       console.warn("Daily Panchang calculation failed:", err);
+      return null;
     }
-  }, [chart]);
+  }, [chart, nowMs]);
+  const currentTimeStr = nowMs
+    ? new Date(nowMs).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false })
+    : "";
+  const [showDetails, setShowDetails] = useState(!compact);
 
   // Compute Navtara if user chart has Moon nakshatra
   const navtaraInsight = useMemo(() => {

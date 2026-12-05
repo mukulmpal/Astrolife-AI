@@ -11,6 +11,7 @@
 // ============================================================================
 
 import type { ChartData } from "../calculations";
+import { resolveActiveDashaPeriods } from "../dasha";
 import type { LineageKarmaResult } from "./types";
 
 export function generateLineageNarrative(
@@ -21,9 +22,6 @@ export function generateLineageNarrative(
   html: string;
 } {
   const name = result.nativeName || chart?.name || "Seeker";
-  const btrConfidence = result.btrConfidence || "High";
-  const birthTime = chart?.tob || "Not recorded";
-  const birthPlace = chart?.city || "Not recorded";
   const lagnaRashi = chart?.lagnaRashi || "Ascendant";
 
   // Planetary house positions
@@ -38,25 +36,16 @@ export function generateLineageNarrative(
   const moonSign = p.Moon?.sign || "";
   const saturnH = p.Saturn?.house || 7;
   const saturnSign = p.Saturn?.sign || "";
-  const jupH = p.Jupiter?.house || 3;
-  const jupSign = p.Jupiter?.sign || "";
-  const mercH = p.Mercury?.house || 9;
-  const mercSign = p.Mercury?.sign || "";
   const marsH = p.Mars?.house || 12;
-  const marsSign = p.Mars?.sign || "";
-  const venusH = p.Venus?.house || 10;
-  const venusSign = p.Venus?.sign || "";
 
   // Active Dasha identification
-  const now = new Date();
-  const activeMD =
-    chart?.dashas?.find((d) => d.active) ||
-    chart?.dashas?.find((d) => new Date(d.start) <= now && now < new Date(d.end)) ||
-    chart?.dashas?.[0];
-  const activeAD =
-    chart?.antardasha?.find((d) => d.active) ||
-    chart?.antardasha?.find((d) => new Date(d.start) <= now && now < new Date(d.end)) ||
-    chart?.antardasha?.[0];
+  const dashaResolution = resolveActiveDashaPeriods({
+    mahadashas: chart?.dashas,
+    antardashas: chart?.antardasha,
+    asOf: new Date(),
+  });
+  const activeMD = dashaResolution.mahadasha;
+  const activeAD = dashaResolution.antardasha;
 
   const currentDashaStr = activeMD
     ? `${activeMD.planet} Mahadasha${activeAD ? ` – ${activeAD.planet} Antardasha` : ""}`
@@ -182,7 +171,7 @@ ${name}, आपके जीवन में पारिवारिक जि�
   }
 
   // ── 5. CURRENT DASHA MEANING ──────────────────────────────────────────────
-  const dashaLord = activeMD?.planet || "Rahu";
+  const dashaLord = activeMD?.planet || "Unavailable";
   let dashaLifeTheme = "व्यक्तिगत पहचान, करियर और भविष्य की नई दिशा को व्यवस्थित करने";
   if (["Rahu", "Ketu"].includes(dashaLord)) {
     dashaLifeTheme = "पारिवारिक संस्कारों की समीक्षा करने, पुरानी सीमाओं को लांघने और नए रास्ते खोजने";

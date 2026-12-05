@@ -301,7 +301,7 @@ describe("Lal Kitab Classical Axioms & Safety Engine Audit", () => {
   });
 
   it("17. Deep Dynamic Annual Prediction Synthesis: Tailored to Varsheshwar, House triggers, and Remedies", () => {
-    const res = calculateLalKitab(cleanPlanets, "1990-05-15", 1, undefined, "2021-06-01");
+    const res = calculateLalKitab(cleanPlanets, "1990-05-15", 1, new Date("2021-06-01"));
     const pred = res.varshphal.annualPrediction;
 
     assert.ok(pred.headline.length > 50, "Headline must be rich and descriptive");

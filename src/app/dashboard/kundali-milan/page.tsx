@@ -1967,7 +1967,7 @@ export default function KundaliMilanPage() {
             </div>
 
             <div style={{ fontSize: 13, color: "#B8860B", fontWeight: 700, background: "rgba(184,134,11,0.08)", border: "1px solid rgba(184,134,11,0.25)", borderRadius: 10, padding: "12px 20px", display: "inline-block" }}>
-              👉 ऊपर दिए गए <strong>"📂 सेव की गई कुंडलियां"</strong> से वर और कन्या दोनों की प्रोफाइल चुनें, या नीचे पार्टनर का जन्म विवरण दर्ज करें।
+              👉 ऊपर दिए गए <strong>&quot;📂 सेव की गई कुंडलियां&quot;</strong> से वर और कन्या दोनों की प्रोफाइल चुनें, या नीचे पार्टनर का जन्म विवरण दर्ज करें।
             </div>
           </div>
         )

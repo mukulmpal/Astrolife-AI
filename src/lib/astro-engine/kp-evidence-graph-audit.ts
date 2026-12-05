@@ -29,11 +29,8 @@
 
 import { calculateChart, type ChartData } from "./calculations";
 import { runKPEngine, type KPEngineResult } from "./kp";
-import { KP_EVENT_RULE_REGISTRY, type KPEventRule, type EpistemologicalStatus } from "./kp-rule-registry";
-import type {
-  KPConflictFinding,
-  KPPredictiveSynthesisResult,
-} from "./kp-conflict-resolver";
+import { KP_EVENT_RULE_REGISTRY, type EpistemologicalStatus } from "./kp-rule-registry";
+import type { KPConflictFinding } from "./kp-conflict-resolver";
 
 // ── Types & Contracts ────────────────────────────────────────────────────────
 
@@ -287,7 +284,7 @@ export function build14PointEvidenceTrace(
     dataPayload: {
       transitState: transitConfirmation?.state ?? "TRANSIT_NEUTRAL",
       primaryActivePointsCount: transitConfirmation?.primaryActivePoints?.length ?? 0,
-      activePoints: (transitConfirmation?.primaryActivePoints ?? []).map((tp: any) => ({
+      activePoints: (transitConfirmation?.primaryActivePoints ?? []).map((tp) => ({
         planet: tp.transitPlanet,
         motion: tp.motion,
         starLord: tp.starLord,

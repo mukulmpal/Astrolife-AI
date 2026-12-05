@@ -5,3 +5,4 @@ archive/
 backups/
 untitled folder/
 *.log
+.logs/

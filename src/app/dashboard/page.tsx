@@ -9,7 +9,6 @@ import { calculatePanchang } from "@/lib/astro-engine/panchang";
 import { calculateEventRadarReport } from "@/lib/astro-engine/event-radar";
 import { calculateTransitReport, type PlanetName } from "@/lib/astro-engine/transits";
 import { calculateDivisional, type DivChart, type DivPlanet } from "@/lib/astro-engine/divisional";
-import { checkSupabaseHealth, isSupabaseReady, type DbHealthItem } from "@/lib/db-health";
 import { useUserChart, saveChartToAccount, saveCurrentChart } from "@/lib/user-chart";
 import { getAccountAiUsageStatus, getFreeMonthlyAiLimit } from "@/lib/usage";
 import { isEliteEmail, resolveTrustedUserTier } from "@/lib/access";
@@ -23,7 +22,7 @@ import { CorePlanetRemediesDossier } from "@/components/remedies/CorePlanetRemed
 import { LiveMuhurtaAlert } from "@/components/panchang/LiveMuhurtaAlert";
 import { DashaProgressCapsule } from "@/components/dasha/DashaProgressCapsule";
 import { runKPEngine } from "@/lib/astro-engine/kp";
-import { computeNatalOuterPlanets, computeD9OuterPlanets, type OuterPlanetKey } from "@/lib/astro-engine/outer-planets-engine";
+import { computeNatalOuterPlanets, computeD9OuterPlanets, type OuterPlanetKey, type OuterPlanetPositionData } from "@/lib/astro-engine/outer-planets-engine";
 import OuterPlanetsDossierCard from "@/components/charts/OuterPlanetsDossierCard";
 import ProUpgradePromptModal from "@/components/charts/ProUpgradePromptModal";
 import { isFullAccessEnabled } from "@/lib/access";
@@ -231,7 +230,7 @@ function CompactNorthChart({
   mode?: "rashi" | "chalit" | "kp";
   kpCusps?: Array<{ house: number; degreeText: string; subLord: string; sign: string }>;
   planetSubLords?: Record<string, string>;
-  outerPlanets?: Record<string, any>;
+  outerPlanets?: Record<string, OuterPlanetPositionData & { currentHouse?: number; houseNum?: number; rashiNum?: number; isRetrograde?: boolean }>;
   activeOuterPlanets?: OuterPlanetKey[];
 }) {
   const S = 300;
@@ -265,17 +264,19 @@ function CompactNorthChart({
       const keyEnum: OuterPlanetKey = primaryKey === "INDRA" ? "URANUS" : primaryKey === "VARUN" ? "NEPTUNE" : "PLUTO";
       if (!enabledKeys.includes(keyEnum)) return;
 
-      const pHouse = pData.house || pData.currentHouse || pData.houseNum;
-      if (pHouse >= 1 && pHouse <= 12) {
+      const pHouse = pData.house ?? pData.currentHouse ?? pData.houseNum;
+      if (pHouse !== undefined && pHouse >= 1 && pHouse <= 12) {
         const hindi = primaryKey;
         pByH[pHouse].push({
           planet: hindi,
+          icon: primaryKey === "INDRA" ? "♅" : primaryKey === "VARUN" ? "♆" : "♇",
           house: pHouse,
-          sign: pData.sign || pData.rashi || "",
-          rashiNum: pData.rashiNum ?? (pData.signNum ?? 0),
-          degree: pData.degree ?? (pData.degInSign ?? 0),
+          sign: String(pData.sign || pData.rashi || ""),
+          signNum: pData.rashiNum ?? (pData.signNum ?? 0),
           color: primaryKey === "INDRA" ? "#0284c7" : primaryKey === "VARUN" ? "#2563eb" : "#7c3aed",
           retrograde: Boolean(pData.retrograde || pData.isRetrograde),
+          dignity: "—",
+          inLagna: pHouse === 1,
         });
       }
     });
@@ -368,7 +369,6 @@ export default function Dashboard() {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [aiQuestionsLeft, setAiQuestionsLeft] = useState("0");
-  const [dbHealth, setDbHealth] = useState<DbHealthItem[]>([]);
   const [time, setTime] = useState(new Date());
   const [activeTab, setActiveTab] = useState("overview");
   const [chartForm, setChartForm] = useState(getInitialChartForm);
@@ -458,18 +458,12 @@ export default function Dashboard() {
 
     loadDashboardState();
     const healthTimer = setTimeout(() => {
-      checkSupabaseHealth().then(setDbHealth).catch(() => {});
     }, 2500);
 
     // If we auto-built a chart from URL params, persist it to the account
     // (logged-in users) and strip the params so a refresh stays clean.
     if (autoChart) {
       saveChartToAccount(autoChart, { replacePrimary: true })
-        .then((res) => {
-          if (!res?.ok && res?.error) {
-            console.warn("Auto-save primary chart notice:", res.error);
-          }
-        })
         .catch((err) => {
           console.error("Auto-save primary chart error:", err);
         });
@@ -500,8 +494,8 @@ export default function Dashboard() {
     [chart]
   );
 
-  const activeDasha = chart.dashas?.find((entry: any) => entry.active) || chart.dashas?.[0] || fallbackDasha;
-  const activeAntardasha = chart.antardasha?.find((entry: any) => entry.active) || chart.antardasha?.[0] || null;
+  const activeDasha = chart.dashas?.find((entry) => entry.active) || chart.dashas?.[0] || fallbackDasha;
+  const activeAntardasha = chart.antardasha?.find((entry) => entry.active) || chart.antardasha?.[0] || null;
   const strongestArea = [...(destiny.areas ?? [])].sort((a, b) => b.score - a.score)[0] || fallbackArea;
   const weakestArea = [...(destiny.areas ?? [])].sort((a, b) => a.score - b.score)[0] || fallbackArea;
   const plan = profile?.subscription_tier && profile.subscription_tier !== "free"
@@ -511,8 +505,6 @@ export default function Dashboard() {
   const aiQuestionsChange = plan === "FREE"
     ? `${getFreeMonthlyAiLimit()} free / month`
     : `${plan} plan active`;
-  const dbReady = isSupabaseReady(dbHealth);
-  const pendingDbTables = dbHealth.filter((item) => item.status !== "ready");
 
   const planetCards = useMemo(() => {
     const lagnaNorm = ((chart.lagnaLon % 360) + 360) % 360;
@@ -671,8 +663,8 @@ export default function Dashboard() {
 
     const natalLons: Record<string, number> = {};
     for (const [pName, pData] of Object.entries(chart.planets || {})) {
-      if ((pData as any).lon !== undefined) {
-        natalLons[pName] = (pData as any).lon;
+      if (pData.lon !== undefined) {
+        natalLons[pName] = pData.lon;
       } else if (pData.degree !== undefined && pData.signNum !== undefined) {
         natalLons[pName] = pData.signNum * 30 + pData.degree;
       }
@@ -735,10 +727,11 @@ export default function Dashboard() {
     const chalitChart: DivChart = {
       key: "Chalit",
       name: "Nirayana Bhava Chalit",
-      division: 1,
+      purpose: "KP-adjusted house placements",
       lagnaNum: chart.lagnaNum,
-      lagnaLon: chart.lagnaLon,
+      lagna: d1.lagna,
       planets: chalitPlanets,
+      keyInsight: "Planet houses are aligned to KP bhava cusps.",
     };
 
     // KP Cuspal Chart
@@ -752,10 +745,11 @@ export default function Dashboard() {
     const kpChart: DivChart = {
       key: "KP",
       name: "KP Cuspal Chart",
-      division: 1,
+      purpose: "KP cusp-based planetary house placements",
       lagnaNum: chart.lagnaNum,
-      lagnaLon: chart.lagnaLon,
+      lagna: d1.lagna,
       planets: kpPlanets,
+      keyInsight: "Planet houses are aligned to KP bhava cusps.",
     };
 
     const byHouse = (layer: DivChart) =>
@@ -786,7 +780,6 @@ export default function Dashboard() {
   return (
     <>
       <style>{`
-        *,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
         html{-webkit-overflow-scrolling:touch;overscroll-behavior:none!important;overscroll-behavior-y:none!important}
         body{background:#FAF7F2;color:#1A1A1A;font-family:var(--font-outfit),'Outfit',sans-serif;min-height:100dvh;-webkit-font-smoothing:antialiased;overscroll-behavior:none!important;overscroll-behavior-y:none!important}
         .serif{font-family:var(--font-cormorant),'Cormorant Garamond',Georgia,serif}

@@ -3,7 +3,8 @@
 // Synthesizes the active Dasha Lord's Nakshatra, native's psychological blueprint,
 // karmic trap warnings, and house-trikona elemental vehicles.
 
-import type { ChartData, PlanetData } from "./calculations";
+import { buildAntarDasha, getMahadashaFullStart, type ChartData, type PlanetData } from "./calculations";
+import { resolveActiveDashaPeriods } from "./dasha";
 import {
   getHumanNakshatraGuideByName,
   type HumanNakshatraGuide,
@@ -71,9 +72,19 @@ export function evaluateNakshatraRemedyDossier(
   if (!chart || !chart.planets) return null;
 
   // 1. Identify Active Mahadasha & Antardasha Lord
-  const activeMD = chart.dashas?.find((d) => d.active) ?? chart.dashas?.[0];
-  const activeAD = chart.antardasha?.find((a) => a.active);
-  const dashaLordName = activeMD?.planet || "Jupiter";
+  const asOf = new Date();
+  const mdResolution = resolveActiveDashaPeriods({ mahadashas: chart.dashas, asOf });
+  const activeMD = mdResolution.mahadasha;
+  if (!activeMD || !Number.isFinite(activeMD.yrs) || activeMD.yrs <= 0) return null;
+  let activeADs;
+  try {
+    activeADs = buildAntarDasha(activeMD.planet, new Date(activeMD.start), activeMD.yrs, getMahadashaFullStart(activeMD), asOf.getTime());
+  } catch {
+    return null;
+  }
+  const dashaResolution = resolveActiveDashaPeriods({ mahadashas: [activeMD], antardashas: activeADs, asOf });
+  const activeAD = dashaResolution.antardasha;
+  const dashaLordName = activeMD.planet;
 
   // 2. Locate Dasha Lord in Natal Chart
   const dashaPlanetData: PlanetData | undefined = chart.planets[dashaLordName];
@@ -115,7 +126,6 @@ export function evaluateNakshatraRemedyDossier(
 
   // 5. Compose the 5-Paragraph Narrative
   const starName = nakshatraGuide?.name || nakshatraName;
-  const archetypeTitle = nakshatraGuide?.archetypeTitle || `${starName} Energy`;
 
   const section1 = nakshatraGuide
     ? `Aapka vartamaan jeevan is waqt ${dashaLordName} grah ki dasha ke chalte "${starName} Nakshatra" ki divya urja se prabhavit hai. ${nakshatraGuide.personalityStoryHinglish}`

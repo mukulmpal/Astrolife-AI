@@ -2,7 +2,7 @@ import fs from "fs";
 import path from "path";
 import puppeteer from "puppeteer-core"; // we'll use puppeteer to render markdown as HTML for PDF simplicity
 import { calculateChart } from "../src/lib/astro-engine/calculations";
-import { generateSimpleKundliDossierMarkdown } from "../src/lib/report/simple-kundli-dossier-generator"; // assumed existent
+import { generateSimpleKundliDossierMarkdown } from "../src/lib/astro-engine/simple-kundli-dossier-engine";
 
 interface TestProfile {
   slug: string;
@@ -38,7 +38,7 @@ async function generate() {
     const markdown = generateSimpleKundliDossierMarkdown(chart);
     const html = `<html><body><pre style="font-family:Arial,Helvetica,sans-serif; font-size:12px; white-space:pre-wrap;">${markdown.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</pre></body></html>`;
     const page = await browser.newPage();
-    await page.setContent(html, { waitUntil: "networkidle0" });
+    await page.setContent(html, { waitUntil: "load" });
     const pdf = await page.pdf({ format: "A4", printBackground: true, margin: { top: 20, bottom: 20, left: 20, right: 20 } });
     await page.close();
     const outPath = path.join(BASE_DIR, p.slug, `${p.slug}-Simple-Kundli.pdf`);

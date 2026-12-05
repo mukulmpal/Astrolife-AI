@@ -13,7 +13,6 @@ import {
 } from "../trika-remedies-engine";
 import {
   calculateQueryGPSAnalysis,
-  MASTER_CORE_QUERIES,
 } from "../gps-query-engine";
 import {
   auditKitchenMicroGrid,
@@ -190,7 +189,7 @@ describe("Micro-Vastu Auditor & Emergency Medical Guard", () => {
         { name: "Venus", nakshatra: 27, nakshatraName: "Revati" },
       ],
     };
-    const mockDossier: any = {
+    const mockDossier = {
       killerHits180: [
         { sourceName: "Venus", targetName: "Ascendant", angle: 180, hitDef: { name: "180° Killer Hit" } },
       ],

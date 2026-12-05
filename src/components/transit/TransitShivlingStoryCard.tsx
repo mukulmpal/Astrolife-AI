@@ -8,17 +8,13 @@ import {
 } from "@/lib/astro-engine/transit-nakshatra-remedies";
 import {
   Sparkles,
-  HeartHandshake,
   AlertTriangle,
-  Flame,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
   Sprout,
   Apple,
-  HandCoins,
   ShieldAlert,
-  Compass,
 } from "lucide-react";
 
 interface TransitShivlingStoryCardProps {

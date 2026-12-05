@@ -3,7 +3,7 @@
 // Unifies ALL 13+ Astrological & Esoteric Engines into a single, structured,
 // evidence-rich context payload for LLM prompts.
 
-import type { ChartData } from "../astro-engine/calculations";
+import type { ChartData, PlanetData } from "../astro-engine/calculations";
 import { runNavtaraIntelligence } from "../astro-engine/navtara-engine";
 import { resolvePlanetTattvaRemedy } from "../astro-engine/navtara-remedies";
 import { buildNakshatraRemedyLlmPromptBlock } from "../astro-engine/nakshatra-remedy-engine";
@@ -29,8 +29,7 @@ import { evaluateMarriageIntelligence } from "../astro-engine/marriage-intellige
 import { detectConditionalDashas } from "../astro-engine/marriage-timing-kn-rao";
 import { evaluateCorePlanetRemedy, getMoonSharingGuide, resolveContextualRemedies } from "../astro-engine/core-planet-remedies";
 import { buildMasterTransitRadarDossier } from "../astro-engine/property-transit-predictor";
-import type { DashaLord } from "../astro-engine/dasha";
-import { evaluateVargaCrossDignity, evaluateExaltedInMKS, evaluateWhoseProblemIsIt } from "../astro-engine/d1-vs-varga-dignity";
+import { evaluateVargaCrossDignity, evaluateExaltedInMKS, evaluateWhoseProblemIsIt, type VargaDignity } from "../astro-engine/d1-vs-varga-dignity";
 import { evaluateFunctionalDebilityGemstoneGuard, evaluateNadiDebilityPeak } from "../astro-engine/functional-debility-guard";
 import { evaluateKetuSynergy } from "../astro-engine/ketu-synergy-circuit";
 import { evaluateTwelfthHouseIntelligence } from "../astro-engine/twelfth-house-intelligence";
@@ -301,12 +300,7 @@ ${varshInfo ? `- Annual Varshphal: ${varshInfo}` : ""}`);
       ? `Active Chara Dasha: ${jaimini.currentDasha.sign} (${jaimini.currentDasha.startDate.getFullYear()} - ${jaimini.currentDasha.endDate.getFullYear()}) [${jaimini.direction} Sequence]${jaimini.activeAD ? ` · Antardasha: ${jaimini.activeAD.adSign}` : ""}`
       : "Chara Dasha: Pending";
 
-    const jaiminiYogas = jaimini.rajaYogas.length > 0
-      ? jaimini.rajaYogas.map((y) => `${y.name} (${y.strength}): ${y.description}`).join("; ")
-      : "None";
-
     const gk = jaimini.gkAnalysis;
-    const bk = jaimini.bkAnalysis;
     const bkSub = jaimini.bkSubconscious;
     const mk = jaimini.mkEducation;
     const pk = jaimini.pkPurvaPunya;
@@ -630,9 +624,9 @@ ${varshInfo ? `- Annual Varshphal: ${varshInfo}` : ""}`);
 
   // ── 14B. TRIKA BHAVA MATRIX & SACRED MITIGATION (6TH, 8TH, 12TH DUSTHANAS) ───
   try {
-    const p6 = Object.values(chart.planets).find(p => p.house === 6)?.name;
-    const p8 = Object.values(chart.planets).find(p => p.house === 8)?.name;
-    const p12 = Object.values(chart.planets).find(p => p.house === 12)?.name;
+    const p6 = Object.entries(chart.planets).find(([, p]) => p.house === 6)?.[0];
+    const p8 = Object.entries(chart.planets).find(([, p]) => p.house === 8)?.[0];
+    const p12 = Object.entries(chart.planets).find(([, p]) => p.house === 12)?.[0];
     const trika = getTrikaBhavaRemedyAnalysis({
       house6Planet: p6,
       house8Planet: p8,
@@ -873,8 +867,15 @@ ${vedhaAlerts ? `- Active Gochar Vedha Signals:\n  ✦ ${vedhaAlerts}` : ""}`);
     for (const p of keyPlanets) {
       const pD1 = chart.planets[p];
       if (!pD1) continue;
-      const d1Dignity = (pD1.dignity?.charAt(0).toUpperCase() + (pD1.dignity?.slice(1) || "")) as any;
-      const pD9Dignity = ((pD1 as any).d9Dignity || (d1Dignity === "Exalted" ? "Debilitated" : "Neutral")) as any;
+      const toVargaDignity = (value: string | undefined): VargaDignity => {
+        const normalized = value ? `${value.charAt(0).toUpperCase()}${value.slice(1).toLowerCase()}` : "";
+        return ["Exalted", "Own", "Friendly", "Neutral", "Enemy", "Debilitated"].find(
+          (dignity) => dignity === normalized
+        ) as VargaDignity | undefined ?? "Neutral";
+      };
+      const d1Dignity = toVargaDignity(pD1.dignity);
+      const d9Value = (pD1 as PlanetData & { d9Dignity?: string }).d9Dignity;
+      const pD9Dignity = toVargaDignity(d9Value || (d1Dignity === "Exalted" ? "Debilitated" : "Neutral"));
 
       const cross = evaluateVargaCrossDignity({
         planet: p,
@@ -1152,7 +1153,7 @@ ${outerLines}`);
   try {
     const goals = evaluateAllGoalActivations(chart);
     const goalLines = [
-      goals.foreign_travel ? `✦ Foreign Travel (3-9-12): ${goals.foreign_travel.shastricVerdictHi} [${goals.foreign_travel.negationHouseWarning.warningHi}]` : null,
+      goals.foreign_travel ? `✦ Foreign Travel (3-9-12): ${goals.foreign_travel.shastricVerdictHi} [${goals.foreign_travel.negationHouseWarning?.warningHi ?? "11th-house negation check unavailable"}]` : null,
       goals.property_purchase ? `✦ Property Purchase (4-11): ${goals.property_purchase.shastricVerdictHi}` : null,
       goals.partnership_risk_audit ? `✦ Partnership Risk (7-8): ${goals.partnership_risk_audit.shastricVerdictHi}` : null,
       goals.lagna_mandatory_shield ? `✦ Lagna Vitality Shield: ${goals.lagna_mandatory_shield.shastricVerdictHi}` : null,
@@ -1213,7 +1214,7 @@ ${goalLines}`);
     const lat = chart.lat ?? 28.6139;
     const lon = chart.lon ?? 77.2090;
     const tz = chart.tz ?? 5.5;
-    const prashna = calculatePrashna("Current seeker consultation", "general", lat, lon, tz, new Date());
+    const prashna = calculatePrashna("Current seeker consultation", "general", lat, lon, tz);
 
     sections.push(`### 29. PRASHNA & REAL-TIME HORARY ASTROLOGY (QUERY MOMENT ORACLE)
 - Horary Chart: Lagna ${prashna.lagnaRashi} (Lord ${prashna.lagnaLord} in H${prashna.lagnaLordHouse}) | Moon in ${prashna.moonSign} (${prashna.moonNakshatra}, H${prashna.moonHouse}) | Hora: ${prashna.hora}

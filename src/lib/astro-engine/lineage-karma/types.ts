@@ -207,6 +207,14 @@ export interface PvrTarpanaProfile {
   recommendedTarpanaFrequency: string; // Monthly Amavasya / Pitrupaksha
 }
 
+import type { ChartData } from "../calculations";
+import type { RemedyIntelligenceResult } from "./remedy-intelligence";
+
+export type LineageChartData = ChartData & {
+  ascendant?: { sign?: string };
+  navamsha?: { planets?: Record<string, { sign?: string }> };
+};
+
 // ── 9. MASTER RESULT OBJECT ────────────────────────────────────────────────
 export interface LineageKarmaResult {
   nativeName: string;
@@ -223,7 +231,7 @@ export interface LineageKarmaResult {
   antahkarana?: AntahkaranaProfile;
   pvrTarpana?: PvrTarpanaProfile;
   obstacles: ObstacleDiagnosis[];
-  remedyIntelligence?: any; // RemedyIntelligenceResult
+  remedyIntelligence?: RemedyIntelligenceResult;
 
   executiveSummary: {
     oneSentenceSummary: string;

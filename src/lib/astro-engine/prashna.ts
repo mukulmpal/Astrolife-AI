@@ -498,8 +498,7 @@ function computeTajakaAspectsAndYogas(
   karyesh: string,
   planetLons: Record<string, number>,
   planetRetro: Record<string, boolean>,
-  moonLon: number,
-  lagnaNum: number
+  moonLon: number
 ): TajakaYogaResult[] {
   const yogas: TajakaYogaResult[] = [];
   const p1 = lagnesh;
@@ -1086,7 +1085,7 @@ export function calculatePrashna(
 
   // 9. Complete 16 Tajaka Yogas Engine
   const tajakaYogas = computeTajakaAspectsAndYogas(
-    lagnaLord, karyesh, planets, retrogrades, moonLon, lagnaNum
+    lagnaLord, karyesh, planets, retrogrades, moonLon
   );
 
   // 10. Saham Engine (with Day vs Night Inversion)

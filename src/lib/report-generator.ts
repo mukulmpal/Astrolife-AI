@@ -11,12 +11,38 @@ import { calculateNumerology } from "./astro-engine/numerology";
 import { calculateAshtakavarga } from "./astro-engine/ashtakavarga";
 import { calculateDivisional, getRasiAnalysis, getHoraAnalysis, getDrekkanaAnalysis, getSaptamsaAnalysis, getNavamshaAnalysis, getDashamshaAnalysis } from "./astro-engine/divisional";
 import { generateGemstoneReportFromChart, generateDashaGemstoneRecommendationsFromChart, makeRudrakshaRecommendation } from "./astro-engine/gemstone";
+import type { Planet, PlanetPosition } from "./astro-engine/gemstone";
 import { calculateKarakas, calculateArudhas, calculateCharaDasha } from "./astro-engine/jaimini";
 import { runTransitEngine } from "./astro-engine/transit";
 import { calculateDestiny } from "./astro-engine/destiny";
 import { getMahadashaInterpretation, getAntardashaInterpretation } from "./astro-engine/dasha-interpretations";
 import { PLANET_HOUSE_RULES, HOME_OMEN_RULES, HOUSE_WISE_OMENS, RIN_RULES, COMBINATION_RULES } from "./astro-engine/lalkitab-knowledge";
 import { composeVedicParagraph, composeLKParagraph, composePsychOmenParagraph, composeUpcomingMDParagraph } from "./astro-engine/dasha-composer";
+
+type RudrakshaPlanet = Exclude<Planet, "Ascendant">;
+const RUDRAKSHA_PLANETS: ReadonlySet<string> = new Set([
+  "Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu",
+]);
+
+function isRudrakshaPlanet(planet: string): planet is RudrakshaPlanet {
+  return RUDRAKSHA_PLANETS.has(planet);
+}
+
+function getRudrakshaPosition(chart: ChartData, planet: RudrakshaPlanet): PlanetPosition | undefined {
+  const position = chart.planets?.[planet];
+  if (!position) return undefined;
+  const sign = position.sign;
+  if (!sign) return undefined;
+  return {
+    planet,
+    sign: sign as PlanetPosition["sign"],
+    degree: position.degree,
+    house: position.house,
+    isRetrograde: position.retrograde,
+    nakshatra: position.nakshatra,
+    nakshatraPada: position.pada,
+  };
+}
 
 export type ReportPalette = "midnight" | "saffron" | "ivory" | "forest" | "maroon";
 export type ReportCover   = "wheel" | "lagnalord";
@@ -2209,8 +2235,7 @@ export async function generateLegacyPDFReport(
     if (akv.bestTransitHouses?.length) {
       b.spacer(4);
       b.subHeader("Best Transit Houses");
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const bthNames = (akv.bestTransitHouses as any[]).map((h: { house?: number; name?: string; score?: number }) => `H${h.house ?? "?"} ${h.name ?? ""} (${h.score ?? "—"})`).join(", ");
+      const bthNames = akv.bestTransitHouses.map((h) => `H${h.house} ${h.name} (${h.score})`).join(", ");
       b.line(`Best Sodhya Pinda transit houses: ${bthNames}`);
     }
   }
@@ -2371,9 +2396,10 @@ export async function generateLegacyPDFReport(
     b.spacer(3);
 
     // Life Rudraksha (Lagna Lord)
-    if (gems.lagnaLord && gems.lagnaLord !== "Ascendant") {
-      const lagnaPos = (chart.planets as any)?.[gems.lagnaLord];
-      const lifeR = safeCall(() => makeRudrakshaRecommendation(gems.lagnaLord as any, lagnaPos as any), null);
+    const kavachLagnaLord = gems.lagnaLord;
+    if (kavachLagnaLord && isRudrakshaPlanet(kavachLagnaLord)) {
+      const lagnaPos = getRudrakshaPosition(chart, kavachLagnaLord);
+      const lifeR = safeCall(() => makeRudrakshaRecommendation(kavachLagnaLord, lagnaPos), null);
       if (lifeR) {
         b.checkPage(24);
         b.bullet(`Life Rudraksha (Lagna Lord ${gems.lagnaLord}): ${lifeR.mukhi} (${lifeR.bead})`);
@@ -2423,9 +2449,10 @@ export async function generateLegacyPDFReport(
     b.checkPage(24);
     b.subHeader("Personalized 3-Bead Sacred Kavach Synthesis");
     b.line("A custom-engineered 3-bead sacred combination calibrated specifically to protect the physical body (Lagna), the temporal mental cycle (Dasha), and Karmic afflictions:");
-    if (gems.lagnaLord && gems.lagnaLord !== "Ascendant") {
-      const lagnaPos = (chart.planets as any)?.[gems.lagnaLord];
-      const lifeR = safeCall(() => makeRudrakshaRecommendation(gems.lagnaLord as any, lagnaPos as any), null);
+    const lagnaLord = gems.lagnaLord;
+    if (lagnaLord && isRudrakshaPlanet(lagnaLord)) {
+      const lagnaPos = getRudrakshaPosition(chart, lagnaLord);
+      const lifeR = safeCall(() => makeRudrakshaRecommendation(lagnaLord, lagnaPos), null);
       const activeDr = dashaRecs?.[0];
       b.bullet(`Bead 1 (Life Shield): ${lifeR?.mukhi ?? "Lagna Lord Bead"} — Strengthens physical vitality, immune defense, and aura baseline.`, 4);
       b.bullet(`Bead 2 (Temporal Cycle Shield): ${activeDr?.rudraksha?.mukhi ?? "Dasha Lord Bead"} — Harmonizes active planetary dasha period${activeDr?.isGemstoneBlocked ? " (Crucial Maraka safety protection)" : ""}.`, 4);

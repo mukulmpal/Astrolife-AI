@@ -22,7 +22,6 @@ import type { ChartData } from "./calculations";
 import type { KPEngineResult, KPPlanet } from "./kp";
 import {
   KP_EVENT_RULE_REGISTRY,
-  type KPEventRule,
   type EpistemologicalStatus,
 } from "./kp-rule-registry";
 import type {
@@ -218,7 +217,7 @@ export function buildKPPredictiveEvidenceContract(
     dashaTimingState: (dashaActivation?.timingState ?? "NEUTRAL_WINDOW") as KPDashaTimingState,
     dashaMacroVerdict: dashaActivation?.macroVerdict?.summary ?? "",
     transitState: (transitConfirmation?.state ?? "TRANSIT_NEUTRAL") as TransitConfirmationState,
-    transitSummary: transitConfirmation?.auditSummary ?? "",
+    transitSummary: transitConfirmation?.auditSummary.explanatoryNote ?? "",
     rulingPlanetsState: (rpConfirmation?.state ?? "RP_NEUTRAL") as RulingPlanetCorroborationState,
     rulingPlanetsMatchedLords: (rpConfirmation?.matchedCoreLords ?? []) as KPPlanet[],
     conflictFindings,

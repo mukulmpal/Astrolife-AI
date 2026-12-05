@@ -1144,8 +1144,7 @@ export function calculateCharaDasha(
 // ── Chara Dasha Antardasha ────────────────────────────────────────────────────
 
 export function calculateCharaDashaAD(
-  mdPeriod: CharaDashaPeriod,
-  _chart: ChartData
+  mdPeriod: CharaDashaPeriod
 ): CharaDashaAD[] {
   // Classical Jaimini Chara Dasha AD direction follows Savya/Apasavya nature of the Mahadasha sign
   const { isDirect } = getCharaDashaDirection(mdPeriod.signNum);
@@ -1597,8 +1596,8 @@ export function evaluateAkAmkAnalysis(
   const DUAL_SIGNS = [2, 5, 8, 11];
   const isAkInDual = DUAL_SIGNS.includes(ak.signNum);
   const isAmkInDual = DUAL_SIGNS.includes(amk.signNum);
-  const isAkRetro = Boolean(chart.planets[ak.planet]?.retrograde || (chart.planets[ak.planet] as any)?.isRetrograde);
-  const isAmkRetro = Boolean(chart.planets[amk.planet]?.retrograde || (chart.planets[amk.planet] as any)?.isRetrograde);
+  const isAkRetro = Boolean(chart.planets[ak.planet]?.retrograde);
+  const isAmkRetro = Boolean(chart.planets[amk.planet]?.retrograde);
   const isSupremeTeacherYoga = isAkInDual && isAmkInDual && isAkRetro && isAmkRetro && !isGkAspectingRajayoga;
 
   const isRajayoga = (isConjunct || isMutualAspect) && isAuspiciousHouse;
@@ -1663,7 +1662,7 @@ export function evaluateRetrogrades(chart: ChartData): RetrogradePlanetInfo[] {
 
   for (const p of GRAHA) {
     const data = chart.planets[p];
-    if (data?.retrograde || (data as any)?.isRetrograde) {
+    if (data?.retrograde) {
       const pSignNum = Math.floor(md(data.lon, 360) / 30);
       const pHouse = md(pSignNum - lagnaNum, 12) + 1;
       results.push({
@@ -2189,7 +2188,7 @@ export function buildJaiminiChart(chart: ChartData): JaiminiResult {
   const currentDasha = charaDasha.find(d => d.isActive) ?? null;
 
   const mdForAD = currentDasha ?? charaDasha[0];
-  const currentDashaAD = mdForAD ? calculateCharaDashaAD(mdForAD, chart) : [];
+  const currentDashaAD = mdForAD ? calculateCharaDashaAD(mdForAD) : [];
   const activeAD = currentDashaAD.find(d => d.isActive) ?? null;
 
   const rajaYogas = detectJaiminiRajaYogas(karakas, arudhas, chart);

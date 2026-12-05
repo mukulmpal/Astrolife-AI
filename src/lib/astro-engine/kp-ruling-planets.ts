@@ -45,7 +45,6 @@ import {
   getSubLord,
   getSubSubLord,
   getNakshatra,
-  getPada,
 } from "./kp";
 import {
   getJD,
@@ -60,9 +59,6 @@ import {
   utcToTT,
 } from "./time-scales";
 import { calculateSunWindow } from "./panchang";
-import type {
-  KPPredictiveEvidence,
-} from "./kp-evidence-types";
 import {
   KPEventRule,
   KP_EVENT_RULE_REGISTRY,
@@ -569,9 +565,7 @@ export function evaluateRulingPlanetsConfirmation(params: {
 
   // Upstream state reflection
   const natalPromiseStatus =
-    dashaActivation?.natalPromiseVerdict ??
-    (dashaActivation as any)?.natalPromiseStatus ??
-    "PROMISE_NOT_EVALUATED";
+    dashaActivation?.natalPromiseVerdict ?? "PROMISE_NOT_EVALUATED";
   const dashaActivationState = dashaActivation?.timingState ?? "NEUTRAL_WINDOW";
   const transitConfirmationState = transitConfirmation?.state;
 
@@ -603,7 +597,7 @@ export function evaluateRulingPlanetsConfirmation(params: {
 
   // Collect active period lords from Dasha activation
   const dashaLords: { planet: KPPlanet; level: string }[] = [];
-  const hierarchy = (dashaActivation as any)?.activeHierarchy ?? dashaActivation?.levels;
+  const hierarchy = dashaActivation?.levels;
   if (hierarchy) {
     if (hierarchy.mahadasha) dashaLords.push({ planet: hierarchy.mahadasha.planet, level: "maha" });
     if (hierarchy.antardasha) dashaLords.push({ planet: hierarchy.antardasha.planet, level: "bhukti" });

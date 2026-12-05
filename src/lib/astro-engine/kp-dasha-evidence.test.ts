@@ -219,13 +219,13 @@ test("2I-E-A — Test 12: No Probability / Confidence / Score Fields Generated",
   const fixedDate = new Date("2026-09-20T12:00:00Z");
   const hierarchy = buildCurrentDashaHierarchyEvidence(chart, evidence, fixedDate);
 
-  const checkNoScores = (obj: any) => {
-    assert.equal(obj.score, undefined);
-    assert.equal(obj.probability, undefined);
-    assert.equal(obj.confidence, undefined);
-    assert.equal(obj.confidenceTier, undefined);
-    assert.equal(obj.percentage, undefined);
-    assert.equal(obj.activeVerdict, undefined);
+  const checkNoScores = (obj: object) => {
+    assert.equal(Reflect.get(obj, "score"), undefined);
+    assert.equal(Reflect.get(obj, "probability"), undefined);
+    assert.equal(Reflect.get(obj, "confidence"), undefined);
+    assert.equal(Reflect.get(obj, "confidenceTier"), undefined);
+    assert.equal(Reflect.get(obj, "percentage"), undefined);
+    assert.equal(Reflect.get(obj, "activeVerdict"), undefined);
   };
 
   checkNoScores(hierarchy.hierarchy.mahadasha);

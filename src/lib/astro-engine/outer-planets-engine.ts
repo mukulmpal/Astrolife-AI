@@ -22,6 +22,20 @@ import ephemeris from "ephemeris";
 import { lahiri } from "./calculations";
 
 export type OuterPlanetKey = 'URANUS' | 'NEPTUNE' | 'PLUTO';
+export interface OuterPlanetPositionData {
+  house: number;
+  degree: number;
+  minutes: number;
+  retrograde: boolean;
+  sign: string;
+  lon: number;
+  signNum?: number;
+  rashi?: number;
+  rashiIndex?: number;
+  rashiHouse?: number;
+  bhavaHouse?: number;
+  hasSepharialVibrationBoost?: boolean;
+}
 export type AspectType =
   | 'Conjunction'
   | 'Opposition'
@@ -627,7 +641,7 @@ export function evaluateOuterPlanet(
 
   // In Vedic Natal Chart (D1), planetary placement in the sign chart is by Rashi House (Whole Sign).
   // Bhava Chalit / unequal cusps are tracked separately if houseCusps are passed.
-  let house = rashiHouse;
+  const house = rashiHouse;
   let bhavaHouse = rashiHouse;
   let nextHouseBufferActive: number | null = null;
 
@@ -761,13 +775,13 @@ export function computeNatalOuterPlanets(
   const ayan = lahiri(jd);
 
   // Apparent longitudes at epoch jd
-  const observed = (ephemeris as any).getAllPlanets(dateObj, 0, 0, 0).observed;
+  const observed = ephemeris.getAllPlanets(dateObj, 0, 0, 0).observed;
 
   // Apparent longitudes at jd - 0.5 and jd + 0.5 to compute exact daily motion speed
   const prevDate = jdToDate(jd - 0.5);
   const nextDate = jdToDate(jd + 0.5);
-  const prevObs = (ephemeris as any).getAllPlanets(prevDate, 0, 0, 0).observed;
-  const nextObs = (ephemeris as any).getAllPlanets(nextDate, 0, 0, 0).observed;
+  const prevObs = ephemeris.getAllPlanets(prevDate, 0, 0, 0).observed;
+  const nextObs = ephemeris.getAllPlanets(nextDate, 0, 0, 0).observed;
 
   const sunTrop = observed.sun?.apparentLongitudeDd ?? 0;
 
@@ -778,7 +792,7 @@ export function computeNatalOuterPlanets(
   ];
 
   const evaluations: OuterPlanetEvaluationResult[] = [];
-  const chartDataMap: Record<string, any> = {};
+  const chartDataMap: Record<string, OuterPlanetPositionData> = {};
 
   for (const { key, ephKey } of targets) {
     const tropLon = observed[ephKey]?.apparentLongitudeDd ?? 0;
@@ -843,10 +857,10 @@ export function computeNatalOuterPlanets(
  * Uses 3°20' (3.333333°) per navamsha arc on the sidereal longitude.
  */
 export function computeD9OuterPlanets(
-  natalOuterMap: Record<string, any>,
+  natalOuterMap: Record<string, Pick<OuterPlanetPositionData, "lon"> & Partial<OuterPlanetPositionData>>,
   d9LagnaNum: number
-): Record<string, any> {
-  const d9OuterMap: Record<string, any> = {};
+): Record<string, OuterPlanetPositionData> {
+  const d9OuterMap: Record<string, OuterPlanetPositionData> = {};
   const entries: Array<{ key: 'Indra' | 'Varun' | 'Yam'; aliases: string[] }> = [
     { key: 'Indra', aliases: ['Indra', 'INDRA', 'Uranus'] },
     { key: 'Varun', aliases: ['Varun', 'VARUN', 'Neptune'] },

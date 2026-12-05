@@ -10,7 +10,7 @@ interface BeforeInstallPromptEvent extends Event {
 export function PWAInstallPrompt() {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [showPrompt, setShowPrompt] = useState<boolean>(false);
-  const [isIOS, setIsIOS] = useState<boolean>(false);
+  const isIOS = typeof navigator !== "undefined" && /iphone|ipad|ipod/i.test(navigator.userAgent);
   const [showIOSGuide, setShowIOSGuide] = useState<boolean>(false);
 
   useEffect(() => {
@@ -42,7 +42,6 @@ export function PWAInstallPrompt() {
     const isSafari = isAppleDevice && !/crios|fxios|optios|ucbrowser/.test(userAgent);
 
     if (isSafari) {
-      setIsIOS(true);
       // Show iOS prompt slightly delayed (3 seconds after page loads)
       const timer = setTimeout(() => {
         setShowPrompt(true);
@@ -168,7 +167,7 @@ export function PWAInstallPrompt() {
             </div>
             <ol className="list-decimal list-inside space-y-1 text-[#C5BFB5] text-[11px] leading-relaxed">
               <li>Tap the <strong>Share</strong> button at the bottom of Safari (square with arrow ↑).</li>
-              <li>Scroll down and tap <strong>"Add to Home Screen"</strong> (➕).</li>
+              <li>Scroll down and tap <strong>&quot;Add to Home Screen&quot;</strong> (➕).</li>
               <li>Tap <strong>Add</strong> in the top right corner.</li>
             </ol>
           </div>

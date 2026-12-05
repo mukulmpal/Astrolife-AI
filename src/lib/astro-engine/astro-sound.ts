@@ -1,3 +1,5 @@
+import { resolveActiveDashaPeriods } from "./dasha";
+
 // React hooks are loaded lazily inside useAstroSoundStore so that
 // runAstroSound can be safely called in server-side contexts (e.g. PDF generation).
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -49,6 +51,8 @@ export interface ChartData {
   lagLon?: number;
   dob?: string;
   planets: Record<string, ChartPlanet>;
+  dashas?: Array<{ planet?: string; start?: Date | string | number; end?: Date | string | number; parent?: string; grandParent?: string }>;
+  antardasha?: Array<{ planet?: string; start?: Date | string | number; end?: Date | string | number; parent?: string; grandParent?: string }>;
 }
 
 export interface RagaItem {
@@ -1115,15 +1119,15 @@ function goalPlanetSupport(chart: ChartData | null, raga: RagaItem, goal: GoalKe
   return score;
 }
 
-function chartSignature(chart: any | null) {
+function chartSignature(chart: ChartData | null) {
   if (!chart) return 0;
 
-  const lagNum = chart.lagnaNum ?? chart.lagR ?? 0;
-  const lagLon = chart.lagnaLon ?? chart.lagLon ?? 0;
+  const lagNum = chart.lagR;
+  const lagLon = chart.lagLon ?? 0;
 
-  return Object.entries(chart.planets ?? {}).reduce((sum, [name, planet]: [string, any]) => {
+  return Object.entries(chart.planets ?? {}).reduce((sum, [name, planet]) => {
     const nameScore = Array.from(name).reduce((acc, char) => acc + char.charCodeAt(0), 0);
-    const rashiNum = planet.signNum ?? planet.rashi ?? 0;
+    const rashiNum = planet.rashi ?? 0;
     const houseNum = planet.house ?? 1;
     const lonNum = Math.round(planet.lon || 0);
     return sum + nameScore + rashiNum * 11 + houseNum * 17 + lonNum;
@@ -1555,8 +1559,16 @@ function buildAstroSoundTiming(
 }
 
 export function runAstroSound(rawInput: AstroSoundInput): AstroSoundResult {
-  const effectiveMD = rawInput.currentMahadasha || (rawInput.chart as any)?.dashas?.find((d: any) => d.active)?.planet;
-  const effectiveAD = rawInput.currentAntardasha || (rawInput.chart as any)?.antardasha?.find((d: any) => d.active)?.planet;
+  type ChartDashaSnapshot = { planet?: string; start?: Date | string | number; end?: Date | string | number; parent?: string; grandParent?: string };
+  const dashaResolution = rawInput.chart
+    ? resolveActiveDashaPeriods<ChartDashaSnapshot, ChartDashaSnapshot>({
+        mahadashas: rawInput.chart.dashas,
+        antardashas: rawInput.chart.antardasha,
+        asOf: new Date(),
+      })
+    : undefined;
+  const effectiveMD = rawInput.currentMahadasha || dashaResolution?.mahadasha?.planet;
+  const effectiveAD = rawInput.currentAntardasha || dashaResolution?.antardasha?.planet;
   const input: AstroSoundInput = {
     ...rawInput,
     currentMahadasha: effectiveMD,

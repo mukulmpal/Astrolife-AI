@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { DashboardSidebar } from "@/components/dashboard-sidebar";
 import { MobileBottomNav } from "@/components/mobile-bottom-nav";
 import { LanguageProvider } from "@/lib/language-context";
@@ -12,7 +11,6 @@ import { Menu } from "lucide-react";
 import "@/app/dashboard/shared.css";
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   return (

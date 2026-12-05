@@ -2,7 +2,6 @@
 
 import React, { useState, useMemo } from "react";
 import type { RadarHorizon, CosmicForecastEvent } from "@/lib/astro-engine/cosmic-pulse/forecast/forecast-types";
-import type { PulseTrigger } from "@/lib/astro-engine/cosmic-pulse/types";
 import { CosmicTimeline } from "./cosmic-timeline";
 import { EventDetailDrawer } from "./event-detail-drawer";
 import { formatOrb, getSeverityStyle } from "./formatters";

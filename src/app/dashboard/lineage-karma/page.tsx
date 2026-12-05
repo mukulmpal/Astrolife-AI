@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { useUserChart } from "@/lib/user-chart";
 import { calculateLineageKarma } from "@/lib/astro-engine/lineage-karma";
-import { Dna, ChevronDown, ChevronUp, Flame, Droplets, TreePine, Eye } from "lucide-react";
+import { Dna, ChevronDown, ChevronUp } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import { PremiumFeature } from "@/components/premium-feature";
 
@@ -400,7 +400,7 @@ export default function LineageKarmaPage() {
           <div style={{ marginBottom: 8, fontWeight: 700, fontSize: "13px", color: "#7C3AED" }}>
             🔴 Essential Practices (Priority 1)
           </div>
-          {lineage.remedyIntelligence?.topEssentialPractices?.map((rem: any) => (
+          {lineage.remedyIntelligence?.topEssentialPractices?.map((rem) => (
             <RemedyCard
               key={rem.id}
               title={rem.title}
@@ -413,12 +413,12 @@ export default function LineageKarmaPage() {
           ))}
 
           {/* Optional practices */}
-          {lineage.remedyIntelligence?.optionalPractices?.length > 0 && (
+          {(lineage.remedyIntelligence?.optionalPractices?.length ?? 0) > 0 && (
             <>
               <div style={{ marginBottom: 8, marginTop: 16, fontWeight: 700, fontSize: "13px", color: "#D97706" }}>
                 🟡 Supporting Practices
               </div>
-              {lineage.remedyIntelligence?.optionalPractices?.map((rem: any) => (
+              {lineage.remedyIntelligence?.optionalPractices?.map((rem) => (
                 <RemedyCard
                   key={rem.id}
                   title={rem.title}

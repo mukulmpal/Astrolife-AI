@@ -39,16 +39,6 @@ const SIGN_RULERS_MAP: Record<string, string> = {
   Pisces: "Jupiter"
 };
 
-const PLANET_EXALTATION_MAP: Record<string, string> = {
-  Sun: "Aries",
-  Moon: "Taurus",
-  Mars: "Capricorn",
-  Mercury: "Virgo",
-  Jupiter: "Cancer",
-  Venus: "Pisces",
-  Saturn: "Libra"
-};
-
 const PLANET_OWN_SIGNS_MAP: Record<string, string[]> = {
   Sun: ["Leo"],
   Moon: ["Cancer"],
@@ -74,13 +64,6 @@ export function evaluateMoonDispositorHealthTiming(
 ): MoonDispositorTransitHealthAudit {
   const dispositor = SIGN_RULERS_MAP[natalMoonSign] || "Moon";
   const ownSigns = PLANET_OWN_SIGNS_MAP[dispositor] || [];
-  const exaltationSign = PLANET_EXALTATION_MAP[dispositor];
-
-  const inSafeSign =
-    currentTransitDispositorSign &&
-    (ownSigns.includes(currentTransitDispositorSign) || currentTransitDispositorSign === exaltationSign);
-
-  const isDegPastThreshold = (currentTransitDispositorDegree ?? 0) >= 2.0;
 
   // Determine vulnerability
   let isVulnerable = Boolean(isDispositorCombust);

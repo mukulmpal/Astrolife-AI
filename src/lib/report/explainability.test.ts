@@ -37,7 +37,6 @@ import { buildKPPredictiveEvidenceContract } from "../astro-engine/kp-production
 import {
   buildEvidenceFirstSection,
   buildEvidenceFirstReport,
-  type EvidenceFirstSection,
 } from "./evidence-first-report";
 import {
   buildWhyAmISeeingThis,

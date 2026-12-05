@@ -1,4 +1,5 @@
 import type { ChartData, DashaEntry } from "../astro-engine/calculations";
+import { resolveActiveDashaPeriods } from "../astro-engine/dasha";
 import type { FusedPattern, LifeChapter, UniversalInsight } from "./insight-schema";
 
 function year(date: Date | string | undefined) {
@@ -90,8 +91,9 @@ function chapterForPlanet(planet: string | undefined) {
 }
 
 export function buildLifeChapters(chart: ChartData, insights: UniversalInsight[], patterns: FusedPattern[]): LifeChapter[] {
-  const activeMd = chart.dashas.find((entry) => entry.active) ?? chart.dashas[0];
-  const activeAd = chart.antardasha.find((entry) => entry.active) ?? chart.antardasha[0];
+  const dashaState = resolveActiveDashaPeriods({ mahadashas: chart.dashas, antardashas: chart.antardasha, asOf: new Date() });
+  const activeMd = dashaState.mahadasha;
+  const activeAd = dashaState.antardasha;
   const mdTemplate = chapterForPlanet(activeMd?.planet);
   const adTemplate = chapterForPlanet(activeAd?.planet);
   const leadPattern = patterns[0];

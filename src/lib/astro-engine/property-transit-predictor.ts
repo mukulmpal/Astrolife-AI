@@ -3,6 +3,7 @@
 // Derived from Classical Shastric Bhavat Bhavam & BNN Principles.
 
 import type { ChartData } from "./calculations";
+import { resolveActiveDashaPeriods } from "./dasha";
 
 export interface PropertyPredictionResult {
   timingStatus: "Highly_Favorable_Acquisition" | "Active_Sale_Window" | "Dispute_Blockage_Warning" | "Neutral_Holding";
@@ -99,21 +100,12 @@ export function evaluatePropertyTiming(chart: ChartData | null | undefined): Pro
 
   // Collect houses signified by active dasha/antardasha lords, or key property planets (Mars, 4th lord, active dasha)
   const now = new Date();
-  const activeMD = chart.dashas?.find((d) => {
-    const s = new Date(d.start), e = new Date(d.end);
-    return now >= s && now < e;
-  }) ?? chart.dashas?.find((d) => d.active) ?? chart.dashas?.[0];
+  const dashaResolution = resolveActiveDashaPeriods({ mahadashas: chart.dashas, antardashas: chart.antardasha, asOf: now });
+  const mdPlanet = dashaResolution.mahadasha?.planet;
+  const adPlanet = dashaResolution.antardasha?.planet;
 
-  const activeAD = chart.antardasha?.find((a) => {
-    const s = new Date(a.start), e = new Date(a.end);
-    return now >= s && now < e;
-  }) ?? chart.antardasha?.find((a) => a.active);
-
-  const mdPlanet = activeMD?.planet || "Jupiter";
-  const adPlanet = activeAD?.planet || "Saturn";
-
-  const mdData = chart.planets[mdPlanet];
-  const adData = chart.planets[adPlanet];
+  const mdData = mdPlanet ? chart.planets[mdPlanet] : undefined;
+  const adData = adPlanet ? chart.planets[adPlanet] : undefined;
   const marsData = chart.planets.Mars;
 
   const housesSet = new Set<number>();
@@ -203,7 +195,7 @@ export function evaluatePropertyTiming(chart: ChartData | null | undefined): Pro
 /**
  * Generates descriptive story for Saturn's 7th house aspect growth across all 12 houses.
  */
-function getSaturnGrowthStory(growthHouse: number, saturnTransitHouse: number): { theme: string; story: string; indicators: string[] } {
+function getSaturnGrowthStory(growthHouse: number): { theme: string; story: string; indicators: string[] } {
   const normGrowth = ((growthHouse - 1) % 12) + 1;
   switch (normGrowth) {
     case 1:
@@ -308,15 +300,15 @@ export function evaluateSaturn7thHouseGrowth(chart: ChartData | null | undefined
 
   const pastTransitHouse = ((pastSignNum - lagnaSignNum + 12) % 12) + 1;
   const pastGrowthHouse = ((pastTransitHouse + 6 - 1) % 12) + 1;
-  const pastStory = getSaturnGrowthStory(pastGrowthHouse, pastTransitHouse);
+  const pastStory = getSaturnGrowthStory(pastGrowthHouse);
 
   const curTransitHouse = ((currentSignNum - lagnaSignNum + 12) % 12) + 1;
   const curGrowthHouse = ((curTransitHouse + 6 - 1) % 12) + 1;
-  const curStory = getSaturnGrowthStory(curGrowthHouse, curTransitHouse);
+  const curStory = getSaturnGrowthStory(curGrowthHouse);
 
   const futTransitHouse = ((futureSignNum - lagnaSignNum + 12) % 12) + 1;
   const futGrowthHouse = ((futTransitHouse + 6 - 1) % 12) + 1;
-  const futStory = getSaturnGrowthStory(futGrowthHouse, futTransitHouse);
+  const futStory = getSaturnGrowthStory(futGrowthHouse);
 
   return {
     past: {
@@ -431,15 +423,9 @@ export function buildMasterTransitRadarDossier(chart: ChartData | null | undefin
   const lagnaNum = getSignNumber(lagnaRashi);
 
   const now = new Date();
-  const activeMD = chart.dashas?.find((d) => {
-    const s = new Date(d.start), e = new Date(d.end);
-    return now >= s && now < e;
-  }) ?? chart.dashas?.find((d) => d.active) ?? chart.dashas?.[0];
-
-  const activeAD = chart.antardasha?.find((a) => {
-    const s = new Date(a.start), e = new Date(a.end);
-    return now >= s && now < e;
-  }) ?? chart.antardasha?.find((a) => a.active);
+  const dashaResolution = resolveActiveDashaPeriods({ mahadashas: chart.dashas, antardashas: chart.antardasha, asOf: now });
+  const activeMD = dashaResolution.mahadasha;
+  const activeAD = dashaResolution.antardasha;
 
   const propertyForecast = evaluatePropertyTiming(chart);
   const saturnGrowth = evaluateSaturn7thHouseGrowth(chart);
@@ -454,8 +440,8 @@ export function buildMasterTransitRadarDossier(chart: ChartData | null | undefin
   return {
     lagnaSignName: lagnaRashi,
     lagnaSignNumber: lagnaNum,
-    activeDashaLord: activeMD?.planet || "Jupiter",
-    activeAntardashaLord: activeAD?.planet || "Saturn",
+    activeDashaLord: activeMD?.planet || "Unavailable",
+    activeAntardashaLord: activeAD?.planet || "Unavailable",
     propertyForecast,
     pastCycle: saturnGrowth.past,
     currentCycle: saturnGrowth.current,

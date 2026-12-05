@@ -29,6 +29,7 @@ import type { KPPlanet } from "./kp";
 import type { KPDashaActivationResult } from "./kp-dasha-activation";
 import type { KPTransitConfirmationResult } from "./kp-transit-confirmation";
 import type { KPRulingPlanetsConfirmationResult, KPRulingPlanetsSnapshot } from "./kp-ruling-planets";
+import type { KPEventPromiseResult } from "./kp-evidence-types";
 
 // ── Types & Contracts ────────────────────────────────────────────────────────
 
@@ -787,7 +788,7 @@ export function resolvePredictiveConflict(params: {
  * Upstream collections are treated as strictly immutable and read-only.
  */
 export function resolveAllPredictiveConflicts(params: {
-  eventPromises?: Record<string, { verdict?: string } | any>;
+  eventPromises?: Record<string, KPEventPromiseResult>;
   dashaActivations?: Record<string, KPDashaActivationResult>;
   transitConfirmations?: Record<string, KPTransitConfirmationResult>;
   rulingPlanetsConfirmations?: Record<string, KPRulingPlanetsConfirmationResult>;

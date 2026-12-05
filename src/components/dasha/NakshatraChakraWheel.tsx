@@ -5,7 +5,6 @@ import type { NavtaraMatrixItem, FullNavtaraIntelligence } from "@/lib/astro-eng
 import {
   getPlanetLon,
   calculateCountedPosition,
-  calculateTaraNumber,
 } from "@/lib/astro-engine/navtara-engine";
 import { resolveNakshatraCoordinate } from "@/lib/astro-engine/ayanamsa-config";
 import { computePlanets, type ChartData } from "@/lib/astro-engine/calculations";
@@ -15,14 +14,9 @@ import {
 } from "@/lib/astro-engine/transit-trigger";
 import type { DashaLord } from "@/lib/astro-engine/dasha";
 import {
-  Shield,
+
   Sparkles,
-  Feather,
-  AlertCircle,
-  CheckCircle,
-  Info,
   Radio,
-  Compass,
   Layers,
 } from "lucide-react";
 
@@ -76,17 +70,11 @@ export function NakshatraChakraWheel({
 
   // Identify positions of Active MD and AD Nakshatras if available
   const mdNakId = intel.dashaAudit?.layers.find((l) => l.level === "MD_PLANET")?.nakshatra.id;
-  const adNakId = intel.dashaAudit?.layers.find((l) => l.level === "AD_PLANET")?.nakshatra.id;
 
   const mdPos = useMemo(() => {
     if (!mdNakId) return null;
     return intel.chakra27.find((item) => item.targetNakshatra.id === mdNakId)?.countedPosition ?? null;
   }, [intel.chakra27, mdNakId]);
-
-  const adPos = useMemo(() => {
-    if (!adNakId) return null;
-    return intel.chakra27.find((item) => item.targetNakshatra.id === adNakId)?.countedPosition ?? null;
-  }, [intel.chakra27, adNakId]);
 
   // ── Natal Planets Mapped to Counted Positions (1..27) ─────────────────────
   const natalByPos = useMemo(() => {
@@ -301,8 +289,6 @@ export function NakshatraChakraWheel({
 
               const isJanmaStar = pos === 1;
               const is27th = pos === 27;
-              const isMD = pos === mdPos;
-              const isAD = pos === adPos;
               const isSelected = pos === activePos;
 
               // ── STRICT COLOR RULES PER USER SPECIFICATION ────────────────
@@ -344,8 +330,6 @@ export function NakshatraChakraWheel({
               const outerLabelCoord = getCoordinates(252, midAngle);
               const taraLabelCoord = getCoordinates(224, midAngle);
               const posBadgeCoord = getCoordinates(196, midAngle);
-              const natalCoord = getCoordinates(176, midAngle);
-              const transitCoord = getCoordinates(124, midAngle);
 
               // Angle for text rotation (so text stays readable along radius)
               let rotAngle = midAngle - 90;

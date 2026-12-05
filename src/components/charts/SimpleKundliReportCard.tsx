@@ -23,9 +23,7 @@ import {
   Copy,
   Check,
   Printer,
-  Compass,
   ArrowRight,
-  BookOpen,
   MessageSquare,
 } from "lucide-react";
 

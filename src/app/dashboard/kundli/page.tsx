@@ -4,22 +4,21 @@ import { useEffect, useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { calculateChart, type ChartData, NAK, getJD } from "@/lib/astro-engine/calculations";
-import { detectYogas, calculateYogaScore, CATEGORY_META, type YogaResult, type PlanTier } from "@/lib/astro-engine/yogas";
-import { listSavedCharts, saveChartToAccount, selectSavedChart, deleteSavedChart, type SavedChartSummary, useUserChart, buildChart, type BirthDetails, saveCurrentChart, useChartEngine } from "@/lib/user-chart";
+import { detectYogas, calculateYogaScore, CATEGORY_META, type PlanTier } from "@/lib/astro-engine/yogas";
+import { listSavedCharts, saveChartToAccount, selectSavedChart, deleteSavedChart, type SavedChartSummary, useUserChart, saveCurrentChart, useChartEngine } from "@/lib/user-chart";
 import NorthIndianChart from "@/components/north-indian-chart";
 import { useLanguage } from "@/lib/language-context";
 import CityAutocomplete, { type CitySearchResult } from "@/components/location/CityAutocomplete";
 import { EngineStateCard } from "@/components/engine-state-card";
 import { createClient } from "@/lib/supabase/client";
-import { calculateDivisional, getDashamshaAnalysis, getNavamshaAnalysis, type DivChart } from "@/lib/astro-engine/divisional";
-import { isFullAccessEnabled, isEliteEmail, normalizeTier } from "@/lib/access";
+import { calculateDivisional, getDashamshaAnalysis, getNavamshaAnalysis } from "@/lib/astro-engine/divisional";
+import { isFullAccessEnabled } from "@/lib/access";
 import { DailyPanchangWidget } from "@/components/panchang/DailyPanchangWidget";
 import { ChartProofChatDrawer } from "@/components/chat/ChartProofChatDrawer";
-import { calculateShadbala, type ShadbalaResult } from "@/lib/astro-engine/shadbala";
-import { buildMangalDoshaInsight, type MangalDoshaInsight } from "@/lib/astro-engine/mangal-dosha-adapter";
+import { calculateShadbala } from "@/lib/astro-engine/shadbala";
+import { buildMangalDoshaInsight } from "@/lib/astro-engine/mangal-dosha-adapter";
 import EditChartModal from "@/components/charts/EditChartModal";
 import DeleteChartModal from "@/components/charts/DeleteChartModal";
-import MasterKundliDossierPanel from "@/components/charts/MasterKundliDossierPanel";
 import SimpleKundliReportCard from "@/components/charts/SimpleKundliReportCard";
 import PillarNarrativeCard from "@/components/charts/PillarNarrativeCard";
 import { ClinicalPredictiveDossier } from "@/components/clinical/ClinicalPredictiveDossier";
@@ -70,7 +69,7 @@ const VARGA_CHART_META: Record<string, { icon: string; domain: string }> = {
   D60: { icon: "🌀", domain: "Root Past Karma" },
 };
 
-export function formatDMS(lon: number): string {
+function formatDMS(lon: number): string {
   const norm = ((lon % 30) + 30) % 30;
   const deg = Math.floor(norm);
   const minFloat = (norm - deg) * 60;
@@ -83,7 +82,7 @@ export function formatDMS(lon: number): string {
   return `${deg}° ${String(min).padStart(2, "0")}' ${String(sec).padStart(2, "0")}"`;
 }
 
-export function checkCombustion(planet: string, pLon: number, sunLon: number, isRetro: boolean): boolean {
+function checkCombustion(planet: string, pLon: number, sunLon: number, isRetro: boolean): boolean {
   if (planet === "Sun" || planet === "Rahu" || planet === "Ketu") return false;
   const diff = Math.abs(pLon - sunLon) % 360;
   const dist = diff > 180 ? 360 - diff : diff;
@@ -184,7 +183,6 @@ export default function KundliPage() {
   const [savedCharts, setSavedCharts] = useState<SavedChartSummary[]>([]);
   const [saveStatus, setSaveStatus] = useState("New generated charts become your primary chart.");
   const [activeTab, setActiveTab] = useState("overview");
-  const [showForm, setShowForm] = useState(() => !(hasUserChart && primaryChart));
   const [showLibrary, setShowLibrary] = useState(false);
   const [isNewChartModalOpen, setIsNewChartModalOpen] = useState(false);
   const [editingSavedChart, setEditingSavedChart] = useState<SavedChartSummary | null>(null);
@@ -215,6 +213,8 @@ export default function KundliPage() {
   }, [chart]);
 
   // Check URL query parameters for ?action=new or ?action=saved
+  // This one-time post-hydration read applies browser navigation commands without reading window during SSR.
+  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
@@ -225,6 +225,7 @@ export default function KundliPage() {
       }
     }
   }, []);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const handleOpenNewModal = () => {
     setForm({
@@ -252,13 +253,16 @@ export default function KundliPage() {
         tz: chart.tz,
       });
       setSelectedCity({
-        display_name: chart.city,
+        geonameId: 0,
+        displayName: chart.city,
+        asciiName: chart.city,
+        countryCode: "",
+        admin1: null,
         latitude: chart.lat,
         longitude: chart.lon,
         timezone: String(chart.tz),
         name: chart.city,
-        state: "",
-        country: "",
+        population: 0,
       });
     }
     setIsNewChartModalOpen(true);
@@ -348,6 +352,8 @@ export default function KundliPage() {
     setLibraryLoading(false);
   };
 
+  // Synchronize the local editor with the chart store after its asynchronous account/device load.
+  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     const loadCharts = async () => {
       setLibraryLoading(true);
@@ -363,9 +369,9 @@ export default function KundliPage() {
     if (!chart || primaryChart.name !== chart.name || primaryChart.dob !== chart.dob || primaryChart.tob !== chart.tob) {
       applyChart(primaryChart);
       setSaveStatus(`${primaryChart.name}'s chart loaded.`);
-      setShowForm(false);
     }
-  }, [primaryChart, chartLoading, hasUserChart]);
+  }, [primaryChart, chartLoading, hasUserChart, chart]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const handleSelectSavedChart = async (chartId: string) => {
     setLibraryLoading(true);
@@ -381,7 +387,7 @@ export default function KundliPage() {
       } else {
         setSaveStatus("Could not open selected chart.");
       }
-    } catch (err) {
+    } catch {
       setSaveStatus("Chart selection failed.");
     } finally {
       setLibraryLoading(false);
@@ -436,7 +442,6 @@ export default function KundliPage() {
       saveCurrentChart(data);
       applyChart(data);
       setSaveStatus("Chart generated. Use Save Chart to store it in your account library.");
-      setShowForm(false);
       setIsNewChartModalOpen(false);
       setShowLibrary(false);
       try {
@@ -536,7 +541,7 @@ export default function KundliPage() {
 
   const chalitPlanets = useMemo(() => {
     if (!chart?.planets) return {};
-    const copy: Record<string, any> = {};
+    const copy: Record<string, ChartData["planets"][string]> = {};
     Object.entries(chart.planets).forEach(([pName, pData]) => {
       copy[pName] = {
         ...pData,
@@ -549,7 +554,7 @@ export default function KundliPage() {
   const chalitShifts = useMemo(() => {
     if (!chart?.planets) return [];
     return Object.entries(chart.planets)
-      .filter(([_, p]) => p.bhavaShift && p.bhavaShift !== 0)
+      .filter(([, p]) => p.bhavaShift && p.bhavaShift !== 0)
       .map(([name, p]) => ({
         name,
         rashiHouse: p.rashiHouse,
@@ -560,7 +565,7 @@ export default function KundliPage() {
 
   const kpPlanets = useMemo(() => {
     if (!chart?.planets) return {};
-    const copy: Record<string, any> = {};
+    const copy: Record<string, ChartData["planets"][string] & { subLord?: string }> = {};
     Object.entries(chart.planets).forEach(([pName, pData]) => {
       const kpRow = kpResult?.rows?.find((r) => r.name.toLowerCase() === pName.toLowerCase());
       copy[pName] = {
@@ -579,11 +584,6 @@ export default function KundliPage() {
       map[r.name] = r.subLord;
     });
     return map;
-  }, [kpResult]);
-
-  const kpShifts = useMemo(() => {
-    if (!kpResult?.rows) return [];
-    return kpResult.rows.filter((r) => r.bhavaShift !== 0);
   }, [kpResult]);
 
   const d9Meta = useMemo(() => {
@@ -749,8 +749,8 @@ export default function KundliPage() {
 
   const timingNarrative = useMemo(() => {
     if (!chart) return null;
-    return generateTimingPillarNarrative(chart, charaKarakas);
-  }, [chart, charaKarakas]);
+    return generateTimingPillarNarrative(chart);
+  }, [chart]);
 
   const specsNarrative = useMemo(() => {
     if (!chart) return null;
@@ -779,7 +779,6 @@ export default function KundliPage() {
     <>
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&family=Outfit:wght@300;400;500;600;700&display=swap');
-        *,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
         body{background:var(--app-bg, #FAF8F5);color:var(--app-fg, #1A1A1A);font-family:'Outfit',sans-serif;min-height:100vh;-webkit-font-smoothing:antialiased}
         .serif{font-family:'Cormorant Garamond',Georgia,serif}
         body{background:var(--app-bg, #FAF8F5);color:var(--app-fg, #1A1A1A);font-family:var(--font-outfit),'Outfit',sans-serif;min-height:100vh;-webkit-font-smoothing:antialiased}
@@ -1699,7 +1698,7 @@ export default function KundliPage() {
                             <div className="serif" style={{ fontSize: "15px", fontWeight: 700, color: "#1A1A1A" }}>D-9 Navamsha Kundli</div>
                           </div>
                           <span style={{ fontSize: "10px", fontWeight: 700, padding: "2px 8px", borderRadius: "999px", background: "rgba(184,134,11,0.12)", color: "#B8860B" }}>
-                            {d9?.rashi || "D-9"}
+                            {d9?.lagna || "D-9"}
                           </span>
                         </div>
                         <div style={{ display: "flex", justifyContent: "center" }}>
@@ -2687,11 +2686,9 @@ export default function KundliPage() {
                           Active: {activeMD.planet} Mahadasha ({formatDate(activeMD.start)} - {formatDate(activeMD.end)})
                         </span>
                         <DashaProgressCapsule
-                          planet={activeMD.planet}
-                          startYear={new Date(activeMD.start).getFullYear()}
-                          endYear={new Date(activeMD.end).getFullYear()}
-                          exactStartDate={activeMD.start}
-                          exactEndDate={activeMD.end}
+                          start={activeMD.start}
+                          end={activeMD.end}
+                          label={`${activeMD.planet} Mahadasha`}
                         />
                       </div>
                     )}
@@ -2998,6 +2995,13 @@ export default function KundliPage() {
         onClose={() => setDeletingSavedChart(null)}
         onConfirm={handleConfirmDeleteSaved}
         isDeleting={isDeletingSavedChart}
+      />
+
+      <ProUpgradePromptModal
+        isOpen={showUpgradeModal}
+        onClose={() => setShowUpgradeModal(false)}
+        featureTitle={upgradeModalFeature.title}
+        featureDescription={upgradeModalFeature.desc}
       />
     </>
   );

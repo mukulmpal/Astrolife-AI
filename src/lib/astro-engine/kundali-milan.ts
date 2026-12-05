@@ -21,17 +21,7 @@ export const RASHIS_12 = [
 const NK_GANA:  string[] = ["Deva","Deva","Rakshasa","Deva","Deva","Manushya","Deva","Deva","Rakshasa","Rakshasa","Manushya","Manushya","Deva","Rakshasa","Deva","Rakshasa","Deva","Rakshasa","Rakshasa","Manushya","Manushya","Deva","Rakshasa","Rakshasa","Manushya","Manushya","Deva"];
 const NK_NADI:  string[] = ["Aadi","Madhya","Antya","Antya","Madhya","Aadi","Aadi","Madhya","Antya","Antya","Madhya","Aadi","Aadi","Madhya","Antya","Antya","Madhya","Aadi","Aadi","Madhya","Antya","Antya","Madhya","Aadi","Aadi","Madhya","Antya"];
 const NK_YONI:  string[] = ["Ashwa","Gaj","Mesh","Sarpa","Sarpa","Shwan","Marjaar","Mesh","Marjaar","Mushak","Mushak","Gau","Mahish","Vyaghra","Mahish","Vyaghra","Mrig","Mrig","Shwan","Vanar","Nakul","Vanar","Simha","Ashwa","Simha","Gau","Gaj"];
-const NK_VARNA: string[] = ["Shudra","Shudra","Brahmin","Shudra","Shudra","Shudra","Brahmin","Brahmin","Shudra","Shudra","Brahmin","Brahmin","Vaishya","Shudra","Vaishya","Shudra","Brahmin","Brahmin","Brahmin","Brahmin","Brahmin","Shudra","Shudra","Shudra","Brahmin","Brahmin","Brahmin"];
 const RASHI_LORD: string[] = ["Mars","Venus","Mercury","Moon","Sun","Mercury","Venus","Mars","Jupiter","Saturn","Saturn","Jupiter"];
-const PLANET_FRIENDS: Record<string, string[]> = {
-  Mars:    ["Sun","Moon","Jupiter"],
-  Venus:   ["Mercury","Saturn"],
-  Mercury: ["Sun","Venus"],
-  Moon:    ["Sun","Mercury"],
-  Sun:     ["Moon","Mars","Jupiter"],
-  Jupiter: ["Sun","Moon","Mars"],
-  Saturn:  ["Mercury","Venus"],
-};
 // Rashi Varna (Classical Standard: Water=Brahmin(3), Fire=Kshatriya(2), Earth=Vaishya(1), Air=Shudra(0))
 // Mesha(0)=Kshatriya, Vrishabha(1)=Vaishya, Mithuna(2)=Shudra, Karka(3)=Brahmin,
 // Simha(4)=Kshatriya, Kanya(5)=Vaishya, Tula(6)=Shudra, Vrishchika(7)=Brahmin,

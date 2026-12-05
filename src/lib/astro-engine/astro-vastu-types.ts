@@ -4,7 +4,6 @@
 // Shared between Astro-Vastu Hit Engine, GPS Astro-Vastu Engine, and UI Radar
 // ============================================================================
 
-import type { ChartData } from "./calculations";
 
 export interface AstroVastuDirection {
   signNum: number;

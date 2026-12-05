@@ -15,8 +15,13 @@ describe("Exhaustive Tab-by-Tab Comparison Between Two Completely Different Kund
   // Chart 2: Scorpio Lagna (1998-11-20 07:30 Delhi) - Mars rules 1st, Sun/Mercury in Scorpio, Moon in Scorpio/Sagittarius
   const chart2 = calculateChart("Chart 2 (Scorpio Native)", "1998-11-20", "07:30", "Delhi", 28.6139, 77.2090, 5.5);
 
-  const dossier1 = runAstroVastuHitEngine(chart1);
-  const dossier2 = runAstroVastuHitEngine(chart2);
+  const dossier1Result = runAstroVastuHitEngine(chart1);
+  const dossier2Result = runAstroVastuHitEngine(chart2);
+  if (!dossier1Result || !dossier2Result) {
+    throw new Error("Both comparison charts must produce an Astro-Vastu dossier");
+  }
+  const dossier1 = dossier1Result;
+  const dossier2 = dossier2Result;
 
   it("Tab 1 (dossier): Lagna, Active Dasha, and Coordinates must be completely different", () => {
     assert.equal(chart1.lagnaRashi, "Aries");
@@ -98,10 +103,10 @@ describe("Exhaustive Tab-by-Tab Comparison Between Two Completely Different Kund
 
   it("Tab 11 (wearableAudit): Bio-Wearable Audit must reflect native's distinct chart", () => {
     const audit1 = auditUserWearables(chart1, [
-      { id: "1", location: "wrist_right", item: "gold_kada" },
+      { id: "1", location: "wrist_right", item: "gold" },
     ]);
     const audit2 = auditUserWearables(chart2, [
-      { id: "1", location: "wrist_right", item: "gold_kada" },
+      { id: "1", location: "wrist_right", item: "gold" },
     ]);
 
     assert.notEqual(audit1.lagnaSign, audit2.lagnaSign);

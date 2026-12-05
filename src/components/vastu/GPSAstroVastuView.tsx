@@ -5,33 +5,24 @@ import type { ChartData } from "@/lib/astro-engine/calculations";
 import {
   runGPSAstroVastuEngine,
   MASTER_GPS_CODES,
-  type GPSAstroVastuDossier,
-  type QueryHouseGPSAnalysis,
-  type GPSPlanetaryCode,
 } from "@/lib/astro-engine/gps-astro-vastu-engine";
 import {
   MASTER_CLINICAL_PROBLEM_DIAGNOSTICS,
   TOILET_BLOCKING_MATRIX,
   resolveDominantZoneMetal,
-  ENERGY_SPRING_DIRECTIVES,
   E1_ENTRANCE_NAZAR_DEFENSE,
   PLANET_TO_45_DEVATAS,
-  type ClinicalProblemDiagnostic,
 } from "@/lib/astro-engine/vastu-purusha-mandala-engine";
 import {
   calculateQueryGPSAnalysis,
-  MASTER_CORE_QUERIES,
   type CoreQueryCategory,
 } from "@/lib/astro-engine/gps-query-engine";
 import {
   getTrikaBhavaRemedyAnalysis,
-  MASTER_6TH_HOUSE_PLANTS,
-  MASTER_8TH_HOUSE_FRUITS,
-  MASTER_12TH_HOUSE_VOLUNTARY_TITHES,
 } from "@/lib/astro-engine/trika-remedies-engine";
 
 interface GPSAstroVastuViewProps {
-  chart: ChartData | any;
+  chart: ChartData;
 }
 
 export function GPSAstroVastuView({ chart }: GPSAstroVastuViewProps) {
@@ -39,7 +30,6 @@ export function GPSAstroVastuView({ chart }: GPSAstroVastuViewProps) {
   const [selectedCoreQuery, setSelectedCoreQuery] = useState<CoreQueryCategory>("career_stagnation");
   const [selectedHouse, setSelectedHouse] = useState<number>(4);
   const [selectedHybridZones, setSelectedHybridZones] = useState<string[]>(["ESE", "SE"]);
-  const [activeCategory, setActiveCategory] = useState<"ALL" | "HEALTH" | "CAREER" | "FAMILY">("ALL");
   const [trikaMediumTab, setTrikaMediumTab] = useState<"plants_6" | "fruits_8" | "tithes_12">("plants_6");
 
   const gpsDossier = useMemo(() => {
@@ -729,7 +719,7 @@ export function GPSAstroVastuView({ chart }: GPSAstroVastuViewProps) {
                 🛡️ त्रिक भाव (6, 8, 12) उपयोग सूत्र एवं प्रामाणिक शास्त्रीय माध्यम
               </h3>
               <p style={{ fontSize: 13, color: "#64748B", margin: "4px 0 0 0" }}>
-                शास्त्रीय नियम: 6ठे भाव का माध्यम 'मिट्टी के गमले में जीवित पौधा', 8वें का 'संपूर्ण फल दान/शारीरिक सेवा', व 12वें का 'स्वेच्छा से व्यय' है।
+                शास्त्रीय नियम: 6ठे भाव का माध्यम &apos;मिट्टी के गमले में जीवित पौधा&apos;, 8वें का &apos;संपूर्ण फल दान/शारीरिक सेवा&apos;, व 12वें का &apos;स्वेच्छा से व्यय&apos; है।
               </p>
             </div>
             <span style={{ fontSize: 11, fontWeight: 800, padding: "4px 10px", background: "#FEF3C7", color: "#92400E", borderRadius: 8 }}>

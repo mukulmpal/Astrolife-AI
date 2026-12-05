@@ -1,9 +1,12 @@
 // scripts/generate-master-audit-pdf.js
 // AstroLife AI — Master Technical Audit & Multi-Engine Verification PDF Report Generator
 
-const PDFDocument = require("pdfkit");
-const fs = require("fs");
-const path = require("path");
+import PDFDocument from "pdfkit";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const outputPathWorkspace = path.join(__dirname, "../AstroLife_AI_Master_Audit_Report.pdf");
 const desktopDir = "/Users/mukulpal/Desktop";

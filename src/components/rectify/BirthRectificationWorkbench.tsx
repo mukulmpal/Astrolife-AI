@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef } from "react";
+import { buildChart, useUserChart } from "@/lib/user-chart";
 import { motion } from "framer-motion";
 import {
   Sparkles,
@@ -8,14 +9,12 @@ import {
   Calendar,
   CheckCircle2,
   AlertCircle,
-  Plus,
   Trash2,
   Save,
   Hand,
   Award,
   Loader2,
   ChevronRight,
-  Upload,
   X,
   Camera,
   ShieldCheck,
@@ -24,7 +23,6 @@ import {
   Download,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useUserChart } from "@/lib/user-chart";
 import type {
   BTRCandidate,
   BTREvent,
@@ -93,13 +91,13 @@ function mapVisionToBTRPalm(visionResult: PalmVisionResult): BTRPalmInput {
 
 export function BirthRectificationWorkbench() {
   const router = useRouter();
-  const { setBirthData } = useUserChart();
+  const { setChartData } = useUserChart();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Search window state
   const [name, setName] = useState("Friend");
   const [city, setCity] = useState("New Delhi");
-  const [gender, setGender] = useState<"male" | "female" | "other">("female");
+  const [gender] = useState<"male" | "female" | "other">("female");
   const [startDate, setStartDate] = useState("2001-06-25");
   const [endDate, setEndDate] = useState("2001-06-30");
   const [startTime, setStartTime] = useState("01:00");
@@ -239,12 +237,12 @@ export function BirthRectificationWorkbench() {
   };
 
   const handleSaveBestCandidate = (candidate: BTRCandidate) => {
-    setBirthData({
+    setChartData(buildChart({
       name,
       dob: candidate.date,
       tob: candidate.time,
       city,
-    });
+    }));
     setSavedSuccess(true);
     setTimeout(() => {
       router.push("/dashboard/kundli");
@@ -1201,7 +1199,7 @@ export function BirthRectificationWorkbench() {
                 {/* Audit Trace Drawer */}
                 {showAuditTrace && result.bestCandidate.methodTrace && (
                   <div className="mt-4 rounded-lg bg-stone-900 p-4 text-xs font-mono text-emerald-400 space-y-1">
-                    <p className="text-stone-400 font-bold mb-2">// ── AstroLife BTR Engine Auditable Trace ──</p>
+                    <p className="text-stone-400 font-bold mb-2">{"// ── AstroLife BTR Engine Auditable Trace ──"}</p>
                     {result.bestCandidate.methodTrace.map((line, idx) => (
                       <p key={idx}>{line}</p>
                     ))}

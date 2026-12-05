@@ -1401,7 +1401,7 @@ export function calculateLalKitab(
     const h = pd.house;
     const hScore = KISMAT_HOUSE_WEIGHTS[h] || 5;
     const pScore = KISMAT_PLANET_BASE[planet] || 5;
-    const { score: condScore, state } = conditionScore(planet);
+    const { state } = conditionScore(planet);
     const inPakka = (LK_PAKKA[planet] || []).includes(h);
     const inDushman = (LK_ENEMY[planet] || []).includes(h);
 
@@ -1497,7 +1497,6 @@ export function calculateLalKitab(
 
   const shubhPlanets  = varshRows.filter(x => x.beneficMalefic === "Benefic" && [1,4,7,10,11].includes(x.varshHouse)).map(x => x.planet);
   const cautionPlanets= varshRows.filter(x => x.beneficMalefic === "Malefic" || [6,8,12].includes(x.varshHouse)).map(x => x.planet);
-  const strongAnnual = varshRows.filter(row => row.kismatJaganewala || row.beneficMalefic !== "Mixed").slice(0, 3);
 
   // ── Deep Lal Kitab 1952 Annual Prediction Synthesis ──
   const varsheshwarFlavors: Record<string, string> = {
@@ -1609,7 +1608,6 @@ export function calculateLalKitab(
   }
   if (vH8Planets.length > 0) {
     const p8 = vH8Planets[0];
-    const r8 = PLANET_HOUSE_RULES[p8.planet]?.[8];
     healthText += `${p8.planet} Khana 8 mein jodo ke dard (joints), neend ya achanak susti ke prati savdhaan rehne ka sanket deta hai. `;
   }
   if (vH12Planets.length > 0 && !healthText) {
@@ -1670,7 +1668,7 @@ export function calculateLalKitab(
         pHouses[p] = getLalKitabVarshphalHouse(planets[p].house, rowRunningAge);
       }
     });
-    const h1Occupants = Object.entries(pHouses).filter(([_, h]) => h === 1).map(([p]) => p);
+    const h1Occupants = Object.entries(pHouses).filter(([, h]) => h === 1).map(([p]) => p);
     const rowVarsheshwar = h1Occupants.length > 0
       ? h1Occupants.join(", ")
       : "Mars / Sun (H1)";
