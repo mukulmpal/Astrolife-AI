@@ -461,7 +461,7 @@ export function TransitRipplePanelV2() {
                 border: "1px solid rgba(184, 134, 11, 0.25)",
               }}
             >
-              Swiss Ephemeris Sidereal Lahiri
+              Moshier Analytical Ephemeris Sidereal Lahiri
             </div>
           </div>
 

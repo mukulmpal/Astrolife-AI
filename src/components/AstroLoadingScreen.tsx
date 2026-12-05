@@ -85,7 +85,8 @@ const RINGS = [
 
 function OrbitingGrahas() {
   return (
-    <div className="relative" style={{ width: 460, height: 460 }}>
+    <div className="relative mx-auto flex items-center justify-center w-full max-w-[min(460px,92vw)] aspect-square overflow-hidden">
+      <div className="relative shrink-0 origin-center scale-[0.72] sm:scale-100" style={{ width: 460, height: 460 }}>
       {/* SVG layer: zodiac ticks, ring tracks, central sun */}
       <svg width="460" height="460" className="absolute inset-0">
         <defs>
@@ -187,6 +188,7 @@ function OrbitingGrahas() {
           animation: "alr-spin 3s linear infinite",
         }}
       />
+      </div>
     </div>
   );
 }

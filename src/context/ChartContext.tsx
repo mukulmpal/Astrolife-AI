@@ -16,7 +16,7 @@ import {
   clearCurrentChart,
 } from "@/lib/user-chart";
 import { createClient } from "@/lib/supabase/client";
-import { isAdminUser, isEliteEmail, isFullAccessEnabled, normalizeTier, type SubscriptionTier } from "@/lib/access";
+import { isAdminUser, isEliteEmail, isFullAccessEnabled, resolveTrustedUserTier, type SubscriptionTier } from "@/lib/access";
 
 export interface ChartContextValue {
   birth: BirthDetails;
@@ -125,12 +125,10 @@ export function ChartProvider({ children }: { children: React.ReactNode }) {
         setIsAdmin(resolvedAdmin);
 
         const appMetadata = user.app_metadata as Record<string, unknown> | undefined;
-        const userMetadata = user.user_metadata as Record<string, unknown> | undefined;
         const userIsElite =
           resolvedAdmin ||
           Boolean(user.email && isEliteEmail(user.email)) ||
-          appMetadata?.subscription_tier === "elite" ||
-          userMetadata?.subscription_tier === "elite";
+          appMetadata?.subscription_tier === "elite";
 
         if (userIsElite) {
           resolvedTier = "elite";
@@ -138,11 +136,16 @@ export function ChartProvider({ children }: { children: React.ReactNode }) {
         } else {
           const { data: profile } = await supabase
             .from("profiles")
-            .select("name,dob,tob,city,lat,lon,tz,subscription_tier")
+            .select("name,dob,tob,city,lat,lon,tz,subscription_tier,subscription_expires_at")
             .eq("id", user.id)
             .maybeSingle();
 
-          resolvedTier = normalizeTier(profile?.subscription_tier, user.email);
+          resolvedTier = resolveTrustedUserTier({
+            email: user.email,
+            appMetadata,
+            profileTier: profile?.subscription_tier,
+            profileExpiresAt: profile?.subscription_expires_at,
+          });
           resolvedElite = resolvedTier === "elite";
         }
       } else {

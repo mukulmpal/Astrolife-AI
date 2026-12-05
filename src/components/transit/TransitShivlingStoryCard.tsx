@@ -435,6 +435,35 @@ export function TransitShivlingStoryCard({
             )}
           </div>
 
+          {/* 8th House Fruit Card (Missing Item #5) */}
+          <div
+            style={{
+              padding: 16,
+              borderRadius: 14,
+              background: "#FFFFFF",
+              border: "1px solid rgba(217, 119, 6, 0.25)",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: 8, color: "#B45309", fontWeight: 700, fontSize: 13, marginBottom: 6 }}>
+              <Apple size={16} />
+              <span>८वें भाव का नियम: फल दान व सेवा (8th House Fruit Upay)</span>
+            </div>
+            {data.house8FruitRemedies.length > 0 ? (
+              <div style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 12.5, lineHeight: 1.55, color: "#374151" }}>
+                {data.house8FruitRemedies.map((item) => (
+                  <div key={`${item.planet}-${item.fruitName}`}>
+                    <strong style={{ color: "#B45309" }}>{item.planet} ({item.fruitName}):</strong>{" "}
+                    <span>{item.donationGuidanceHinglish}</span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p style={{ margin: 0, fontSize: 12.5, lineHeight: 1.6, color: "#4B5563" }}>
+                आपकी कुंडली के ८वें भाव में कोई ग्रह स्थित नहीं है — यदि ८वें भाव की दशा सक्रिय हो, तो जरूरतमंदों को मौसमी फल दान करें।
+              </p>
+            )}
+          </div>
+
           {/* 12th House Card */}
           <div
             style={{

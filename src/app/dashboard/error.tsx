@@ -12,8 +12,23 @@ export default function DashboardError({
   reset: () => void;
 }) {
   useEffect(() => {
-    // Log unexpected engine or rendering errors to telemetry
+    // Log unexpected engine or rendering errors to telemetry & server monitoring
     console.error("[AstroLife Dashboard Error]", error);
+    try {
+      void fetch("/api/monitor/client-error", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        keepalive: true,
+        body: JSON.stringify({
+          type: "dashboard_error_boundary",
+          message: error?.message || "Unknown dashboard error",
+          path: typeof window !== "undefined" ? window.location.pathname : "/dashboard",
+          source: error?.digest || "DashboardError",
+        }),
+      }).catch(() => undefined);
+    } catch {
+      // Never throw inside error boundary
+    }
   }, [error]);
 
   return (

@@ -239,7 +239,12 @@ export default function DashaPage() {
 
   const dashaTree = useMemo(() => {
     if (!chart || !hasUserChart) return null;
-    return buildDashaTreeFromChart(chart);
+    try {
+      return buildDashaTreeFromChart(chart);
+    } catch (error) {
+      if (error instanceof RangeError) return null;
+      throw error;
+    }
   }, [chart, hasUserChart]);
 
   const panchang = useMemo(
@@ -307,6 +312,10 @@ export default function DashaPage() {
         <p className="text-[#6B635B] animate-pulse">Loading Dasha...</p>
       </main>
     );
+  }
+
+  if (chart && hasUserChart && !dashaTree) {
+    return <main className="min-h-screen flex items-center justify-center">Dasha is unavailable for the current date.</main>;
   }
 
   if (!chart || !dashaTree) {

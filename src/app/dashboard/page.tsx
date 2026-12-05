@@ -12,7 +12,7 @@ import { calculateDivisional, type DivChart, type DivPlanet } from "@/lib/astro-
 import { checkSupabaseHealth, isSupabaseReady, type DbHealthItem } from "@/lib/db-health";
 import { useUserChart, saveChartToAccount, saveCurrentChart } from "@/lib/user-chart";
 import { getAccountAiUsageStatus, getFreeMonthlyAiLimit } from "@/lib/usage";
-import { isEliteEmail } from "@/lib/access";
+import { isEliteEmail, resolveTrustedUserTier } from "@/lib/access";
 import { calculateCosmicPulse } from "@/lib/astro-engine/cosmic-pulse";
 import { buildRadarHorizons } from "@/lib/astro-engine/cosmic-pulse/forecast";
 import { CosmicPulseCard, CosmicRadar } from "@/components/cosmic-pulse";
@@ -424,9 +424,9 @@ export default function Dashboard() {
       setUser(data.user);
 
       if (data.user) {
+        const appMeta = (data.user as { app_metadata?: Record<string, unknown> }).app_metadata;
         const isElite = (data.user.email && isEliteEmail(data.user.email)) ||
-          (data.user as any).app_metadata?.subscription_tier === "elite" ||
-          (data.user as any).user_metadata?.subscription_tier === "elite";
+          appMeta?.subscription_tier === "elite";
 
         const { data: nextProfile } = await supabase
           .from("profiles")
@@ -434,9 +434,16 @@ export default function Dashboard() {
           .eq("id", data.user.id)
           .maybeSingle();
 
-        const effectiveProfile: Profile = isElite
+        const trustedTier = resolveTrustedUserTier({
+          email: data.user.email,
+          appMetadata: appMeta,
+          profileTier: nextProfile?.subscription_tier,
+          profileExpiresAt: nextProfile?.subscription_expires_at,
+        });
+
+        const effectiveProfile: Profile = isElite || trustedTier === "elite"
           ? { ...nextProfile, subscription_tier: "elite" }
-          : (nextProfile ?? { subscription_tier: "free" });
+          : { ...(nextProfile ?? {}), subscription_tier: trustedTier };
 
         setProfile(effectiveProfile);
         const usage = await getAccountAiUsageStatus(effectiveProfile.subscription_tier);

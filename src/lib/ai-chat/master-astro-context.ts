@@ -1169,8 +1169,8 @@ ${goalLines}`);
     const muhurat = evaluateDateMuhurat(new Date(), "business", chart.tz, { lat: chart.lat, lon: chart.lon }, chart.planets.Moon?.nakshatra);
 
     sections.push(`### 26. MUHURAT & REAL-TIME AUSPICIOUS TIMING
-- Today's Business/General Muhurat Rating: ${muhurat.rating} (${muhurat.score}/100)
-- Best Window of the Day: ${muhurat.bestTimeOfDay}
+- Business/General Muhurat at ${muhurat.evaluatedLocalTime} local time: ${muhurat.rating} (${muhurat.score}/100)
+- ${muhurat.bestTimeOfDay}
 - Shastra Summary: ${muhurat.shastraSummary}`);
   } catch (err) {
     console.warn("[MasterAstroContext] Muhurat error:", err);

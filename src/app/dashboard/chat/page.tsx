@@ -12,7 +12,7 @@ import {
 } from "@/lib/ai-conversations";
 import { formatChartContext, useUserChart } from "@/lib/user-chart";
 import { getAccountAiUsageStatus, getAiUsageStatus, incrementAccountMonthlyAiUsage, type AiUsageStatus } from "@/lib/usage";
-import { isEliteEmail } from "@/lib/access";
+import { isEliteEmail, resolveTrustedUserTier } from "@/lib/access";
 
 import {
   calculateTransitReport,
@@ -71,13 +71,6 @@ const SUGGESTED = [
   "Ayurveda ke hisaab se meri Tri-Dosha prakriti aur Snan Aushadhi kya hai?",
   "Numerology ke anusar mera Life Path number aur Personal Year guidance?",
   "Suggest a sound remedy for sleep and calm mind?",
-];
-const MOBILE_NAV = [
-  { icon: "🏠", label: "Home", href: "/dashboard" },
-  { icon: "🔯", label: "Charts", href: "/dashboard/kundli" },
-  { icon: "🪐", label: "Transits", href: "/dashboard/transits" },
-  { icon: "🤖", label: "Chat", href: "/dashboard/chat" },
-  { icon: "💎", label: "Upgrade", href: "/dashboard/upgrade" },
 ];
 
 const PLANETS: PlanetName[] = [
@@ -220,7 +213,6 @@ export default function ChatPage() {
   const [loading, setLoading] = useState(false);
   const [currentUser, setCurrentUser] = useState<{ id: string; email?: string | null } | null>(null);
   const [languageMode, setLanguageMode] = useState<LanguageMode>("hinglish");
-  const pathname = typeof window !== "undefined" ? window.location.pathname : "/dashboard/chat";
   const palmSessionId = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("palmSessionId") : null;
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -313,8 +305,7 @@ export default function ChatPage() {
         }
 
         const isElite = (data.user.email && isEliteEmail(data.user.email)) ||
-          (data.user as any).app_metadata?.subscription_tier === "elite" ||
-          (data.user as any).user_metadata?.subscription_tier === "elite";
+          (data.user as any).app_metadata?.subscription_tier === "elite";
 
         if (isElite) {
           setSubscriptionTier("elite");
@@ -325,11 +316,17 @@ export default function ChatPage() {
 
         const { data: profile } = await supabase
           .from("profiles")
-          .select("subscription_tier")
+          .select("subscription_tier,subscription_expires_at")
           .eq("id", data.user.id)
           .maybeSingle();
 
-        const tier = typeof profile?.subscription_tier === "string" ? profile.subscription_tier : null;
+        const resolved = resolveTrustedUserTier({
+          email: data.user.email,
+          appMetadata: (data.user as any).app_metadata,
+          profileTier: typeof profile?.subscription_tier === "string" ? profile.subscription_tier : null,
+          profileExpiresAt: typeof profile?.subscription_expires_at === "string" ? profile.subscription_expires_at : null,
+        });
+        const tier = resolved === "free" ? null : resolved;
         setSubscriptionTier(tier);
         setUsageStatus(await getAccountAiUsageStatus(tier));
         setUsageReady(true);
@@ -475,8 +472,16 @@ export default function ChatPage() {
     inputRef.current?.focus();
   };
 
+  const escapeHtml = (str: string) =>
+    str
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+
   const formatMessage = (text: string) =>
-    text
+    escapeHtml(text)
       .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
       .replace(/\*(.*?)\*/g, "<em>$1</em>")
       .replace(/✦/g, '<span style="color:#c8a030">✦</span>')
@@ -577,7 +582,6 @@ export default function ChatPage() {
         .usage-row{display:flex;justify-content:space-between;gap:8px;align-items:center}
         .usage-link{font-size:11px;color:#c8a030;text-decoration:none}
         .usage-link:hover{text-decoration:underline}
-        .mobile-nav{display:none}
 
         @media(max-width:768px){
           .agents-sidebar{display:none}
@@ -592,11 +596,6 @@ export default function ChatPage() {
           .usage-note{margin:0 12px 10px}
           .usage-row{flex-direction:column;align-items:flex-start}
           .free-tag{display:none}
-          .mobile-nav{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:10px;right:10px;bottom:10px;background:rgba(250,247,242,0.96);border:1px solid rgba(184,134,11,0.22);border-radius:14px;padding:8px 6px calc(8px + env(safe-area-inset-bottom,0px));backdrop-filter:blur(10px);z-index:130}
-          .mobile-nav-item{text-decoration:none;color:#6B635B;display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 2px;border-radius:10px}
-          .mobile-nav-item.active{color:#c8a030;background:rgba(200,160,48,0.1)}
-          .mobile-nav-icon{font-size:16px;line-height:1}
-          .mobile-nav-label{font-size:10px;letter-spacing:0.2px}
         }
       `}</style>
 
@@ -784,18 +783,6 @@ export default function ChatPage() {
 
         </div>
       </div>
-      <nav className="mobile-nav" aria-label="Mobile navigation">
-        {MOBILE_NAV.map((item) => (
-          <Link
-            key={item.href}
-            href={item.href}
-            className={`mobile-nav-item ${pathname === item.href ? "active" : ""}`}
-          >
-            <span className="mobile-nav-icon">{item.icon}</span>
-            <span className="mobile-nav-label">{item.label}</span>
-          </Link>
-        ))}
-      </nav>
     </>
   );
 }

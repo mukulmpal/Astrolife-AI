@@ -447,7 +447,7 @@ export default function TransitPage() {
                 className="font-mono text-[9px] uppercase tracking-wider font-bold"
                 style={{ color: "#8C6508" }}
               >
-                Swiss Ephemeris 0.01° Sidereal Lahiri
+                Moshier Analytical Ephemeris 0.01° Sidereal Lahiri
               </div>
             </div>
           </div>

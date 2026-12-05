@@ -1,4 +1,5 @@
 import type { ChartData } from "./astro-engine/calculations";
+import { SITE_URL } from "./site-config";
 
 export interface ShareMessage {
   title: string;
@@ -8,7 +9,7 @@ export interface ShareMessage {
 }
 
 export function generateShareMessage(chart: ChartData, engine: string): ShareMessage {
-  const baseUrl = typeof window !== "undefined" ? window.location.origin : "https://astrolife.app";
+  const baseUrl = typeof window !== "undefined" ? window.location.origin : SITE_URL;
   const chartUrl = `${baseUrl}/dashboard?chart=${chart.name.replace(/\s+/g, "-")}`;
 
   const messages: Record<string, ShareMessage> = {

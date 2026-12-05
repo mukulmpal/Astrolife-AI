@@ -1003,25 +1003,7 @@ export default function KundliPage() {
                       chart.name.toLowerCase() === saved.name.toLowerCase() &&
                       chart.dob === saved.dob;
 
-                    const [samplePdfLoading, setSamplePdfLoading] = useState(false);
-
-  const handlePreviewSampleDossier = async () => {
-    if (!chart || samplePdfLoading) return;
-    try {
-      setSamplePdfLoading(true);
-      await triggerDossierDownload(
-        { id: "destiny_curve_flagship", title: "SAMPLE - Destiny Curve 90-Year Master Dossier" },
-        chart,
-        chart.name || "Sample Seeker"
-      );
-    } catch (err) {
-      console.error("Sample dossier download error:", err);
-    } finally {
-      setSamplePdfLoading(false);
-    }
-  };
-
-  return (
+                    return (
                       <div
                         key={saved.id}
                         className={`library-card ${saved.isPrimary ? "primary" : ""}`}
@@ -2023,25 +2005,7 @@ export default function KundliPage() {
                           const dms = formatDMS(pl.lon);
                           const karaka = charaKarakas[p] || "—";
 
-                          const [samplePdfLoading, setSamplePdfLoading] = useState(false);
-
-  const handlePreviewSampleDossier = async () => {
-    if (!chart || samplePdfLoading) return;
-    try {
-      setSamplePdfLoading(true);
-      await triggerDossierDownload(
-        { id: "destiny_curve_flagship", title: "SAMPLE - Destiny Curve 90-Year Master Dossier" },
-        chart,
-        chart.name || "Sample Seeker"
-      );
-    } catch (err) {
-      console.error("Sample dossier download error:", err);
-    } finally {
-      setSamplePdfLoading(false);
-    }
-  };
-
-  return (
+                          return (
                             <tr key={i}>
                               <td>
                                 <span style={{ color: PCOL[i], marginRight: 8, fontSize: 13, fontWeight: 700 }}>
@@ -2141,25 +2105,8 @@ export default function KundliPage() {
                     {divCharts.map((d) => {
                       const m = VARGA_CHART_META[d.key] || { icon: "✦", domain: d.purpose };
                       const isActive = (currentDiv?.key ?? "D9") === d.key;
-                      const [samplePdfLoading, setSamplePdfLoading] = useState(false);
 
-  const handlePreviewSampleDossier = async () => {
-    if (!chart || samplePdfLoading) return;
-    try {
-      setSamplePdfLoading(true);
-      await triggerDossierDownload(
-        { id: "destiny_curve_flagship", title: "SAMPLE - Destiny Curve 90-Year Master Dossier" },
-        chart,
-        chart.name || "Sample Seeker"
-      );
-    } catch (err) {
-      console.error("Sample dossier download error:", err);
-    } finally {
-      setSamplePdfLoading(false);
-    }
-  };
-
-  return (
+                      return (
                         <button
                           key={d.key}
                           type="button"
@@ -2824,25 +2771,8 @@ export default function KundliPage() {
                         {PLS.map((p, i) => {
                           const pl = chart.planets[p];
                           if (!pl) return null;
-                          const [samplePdfLoading, setSamplePdfLoading] = useState(false);
 
-  const handlePreviewSampleDossier = async () => {
-    if (!chart || samplePdfLoading) return;
-    try {
-      setSamplePdfLoading(true);
-      await triggerDossierDownload(
-        { id: "destiny_curve_flagship", title: "SAMPLE - Destiny Curve 90-Year Master Dossier" },
-        chart,
-        chart.name || "Sample Seeker"
-      );
-    } catch (err) {
-      console.error("Sample dossier download error:", err);
-    } finally {
-      setSamplePdfLoading(false);
-    }
-  };
-
-  return (
+                          return (
                             <tr key={i}>
                               <td>
                                 <span style={{ color: PCOL[i], marginRight: 8, fontSize: 13, fontWeight: 700 }}>
