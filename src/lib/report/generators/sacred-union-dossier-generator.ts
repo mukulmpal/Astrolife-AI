@@ -447,6 +447,78 @@ export function generateSacredUnionDossierHTML(
   };
   const sacredBeads = rudrakshaMap[seventhLord] || "2-MUKHI & 7-MUKHI RUDRAKSHA";
 
+  const tzLabel = Number(chart?.tz ?? 5.5) === 5.5 ? "IST" : `UTC${Number(chart?.tz ?? 0) >= 0 ? "+" : ""}${Number(chart?.tz ?? 0)}`;
+  const nowYear = new Date().getFullYear();
+  const pastRangeLabel = `${nowYear - 3}–${nowYear}`;
+  const recentNodalLabel = `${nowYear - 2}–${nowYear - 1}`;
+
+  const d9LagnaDescMap: Record<string, string> = {
+    Aries: "Indicates a passionate, pioneering bond with strong mutual drive and decisive leadership.",
+    Taurus: "Indicates a deeply sensual, financially grounded, and comfort-oriented marital foundation.",
+    Gemini: "Indicates that married life brings intellectual vitality, lively communication, shared humor, and creative mutual enterprises.",
+    Cancer: "Indicates a nurturing, emotionally intuitive, and family-centered home sanctuary.",
+    Leo: "Indicates a dignified, generous, and proud partnership with strong mutual respect.",
+    Virgo: "Indicates a practical, service-oriented, and detail-conscious union built on daily reliability.",
+    Libra: "Indicates a balanced, diplomatic, and aesthetically refined partnership.",
+    Scorpio: "Indicates an intensely transformative, loyal, and emotionally deep soul bond.",
+    Sagittarius: "Indicates a dharmic, philosophical, and growth-oriented marriage with shared ideals.",
+    Capricorn: "Indicates a mature, enduring, and duty-bound partnership that strengthens with time.",
+    Aquarius: "Indicates an unconventional, progressive, and friendship-first alliance.",
+    Pisces: "Indicates a compassionate, spiritually attuned, and forgiving marital bond.",
+  };
+  const d9LagnaDesc = d9LagnaDescMap[d9Lagna] || d9LagnaDescMap.Libra;
+
+  const dkProfileMap: Record<string, { desc: string; sphere: string; temp: string; comm: string }> = {
+    Sun: { desc: "Your life companion carries natural authority, self-respect, and a dignified presence. They value integrity, leadership, and clear mutual honor.", sphere: "Leadership / Govt / Executive", temp: "Dignified & Principled", comm: "Authoritative & Clear" },
+    Moon: { desc: "Your life companion is deeply empathetic, nurturing, and emotionally intuitive. They prioritize family warmth, care, and psychological safety.", sphere: "Care / Hospitality / Creative", temp: "Nurturing & Intuitive", comm: "Warm & Empathetic" },
+    Mars: { desc: "Your life companion is energetic, protective, and action-oriented. They bring courage, vitality, and decisive momentum to the partnership.", sphere: "Engineering / Defense / Sports", temp: "Dynamic & Protective", comm: "Direct & Decisive" },
+    Mercury: { desc: "Your life companion is articulate, analytical, and intellectually agile. They value wit, transparent dialogue, and shared problem-solving.", sphere: "Tech / Finance / Media", temp: "Curious & Adaptable", comm: "Articulate & Witty" },
+    Jupiter: { desc: "Your life companion is wise, ethical, and philosophically grounded. They bring abundance, good counsel, and dharmic stability to the home.", sphere: "Education / Advisory / Law", temp: "Wise & Benevolent", comm: "Thoughtful & Encouraging" },
+    Venus: { desc: "Your life companion is refined, affectionate, and aesthetically attuned. They bring grace, diplomacy, and romantic harmony into daily life.", sphere: "Design / Luxury / Arts", temp: "Graceful & Affectionate", comm: "Diplomatic & Charming" },
+    Saturn: { desc: "Your life companion is defined by an understated, highly dependable, and grounded disposition. They possess quiet inner discipline, strong organizational acumen, and an aversion to superficial emotional drama.", sphere: "Tech / Law / Operations", temp: "Grounded & Responsible", comm: "Direct & Honest" },
+  };
+  const dkProfile = dkProfileMap[darakaraka.planet] || dkProfileMap.Saturn;
+
+  const nakshatraGanaMap: Record<string, string> = {
+    Ashwini: "Deva (Divine)", Mrigashira: "Deva (Divine)", Punarvasu: "Deva (Divine)", Pushya: "Deva (Divine)",
+    Hasta: "Deva (Divine)", Swati: "Deva (Divine)", Anuradha: "Deva (Divine)", Shravana: "Deva (Divine)", Revati: "Deva (Divine)",
+    Bharani: "Manushya (Pragmatic)", Rohini: "Manushya (Pragmatic)", Ardra: "Manushya (Pragmatic)",
+    "Purva Phalguni": "Manushya (Pragmatic)", "Uttara Phalguni": "Manushya (Pragmatic)",
+    "Purva Ashadha": "Manushya (Pragmatic)", "Uttara Ashadha": "Manushya (Pragmatic)",
+    "Purva Bhadrapada": "Manushya (Pragmatic)", "Uttara Bhadrapada": "Manushya (Pragmatic)",
+  };
+  const seekerGana = nakshatraGanaMap[nakshatraName] || "Rakshasa (Assertive)";
+  const nadiDoshaLabel = seekerNadi === "Adi" ? "Adi (Vata)" : seekerNadi === "Madhya" ? "Madhya (Pitta)" : "Antya (Kapha)";
+
+  const nakshatraYoniMap: Record<string, string> = {
+    Ashwini: "Ashwa (Horse)", Shatabhisha: "Ashwa (Horse)", Bharani: "Gaja (Elephant)", Revati: "Gaja (Elephant)",
+    Krittika: "Mesha (Ram)", Pushya: "Mesha (Ram)", Rohini: "Sarpa (Serpent)", Mrigashira: "Sarpa (Serpent)",
+    Ardra: "Shwan (Dog)", Mula: "Shwan (Dog)", Punarvasu: "Marjara (Cat)", Ashlesha: "Marjara (Cat)",
+    Magha: "Mushaka (Rat)", "Purva Phalguni": "Mushaka (Rat)", "Uttara Phalguni": "Gau (Cow)", "Uttara Bhadrapada": "Gau (Cow)",
+    Hasta: "Mahisha (Buffalo)", Swati: "Mahisha (Buffalo)", Chitra: "Vyaghra (Tiger)", Vishakha: "Vyaghra (Tiger)",
+    Anuradha: "Mriga (Deer)", Jyeshtha: "Mriga (Deer)", "Purva Ashadha": "Vanara (Monkey)", Shravana: "Vanara (Monkey)",
+    "Uttara Ashadha": "Nakula (Mongoose)", Dhanishta: "Simha (Lion)", "Purva Bhadrapada": "Simha (Lion)",
+  };
+  const seekerYoni = nakshatraYoniMap[nakshatraName] || "Gau (Cow)";
+
+  const moonRulerMap: Record<string, string> = {
+    Aries: "Mars (Mangal)", Taurus: "Venus (Shukra)", Gemini: "Mercury (Budha)", Cancer: "Moon (Chandra)",
+    Leo: "Sun (Surya)", Virgo: "Mercury (Budha)", Libra: "Venus (Shukra)", Scorpio: "Mars (Mangal)",
+    Sagittarius: "Jupiter (Guru)", Capricorn: "Saturn (Shani)", Aquarius: "Saturn (Shani)", Pisces: "Jupiter (Guru)",
+  };
+  const moonRuler = moonRulerMap[moonRashi] || "Moon (Chandra)";
+
+  const rahuHouseThemeMap: Record<number, string> = {
+    1: "MASTERING SELF-IDENTITY & AUTONOMY", 2: "MASTERING FAMILY SPEECH & SHARED ASSETS",
+    3: "MASTERING COURAGE & BOUNDARY COMMUNICATION", 4: "MASTERING DOMESTIC PEACE & EMOTIONAL ROOTS",
+    5: "MASTERING ROMANTIC EXPRESSION & CREATIVITY", 6: "MASTERING DAILY ROUTINE & CONFLICT RESOLUTION",
+    7: "MASTERING PARTNERSHIP PROJECTION & EQUALITY", 8: "MASTERING INTIMACY & SHARED TRANSFORMATION",
+    9: "MASTERING BELIEF SYSTEMS & DHARMIC ALIGNMENT", 10: "MASTERING CAREER AMBITION VS HOME BALANCE",
+    11: "MASTERING SOCIAL CIRCLES & COLLECTIVE GOALS", 12: "MASTERING SUBCONSCIOUS FEARS & SOLITUDE",
+  };
+  const rahuThemeTitle = rahuHouseThemeMap[rahuHouse] || "MASTERING KARMIC DESIRE";
+  const ketuThemeTitle = rahuHouseThemeMap[ketuHouse]?.replace("MASTERING", "TRANSCENDING") || "TRANSCENDING PAST-LIFE DETACHMENT";
+
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -688,7 +760,7 @@ body {
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;font-size:12px;">
         <div><span class="kicker">SEEKER NAME</span><div style="font-weight:600;color:var(--ivory);">${escapeHtml(subjectName)}</div></div>
-        <div><span class="kicker">DATE & TIME OF BIRTH</span><div style="font-weight:600;color:var(--ivory);">${birthDate} · ${birthTime} IST</div></div>
+        <div><span class="kicker">DATE & TIME OF BIRTH</span><div style="font-weight:600;color:var(--ivory);">${birthDate} · ${birthTime} ${tzLabel}</div></div>
         <div><span class="kicker">SEEKER AGE & GENDER</span><div style="font-weight:600;color:var(--ivory);">${seekerAgeStr} · ${resolvedGender ? (resolvedGender === "female" ? "Female" : "Male") : "Recorded"}</div></div>
         <div><span class="kicker">BIRTH LOCATION</span><div style="font-weight:600;color:var(--ivory);">${escapeHtml(birthCity)} (${lat}°N, ${lon}°E)</div></div>
         <div><span class="kicker">LAGNA & NAKSHATRA</span><div style="font-weight:600;color:var(--ivory);">${lagnaRashi} Lagna · ${nakshatra} (Pada ${pada})</div></div>
@@ -771,7 +843,7 @@ body {
     </div>
 
     <div class="matrix-grid">
-      <div class="matrix-item"><span class="kicker">7TH HOUSE PROMISE</span><div class="val">Assured</div></div>
+      <div class="matrix-item"><span class="kicker">7TH HOUSE PROMISE</span><div class="val">${overallAlignmentPct >= 85 ? "Assured" : "Active"}</div></div>
       <div class="matrix-item"><span class="kicker">RELATIONSHIP TONE</span><div class="val">Intellectual</div></div>
       <div class="matrix-item"><span class="kicker">UNION MATURITY</span><div class="val">${typeof seekerAge === "number" && seekerAge >= 28 ? `Post Age ${seekerAge}` : "Post 28th Year"}</div></div>
       <div class="matrix-item"><span class="kicker">OBSTACLE FACTOR</span><div class="val">Dissolving</div></div>
@@ -782,7 +854,7 @@ body {
 
 <!-- PAGE 4: PAST 3-YEAR VALIDATION POST-MORTEM (2022–2025) -->
 <section class="page">
-  ${headerRail("CHAPTER 1: PAST 3-YEAR VALIDATION (2022–2025)")}
+  ${headerRail(`CHAPTER 1: PAST 3-YEAR VALIDATION (${pastRangeLabel})`)}
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">Why Delays Occurred: ${new Date().getFullYear() - 3}&ndash;${new Date().getFullYear()} Post-Mortem</h2>
     <p class="body-text" style="margin-bottom:16px;">Audit of recent relationship friction across ${escapeHtml(subjectName)}'s ${saturnRashi} Saturn (House ${saturnHouse}) and ${seventhSign} 7th house.</p>
@@ -795,7 +867,7 @@ body {
     </div>
 
     <div class="luxury-card" style="margin-bottom:14px;">
-      <div class="card-title">✦ 2024–2025: RAHU-KETU DISILLUSIONMENT AXIS</div>
+      <div class="card-title">✦ ${recentNodalLabel}: RAHU-KETU DISILLUSIONMENT AXIS</div>
       <p class="body-text">
         ${(() => {
           const rahuPd = chart.planets?.["Rahu"];
@@ -868,7 +940,7 @@ body {
         <div class="luxury-card" style="padding:12px 14px;">
           <span class="kicker">NAVAMSHA LAGNA</span>
           <div style="font-size:15px;font-weight:700;color:var(--gold-bright);">${d9Lagna} (Ruled by ${d9LagnaLord})</div>
-          <div class="body-text" style="font-size:12.5px;">Indicates that married life brings intellectual vitality, lively communication, shared humor, and creative mutual enterprises.</div>
+          <div class="body-text" style="font-size:12.5px;">${d9LagnaDesc}</div>
         </div>
         <div class="luxury-card" style="padding:12px 14px;">
           <span class="kicker">D-9 PLANETARY DIGNITY</span>
@@ -896,7 +968,7 @@ body {
     <div class="luxury-card" style="margin-bottom:12px;">
       <div class="card-title">✦ DARAKARAKA PROFILE: ${darakaraka.planet.toUpperCase()} IN ${darakaraka.sign.toUpperCase()} (${darakaraka.degreeInSign.toFixed(2)}°)</div>
       <p class="body-text" style="margin-bottom:8px;">
-        As the planet with the lowest degree in your natal chart, ${darakaraka.planet} holds the sovereign title of Darakaraka (Spouse Karaka). Your life companion is defined by an understated, highly dependable, and grounded disposition. They possess quiet inner discipline, strong organizational acumen, and an aversion to superficial emotional drama.
+        As the planet with the lowest degree in your natal chart, ${darakaraka.planet} holds the sovereign title of Darakaraka (Spouse Karaka). ${dkProfile.desc}
       </p>
       <div style="display:grid;grid-template-columns:repeat(3, 1fr);gap:8px;margin-top:10px;">
         <div class="matrix-item"><span class="kicker">PROFESSIONAL SPHERE</span><div class="val" style="font-size:11px;">Tech / Law / Operations</div></div>
@@ -1001,10 +1073,10 @@ body {
         <span class="badge-tag badge-golden">${nakshatra} · PADA ${pada}</span>
       </div>
       <div style="display:grid;grid-template-columns:repeat(4, 1fr);gap:8px;font-size:11.5px;">
-        <div><span class="kicker">GANA</span><div style="color:var(--ivory);font-weight:600;">Manushya (Pragmatic)</div></div>
-        <div><span class="kicker">NADI</span><div style="color:var(--gold-bright);font-weight:600;">${seekerNadi} (Vata)</div></div>
-        <div><span class="kicker">YONI</span><div style="color:var(--ivory);font-weight:600;">Gau (Cow)</div></div>
-        <div><span class="kicker">MOON RULER</span><div style="color:var(--ivory);font-weight:600;">Sun (Surya)</div></div>
+        <div><span class="kicker">GANA</span><div style="color:var(--ivory);font-weight:600;">${seekerGana}</div></div>
+        <div><span class="kicker">NADI</span><div style="color:var(--gold-bright);font-weight:600;">${nadiDoshaLabel}</div></div>
+        <div><span class="kicker">YONI</span><div style="color:var(--ivory);font-weight:600;">${seekerYoni}</div></div>
+        <div><span class="kicker">MOON RULER</span><div style="color:var(--ivory);font-weight:600;">${moonRuler}</div></div>
       </div>
     </div>
 
@@ -1419,7 +1491,7 @@ body {
     <p class="body-text" style="margin-bottom:16px;">Rahu represents incarnational hunger; Ketu represents past-life mastery and spiritual detachment. Understanding their actual house axis prevents recurring romantic loops.</p>
 
     <div class="luxury-card" style="margin-bottom:14px;">
-      <div class="card-title">✦ RAHU IN HOUSE ${rahuHouse} (${rahuRashi}): MASTERING FAMILY SPEECH & SHARED ASSETS</div>
+      <div class="card-title">✦ RAHU IN HOUSE ${rahuHouse} (${rahuRashi}): ${rahuThemeTitle}</div>
       <p class="body-text">
         ${rahuHouse === 2
           ? "Rahu in the 2nd bhava creates high ambition regarding financial security, family reputation, and lineage wealth. In marriage, the soul lesson is transparent communication regarding shared resources and avoiding harsh or reactive speech during domestic disagreements."
@@ -1428,7 +1500,7 @@ body {
     </div>
 
     <div class="luxury-card" style="margin-bottom:14px;">
-      <div class="card-title">✦ KETU IN HOUSE ${ketuHouse} (${ketuRashi}): TRANSCENDING OCCULT DEBTS & FEAR OF SURRENDER</div>
+      <div class="card-title">✦ KETU IN HOUSE ${ketuHouse} (${ketuRashi}): ${ketuThemeTitle}</div>
       <p class="body-text">
         ${ketuHouse === 8
           ? "Ketu in the 8th bhava signifies past-life mastery of transformative, psychic, and occult energies. In this lifetime, Ketu dissolves unnecessary fear of psychological intimacy, guiding you to trust your partner completely and surrender chronic control."
@@ -1460,9 +1532,9 @@ body {
       </p>
       <div style="display:grid;grid-template-columns:repeat(4, 1fr);gap:8px;margin-top:8px;">
         <div class="matrix-item"><span class="kicker">CARAT WEIGHT</span><div class="val" style="font-size:11px;">5.25 &ndash; 7.25 Ratti</div></div>
-        <div class="matrix-item"><span class="kicker">SETTING METAL</span><div class="val" style="font-size:11px;">Pure Silver / Platinum</div></div>
-        <div class="matrix-item"><span class="kicker">WEARING FINGER</span><div class="val" style="font-size:11px;">Middle or Little Finger (${latGender.hand})</div></div>
-        <div class="matrix-item"><span class="kicker">PURIFICATION DAY</span><div class="val" style="font-size:11px;">Friday Sunrise</div></div>
+        <div class="matrix-item"><span class="kicker">SETTING METAL</span><div class="val" style="font-size:11px;">${primaryGem.metal}</div></div>
+        <div class="matrix-item"><span class="kicker">WEARING FINGER</span><div class="val" style="font-size:11px;">Ring or Little Finger (${latGender.hand})</div></div>
+        <div class="matrix-item"><span class="kicker">PURIFICATION DAY</span><div class="val" style="font-size:11px;">${primaryGem.day}</div></div>
       </div>
     </div>
 
