@@ -137,7 +137,9 @@ export async function POST(request: NextRequest) {
     let resolvedPageCount: number | undefined;
     let resolvedByteLength: number;
 
-    if (isEliteOrAdmin) {
+    const isAdminOnly = Boolean(authUser?.email && isAdminUser(authUser.email));
+
+    if (isAdminOnly) {
       try {
         const html = generatePackageDossierHTML(chart, dossierOptions);
         const puppeteer = (await import("puppeteer-core")).default;
