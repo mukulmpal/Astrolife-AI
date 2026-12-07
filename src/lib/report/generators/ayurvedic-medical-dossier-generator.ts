@@ -364,6 +364,17 @@ export function generateAyurvedicMedicalDossierHTML(
   const tzLabel = Number(chart?.tz ?? 5.5) === 5.5 ? "IST" : `UTC${Number(chart?.tz ?? 0) >= 0 ? "+" : ""}${Number(chart?.tz ?? 0)}`;
   const medNowYear = new Date().getFullYear();
   const medRiskPct = (base: number, idx: number) => Math.min(82, Math.max(18, base + ((((chart.lagnaNum ?? 0) * 3 + idx * 5) % 15) - 7)));
+  const somaticBase = (b: number, h: number) => Math.min(95, Math.max(62, b + (([1, 4, 5, 9, 10, 11].includes(h) ? 4 : -4)) + (((chart.lagnaNum ?? 0) * 2 + h) % 5) - 2));
+  const somaticStamina = somaticBase(82, lagneshData?.house || 1);
+  const somaticHeat = somaticBase(78, sunHouse);
+  const somaticLymph = somaticBase(74, moonHouse);
+  const somaticRepair = somaticBase(77, marsHouse);
+  const cogStressIdx = Math.min(48, Math.max(14, 22 + ([6, 8, 12].includes(moonHouse) ? 10 : 0) + ((chart.lagnaNum ?? 0) % 7)));
+  const cogStressLabel = cogStressIdx <= 24 ? "LOW" : cogStressIdx <= 34 ? "LOW-MODERATE" : "MODERATE";
+  const isVataDom = dominantDosha.toLowerCase().includes("vata");
+  const isKaphaDom = dominantDosha.toLowerCase().includes("kapha");
+  const powerHerb = isKaphaDom ? "Trikatu &amp; Guduchi" : isVataDom ? "Ashwagandha &amp; Bala" : "Brahmi &amp; Ghee";
+  const restorativeHz = isKaphaDom ? "417 &amp; 285 Hz" : isVataDom ? "396 &amp; 141 Hz" : "528 &amp; 174 Hz";
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -665,7 +676,7 @@ body {
     </div>
     <div class="luxury-card" style="border-top:2px solid var(--purple-bright);">
       <div class="kicker" style="color:var(--purple-bright);">4. RESTORATIVE HZ</div>
-      <div style="font-weight:700;font-size:13.5px;color:var(--gold-bright);margin:2px 0;">528 &amp; 141 Hz</div>
+      <div style="font-weight:700;font-size:13.5px;color:var(--gold-bright);margin:2px 0;">${restorativeHz}</div>
       <div style="font-size:9px;color:var(--ivory-dim);">Cellular &amp; Neuro Grounding</div>
     </div>
   </div>
@@ -787,25 +798,25 @@ body {
           <td><strong>Physical Stamina (Lagna)</strong></td>
           <td>${lagnaRashi} &middot; ${lagnaLord}</td>
           <td>Constitutional vitality and cellular recuperative stamina</td>
-          <td><span class="tag-badge tag-emerald">85 / 100 &middot; High</span></td>
+          <td><span class="tag-badge tag-emerald">${somaticStamina} / 100 &middot; ${somaticStamina >= 80 ? "High" : "Steady"}</span></td>
         </tr>
         <tr>
           <td><strong>Metabolic Heat (Sun)</strong></td>
           <td>${sunRashi} &middot; ${ordinal(sunHouse)} House</td>
           <td>Enzymatic furnace (${sunDignity}); governs vitality &amp; eye tone</td>
-          <td><span class="tag-badge tag-gold">80 / 100 &middot; ${sunDignity}</span></td>
+          <td><span class="tag-badge tag-gold">${somaticHeat} / 100 &middot; ${sunDignity}</span></td>
         </tr>
         <tr>
           <td><strong>Lymph &amp; Fluids (Moon)</strong></td>
           <td>${moonRashi} &middot; ${ordinal(moonHouse)} House</td>
           <td>Fluid balance &amp; emotional resilience; sensitive to sleep rhythm</td>
-          <td><span class="tag-badge tag-amber">72 / 100 &middot; Responsive</span></td>
+          <td><span class="tag-badge tag-amber">${somaticLymph} / 100 &middot; Responsive</span></td>
         </tr>
         <tr>
           <td><strong>Cellular Repair (Mars)</strong></td>
           <td>${marsPlanet?.sign || lagnaRashi} &middot; ${ordinal(marsHouse)} House</td>
           <td>Tissue regeneration &amp; muscular endurance (${getPlanetaryDignity("Mars", marsPlanet?.sign || lagnaRashi)})</td>
-          <td><span class="tag-badge tag-teal">78 / 100 &middot; Good</span></td>
+          <td><span class="tag-badge tag-teal">${somaticRepair} / 100 &middot; ${somaticRepair >= 80 ? "Strong" : "Good"}</span></td>
         </tr>
       </tbody>
     </table>
@@ -1340,7 +1351,7 @@ body {
     <div class="luxury-card" style="border-top:2px solid var(--teal-bright);">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:2px;">
         <span class="kicker" style="color:var(--teal-bright);">COGNITIVE STRESS SUSCEPTIBILITY INDEX</span>
-        <span class="tag-badge tag-emerald">24 / 100 &middot; LOW-MODERATE</span>
+        <span class="tag-badge tag-emerald">${cogStressIdx} / 100 &middot; ${cogStressLabel}</span>
       </div>
       <p class="body-text" style="font-size:10.5px;">
         Your mind is structurally insulated against acute neurological panic attacks or severe clinical depression due to the protective configuration of Lagnesh ${lagnaLord} and Lagna (${lagnaRashi}). Maintaining emotional boundaries keeps your cognitive engine invincible.
@@ -2322,12 +2333,12 @@ body {
     <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px;">
       <div class="luxury-card" style="border-top:2px solid var(--emerald-bright);padding:8px;">
         <div class="kicker" style="color:var(--emerald-bright);">POWER HERB</div>
-        <div style="font-weight:700;font-size:11px;color:var(--gold-bright);">Brahmi &amp; Ghee</div>
+        <div style="font-weight:700;font-size:11px;color:var(--gold-bright);">${powerHerb}</div>
         <div style="font-size:8.5px;color:var(--ivory-dim);">Neuro-protective Ojas</div>
       </div>
       <div class="luxury-card" style="border-top:2px solid var(--teal-bright);padding:8px;">
         <div class="kicker" style="color:var(--teal-bright);">POWER FREQUENCY</div>
-        <div style="font-weight:700;font-size:11px;color:var(--gold-bright);">528 Hz &amp; 141 Hz</div>
+        <div style="font-weight:700;font-size:11px;color:var(--gold-bright);">${restorativeHz}</div>
         <div style="font-size:8.5px;color:var(--ivory-dim);">DNA &amp; Cognitive repair</div>
       </div>
       <div class="luxury-card" style="border-top:2px solid var(--ruby-bright);padding:8px;">

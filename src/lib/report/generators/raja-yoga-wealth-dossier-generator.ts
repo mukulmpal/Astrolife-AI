@@ -29,7 +29,7 @@ import { calculateAshtakavarga } from "../../astro-engine/ashtakavarga";
 import { calculateShadbala } from "../../astro-engine/shadbala";
 import { detectYogas } from "../../astro-engine/yogas";
 import type { PackageDossierOptions } from "../package-dossier-html-generator";
-import { getActiveDashaState, getPlanetLon, getSeekerAge, resolveGender } from "../dossier-shared-helpers";
+import { getActiveDashaState, getPlanetLon, getSeekerAge, isDusthanaLord, resolveGender } from "../dossier-shared-helpers";
 import {
   getDynamicGemstonePrescription,
   getSignLord,
@@ -615,6 +615,19 @@ export function generateRajaYogaWealthDossierHTML(
     `;
   }).join("");
 
+  const netRajaIndex = Math.min(98, Math.max(76, 80 + allYogas.length * 2 + (lagnaNum % 5)));
+  const isInduLordContraindicated = induAnalysis.lord !== lagnaLord && isDusthanaLord(induAnalysis.lord, lagnaNum);
+  const INDU_GEM_MAP: Record<string, { gem: string; metal: string; finger: string; day: string }> = {
+    Sun: { gem: "NATURAL RUBY (MANIK)", metal: "Yellow Gold or Copper", finger: "Ring Finger (Anamika)", day: "Sunday Sunrise (Surya Hora)" },
+    Moon: { gem: "NATURAL SOUTH SEA PEARL (MOTI)", metal: "Pure Sterling Silver", finger: "Little Finger (Kanishtha)", day: "Monday Sunrise (Chandra Hora)" },
+    Mars: { gem: "NATURAL RED CORAL (MOONGA)", metal: "Gold or Copper", finger: "Ring Finger (Anamika)", day: "Tuesday Sunrise (Mangal Hora)" },
+    Mercury: { gem: "NATURAL ZAMBIAN EMERALD (PANNA)", metal: "Yellow Gold or Silver", finger: "Little Finger (Kanishtha)", day: "Wednesday Sunrise (Budha Hora)" },
+    Jupiter: { gem: "NATURAL YELLOW SAPPHIRE (PUKHRAJ)", metal: "Pure Yellow Gold", finger: "Index Finger (Tarjani)", day: "Thursday Sunrise (Guru Hora)" },
+    Venus: { gem: "NATURAL WHITE SAPPHIRE OR OPAL", metal: "Platinum or Silver", finger: "Middle or Ring Finger", day: "Friday Sunrise (Shukra Hora)" },
+    Saturn: { gem: "NATURAL BLUE SAPPHIRE (NEELAM)", metal: "White Gold, Platinum, or Silver", finger: "Middle Finger (Madhyama)", day: "Saturday Twilight (Shani Hora)" },
+  };
+  const induGem = INDU_GEM_MAP[induAnalysis.lord] || INDU_GEM_MAP.Jupiter;
+
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -1024,7 +1037,7 @@ body {
     <div class="metric-strip">
       <div class="metric-box">
         <div class="label">NET RAJA YOGA INDEX</div>
-        <div class="val" style="color:var(--gold-bright);">94 / 100</div>
+        <div class="val" style="color:var(--gold-bright);">${netRajaIndex} / 100</div>
       </div>
       <div class="metric-box">
         <div class="label">SAV RETENTION SURPLUS</div>
@@ -1761,22 +1774,33 @@ ${wealthRadarHtml}
       </div>
     </div>
 
+    ${isInduLordContraindicated ? `
+    <div class="luxury-card" style="margin-bottom:10px;border:1.5px solid #FB7185;">
+      <div class="card-title" style="color:#FB7185;">✦ SECONDARY CATALYST (${induAnalysis.lord.toUpperCase()}): GEMSTONE CONTRAINDICATED</div>
+      <p class="body-text" style="margin-bottom:6px;">
+        Because <strong>${induAnalysis.lord}</strong> co-rules a Dusthana (6th/8th/12th) bhava for ${lagnaRashi} Lagna and is not your Lagna Lord, wearing its physical gemstone is withheld to protect capital stability. Harmonize Indu Lagna (${induAnalysis.sign}) safely via Mantra Japa, Satvik Daan, and Rudraksha below.
+      </p>
+    </div>
+    ` : `
     <div class="luxury-card" style="margin-bottom:10px;">
-      <div class="card-title" style="color:var(--gold);">✦ SECONDARY TREASURY CATALYST: NATURAL BLUE SAPPHIRE (NEELAM)</div>
+      <div class="card-title" style="color:var(--gold);">✦ SECONDARY TREASURY CATALYST: ${induGem.gem}</div>
       <p class="body-text" style="margin-bottom:6px;">
         <strong>Target Energy:</strong> ${induAnalysis.lord} &mdash; Indu Lagna Sovereign Anchor (${induAnalysis.sign}) &amp; Wealth Anchor.<br/>
         <strong>Astrological Purpose:</strong> Seals wealth leakages, enforces institutional discipline, and compounds long-range net worth.
       </p>
       <div class="matrix-grid" style="margin-bottom:6px;">
         <div class="matrix-item"><span class="kicker">CARAT WEIGHT</span><div class="val">4.50 &ndash; 5.50 Ratti</div></div>
-        <div class="matrix-item"><span class="kicker">MOUNTING METAL</span><div class="val">White Gold, Platinum, or Sterling Silver</div></div>
-        <div class="matrix-item"><span class="kicker">WEARING FINGER</span><div class="val">Middle Finger (Madhyama)</div></div>
-        <div class="matrix-item"><span class="kicker">ACTIVATION TIMING</span><div class="val">Saturday Twilight during Shani Hora</div></div>
+        <div class="matrix-item"><span class="kicker">MOUNTING METAL</span><div class="val">${induGem.metal}</div></div>
+        <div class="matrix-item"><span class="kicker">WEARING FINGER</span><div class="val">${induGem.finger}</div></div>
+        <div class="matrix-item"><span class="kicker">ACTIVATION TIMING</span><div class="val">${induGem.day}</div></div>
       </div>
+      ${induAnalysis.lord === "Saturn" ? `
       <div style="font-size:11px;color:var(--gold-bright);background:rgba(201,169,97,0.1);border-left:2px solid var(--gold);padding:6px 10px;border-radius:0 4px 4px 0;">
         <strong>Mandatory 3-Day Trial Protocol:</strong> Blue Sapphire is intensely catalytic. Wear wrapped in blue silk or keep under your pillow for 3 consecutive nights to confirm peaceful dreams and smooth energy before permanent mounting.
       </div>
+      ` : ""}
     </div>
+    `}
 
     <div class="luxury-card">
       <div class="card-title">✦ SACRED RUDRAKSHA PAIRING FOR WEALTH</div>

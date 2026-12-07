@@ -25,7 +25,7 @@ import { calculateDivisional, type DivChart } from "../../astro-engine/divisiona
 import { calculateKarakas } from "../../astro-engine/jaimini";
 import { calculateShadbala } from "../../astro-engine/shadbala";
 import type { PackageDossierOptions } from "../package-dossier-html-generator";
-import { getActiveDashaState, getGenderLateralizationSafe, getSeekerAge, resolveGender } from "../dossier-shared-helpers";
+import { getActiveDashaState, getGenderLateralizationSafe, getSeekerAge, isDusthanaLord, resolveGender } from "../dossier-shared-helpers";
 
 const SIGN_NAMES = [
   "Aries", "Taurus", "Gemini", "Cancer",
@@ -437,6 +437,7 @@ export function generateSacredUnionDossierHTML(
   };
   const gunaTargets = gunaTargetMap[moonRashi] || "Rohini, Pushya, Hasta, Anuradha, and Revati";
 
+  const isSeventhLordContraindicated = seventhLord !== lagnaLord && isDusthanaLord(seventhLord, lagnaNum);
   const gemstoneMap: Record<string, { name: string; metal: string; day: string }> = {
     Sun: { name: "NATURAL BURMESE RUBY (MANIK)", metal: "Gold / Copper", day: "Sunday Sunrise" },
     Moon: { name: "NATURAL SOUTH SEA PEARL (MOTI)", metal: "Pure Silver", day: "Monday Sunrise" },
@@ -1651,6 +1652,17 @@ ${radarPagesHtml}
     <h2 class="display-l" style="margin-bottom:6px;">Certified Gemstone & Rudraksha Architecture</h2>
     <p class="body-text" style="margin-bottom:16px;">Bio-metallic &amp; Rudraksha prescriptions calibrated for ${escapeHtml(subjectName)}'s Venus in ${venusRashi} (House ${venusHouse}) and ${seventhSign} 7th lord ${seventhLord}.</p>
 
+    ${isSeventhLordContraindicated ? `
+    <div class="luxury-card" style="margin-bottom:14px;border:1.5px solid var(--rose);">
+      <div class="card-title" style="color:#FB7185;">✦ PRIMARY MARITAL STONE (${seventhLord.toUpperCase()}): GEMSTONE CONTRAINDICATED</div>
+      <p class="body-text" style="margin-bottom:8px;">
+        Because <strong>${seventhLord}</strong> co-rules a Dusthana bhava (6th/8th/12th) for ${lagnaRashi} Lagna and is not your Lagna Lord, wearing its physical gemstone (${primaryGem.name}) is strictly withheld to avoid amplifying friction. Harmonize ${seventhLord} safely via <strong>${primaryBeej.title.replace(/^1\.\s*/, "")}</strong>, Satvik Daan, and the sacred Rudraksha pairing below.
+      </p>
+      <div style="background:var(--surface-elevated);padding:8px 12px;border-radius:6px;font-size:11.5px;color:var(--gold);">
+        <strong>Safe Spiritual Remedy Protocol:</strong> Chant ${seventhLord} Beej Mantra 108&times; on ${primaryBeej.day} + ${primaryBeej.dana}.
+      </div>
+    </div>
+    ` : `
     <div class="luxury-card" style="margin-bottom:14px;">
       <div class="card-title">✦ PRIMARY MARITAL GEMSTONE: ${primaryGem.name}</div>
       <p class="body-text" style="margin-bottom:8px;">
@@ -1666,6 +1678,7 @@ ${radarPagesHtml}
         <strong style="color:var(--gold);">Alternative Uparatna (Substitute):</strong> ${uparatnaNote} · Cleanse in raw milk &amp; Ganga Jal on ${primaryGem.day} before first wear.
       </div>
     </div>
+    `}
 
     <div class="luxury-card" style="margin-bottom:12px;">
       <div class="card-title">✦ SACRED BEAD COMBINATION: ${sacredBeads}</div>
@@ -1753,7 +1766,7 @@ ${radarPagesHtml}
         </div>
         <div>
           <span class="kicker">PRIMARY BIO-WEARABLE</span>
-          <div style="color:var(--ivory);font-weight:600;">${primaryGem.name} (${primaryGem.metal})</div>
+          <div style="color:var(--ivory);font-weight:600;">${isSeventhLordContraindicated ? `${sacredBeads} (Gemstone Withheld — Dusthana Safety)` : `${primaryGem.name} (${primaryGem.metal})`}</div>
         </div>
         <div>
           <span class="kicker">SACRED BEAD PAIRING</span>

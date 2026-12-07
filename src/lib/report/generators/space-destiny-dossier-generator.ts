@@ -342,6 +342,15 @@ export function generateSpaceDestinyDossierHTML(
   `;
 
   const tzLabel = Number(chart?.tz ?? 5.5) === 5.5 ? "IST" : `UTC${Number(chart?.tz ?? 0) >= 0 ? "+" : ""}${Number(chart?.tz ?? 0)}`;
+  const palmMorphMap: Record<string, { title: string; cat: string; palm: string; fingers: string; skin: string; cheat: string }> = {
+    Fire: { title: "THE INTUITIVE-CATALYTIC FIRE HAND", cat: "Intuitive-Catalytic Fire Category", palm: "Rectangular, energetic base (Vision &amp; pioneering drive)", fingers: "Expressive, tapered tips (Rapid intuition &amp; charisma)", skin: "Warm, radiant dermal ridges (High metabolic vitality)", cheat: "Fire-Dominant (Rectangular palm + dynamic fingers)" },
+    Earth: { title: "THE STRUCTURAL-EXECUTIVE EARTH HAND", cat: "Structural-Executive Earth Category", palm: "Broad square base (Practical stamina &amp; stability)", fingers: "Well-proportioned, firm (Grounded execution &amp; reliability)", skin: "Firm, even dermal texture (Patient endurance)", cheat: "Earth-Dominant (Square palm + sturdy fingers)" },
+    Air: { title: "THE INTUITIVE-ANALYTICAL AIR HAND", cat: "Intuitive-Analytical Air Category", palm: "Square-to-rectangular base (Mental agility &amp; articulation)", fingers: "Long, agile, knotted (Analytical &amp; strategic intellect)", skin: "Fine, elastic dermal ridges (Acute sensory perception)", cheat: "Air-Dominant (Square palm + long fingers)" },
+    Water: { title: "THE RECEPTIVE-EMPATHETIC WATER HAND", cat: "Receptive-Empathetic Water Category", palm: "Slender, contoured base (Emotional depth &amp; empathy)", fingers: "Long, conical, sensitive (Creative &amp; psychic receptivity)", skin: "Soft, smooth dermal ridges (High emotional intuition)", cheat: "Water-Dominant (Contoured palm + long conical fingers)" },
+  };
+  const palmEl = ["Aries", "Leo", "Sagittarius"].includes(lagnaRashi) ? "Fire" : ["Taurus", "Virgo", "Capricorn"].includes(lagnaRashi) ? "Earth" : ["Gemini", "Libra", "Aquarius"].includes(lagnaRashi) ? "Air" : "Water";
+  const palmMorph = palmMorphMap[palmEl] || palmMorphMap.Air;
+
   const sdPeakPct = Math.min(97, Math.max(82, 86 + ((lagnaNum + jupCancerHouse) % 9)));
   const sdDefensePct = Math.min(72, Math.max(52, 56 + ((lagnaNum * 2 + jupCancerHouse) % 13)));
 
@@ -1127,23 +1136,23 @@ body {
     <!-- Hand Morphology Box -->
     <div class="luxury-card" style="border:1.5px solid var(--border-gold-strong);margin-bottom:12px;">
       <div class="card-title" style="color:var(--gold-bright);font-size:12px;font-family:'Cinzel',serif;">
-        ✦ HAND MORPHOLOGY CLASSIFICATION: THE INTUITIVE-ANALYTICAL HYBRID HAND
+        ✦ HAND MORPHOLOGY CLASSIFICATION: ${palmMorph.title}
       </div>
       <p class="body-text" style="font-size:11.8px;margin-top:4px;">
-        For ${subjectName} (${lagnaRashi} Lagna), your hand belongs to the classical <strong>Intuitive-Analytical Hybrid Category</strong>:
+        For ${subjectName} (${lagnaRashi} Lagna), your hand belongs to the classical <strong>${palmMorph.cat}</strong>:
       </p>
       <div class="grid-2" style="font-size:11.5px;margin-top:8px;row-gap:6px;">
         <div>
           <span class="kicker">Palm Structure:</span>
-          <div style="color:var(--ivory);font-weight:600;">Solid square base (Practical stamina &amp; execution)</div>
+          <div style="color:var(--ivory);font-weight:600;">${palmMorph.palm}</div>
         </div>
         <div>
           <span class="kicker">Finger Structure:</span>
-          <div style="color:var(--emerald-bright);font-weight:600;">Long, agile, tapering (Analytical &amp; strategic intellect)</div>
+          <div style="color:var(--emerald-bright);font-weight:600;">${palmMorph.fingers}</div>
         </div>
         <div>
           <span class="kicker">Skin Texture:</span>
-          <div style="color:var(--ivory);">Fine, elastic dermal ridges (Acute sensory perception)</div>
+          <div style="color:var(--ivory);">${palmMorph.skin}</div>
         </div>
         <div>
           <span class="kicker">Active Hand Rule:</span>
@@ -1670,7 +1679,7 @@ body {
         </div>
         <div>
           <span class="kicker">PALM MORPHOLOGY</span>
-          <div style="color:var(--ivory);font-weight:600;">Earth-Air Hybrid (Square palm + long fingers)</div>
+          <div style="color:var(--ivory);font-weight:600;">${palmMorph.cheat}</div>
         </div>
         <div>
           <span class="kicker">ACTIVE HAND POLARITY</span>
