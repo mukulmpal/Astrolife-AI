@@ -361,6 +361,7 @@ export function generateAyurvedicMedicalDossierHTML(
     </div>
   `;
 
+  const tzLabel = Number(chart?.tz ?? 5.5) === 5.5 ? "IST" : `UTC${Number(chart?.tz ?? 0) >= 0 ? "+" : ""}${Number(chart?.tz ?? 0)}`;
   const medNowYear = new Date().getFullYear();
   const medRiskPct = (base: number, idx: number) => Math.min(82, Math.max(18, base + ((((chart.lagnaNum ?? 0) * 3 + idx * 5) % 15) - 7)));
 
@@ -619,7 +620,7 @@ body {
   <div class="luxury-card" style="border:1.5px solid var(--border-gold-strong);background:var(--surface);">
     <div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border-gold);padding-bottom:6px;margin-bottom:8px;">
       <span class="kicker" style="color:var(--gold-bright);">SEEKER VITALITY EPHEMERIS</span>
-      <span class="kicker" style="color:var(--teal-bright);">${birthDate} &middot; ${birthTime} IST</span>
+      <span class="kicker" style="color:var(--teal-bright);">${birthDate} &middot; ${birthTime} ${tzLabel}</span>
     </div>
     <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;text-align:center;">
       <div>
@@ -1699,9 +1700,9 @@ body {
 
 <!-- PAGE 17: PILLAR IV — 5-YEAR HIGH-RISK TRANSIT HEALTH WINDOWS -->
 <section class="page">
-  ${headerRail("PILLAR IV: TRANSIT RADAR (2025–2030)")}
+  ${headerRail(`PILLAR IV: TRANSIT RADAR (${medNowYear}–${medNowYear + 5})`)}
   <div>
-    <h2 class="display-l" style="margin-bottom:6px;">5-Year Transit Health Windows (2025–2030)</h2>
+    <h2 class="display-l" style="margin-bottom:6px;">5-Year Transit Health Windows (${medNowYear}–${medNowYear + 5})</h2>
     <p class="body-text" style="margin-bottom:10px;">
       While natal dashas describe the internal biological tides, major slow-moving transits (<strong>Gochar</strong> &mdash; Shani, Guru, Rahu, Ketu) act as external environmental triggers that test bodily resilience.
     </p>
@@ -1753,7 +1754,7 @@ body {
     <!-- Critical Caution Box -->
     <div class="luxury-card" style="border:1.5px solid var(--amber);background:var(--surface);">
       <div class="card-title" style="color:var(--amber);font-size:11.5px;margin-bottom:3px;">
-        ✦ STRATEGIC HEALTH FOCUS FOR 2025&ndash;2026 (SATURN IN ${ordinal(piscesSaturnH).toUpperCase()} HOUSE)
+        ✦ STRATEGIC HEALTH FOCUS FOR ${medNowYear - 1}&ndash;${medNowYear} (SATURN IN ${ordinal(piscesSaturnH).toUpperCase()} HOUSE)
       </div>
       <p class="body-text" style="font-size:10.8px;">
         In classical Jyotish, Saturn transiting your ${ordinal(piscesSaturnH)} house enforces physical discipline: if you have been ignoring postural ergonomics, hydration, or sleep, Saturn manifests temporary stiffness or fatigue to prompt rest. Embracing daily stretching turns this transit into steady resilience.

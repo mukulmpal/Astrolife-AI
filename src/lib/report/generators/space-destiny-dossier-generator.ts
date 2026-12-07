@@ -341,6 +341,7 @@ export function generateSpaceDestinyDossierHTML(
     </div>
   `;
 
+  const tzLabel = Number(chart?.tz ?? 5.5) === 5.5 ? "IST" : `UTC${Number(chart?.tz ?? 0) >= 0 ? "+" : ""}${Number(chart?.tz ?? 0)}`;
   const sdPeakPct = Math.min(97, Math.max(82, 86 + ((lagnaNum + jupCancerHouse) % 9)));
   const sdDefensePct = Math.min(72, Math.max(52, 56 + ((lagnaNum * 2 + jupCancerHouse) % 13)));
 
@@ -602,7 +603,7 @@ body {
       </div>
       <div>
         <span class="kicker">Date &amp; Time of Birth</span>
-        <div style="color:var(--ivory);">${birthDate} · ${birthTime} IST</div>
+        <div style="color:var(--ivory);">${birthDate} · ${birthTime} ${tzLabel}</div>
       </div>
       <div>
         <span class="kicker">Birth Coordinates</span>
@@ -1281,7 +1282,7 @@ body {
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">Mathematical Birth Time Rectification (BTR)</h2>
     <p class="body-text" style="margin-bottom:10px;">
-      Auditing ${subjectName}'s recorded birth timestamp (${birthTime} IST · ${lagnaRashi} ${formatDMS(chart.lagnaLon || 0)}) across D-10 Dasamsa, D-60 Shashtiamsa, and KP Sub-Lords.
+      Auditing ${subjectName}'s recorded birth timestamp (${birthTime} ${tzLabel} · ${lagnaRashi} ${formatDMS(chart.lagnaLon || 0)}) across D-10 Dasamsa, D-60 Shashtiamsa, and KP Sub-Lords.
     </p>
 
     <!-- The 4 Classical BTR Pillars -->
@@ -1324,7 +1325,7 @@ body {
       </div>
       <div style="display:flex;flex-direction:column;gap:6px;font-size:11.5px;margin-top:6px;">
         <div>
-          <strong style="color:var(--gold);">Recorded Input:</strong> ${birthDate} · ${birthTime} IST · ${birthCity} (${lat}°N, ${lon}°E).
+          <strong style="color:var(--gold);">Recorded Input:</strong> ${birthDate} · ${birthTime} ${tzLabel} · ${birthCity} (${lat}°N, ${lon}°E).
         </div>
         <div>
           <strong style="color:var(--gold);">Exact Ascendant (Lagna) Longitude:</strong> ${lagnaRashi} ${(chart.lagnaLon !== undefined ? chart.lagnaLon % 30 : 15).toFixed(2)}° &rarr; <strong>${(chart.lagnaLon || 168.56).toFixed(4)}°</strong> compound longitude.
@@ -1366,7 +1367,7 @@ body {
         <tr>
           <td><strong>Mathematical Concurrence</strong></td>
           <td><span style="color:${kundaTrineMatch ? "var(--emerald-bright)" : "var(--gold-bright)"};font-weight:700;">${kundaTrineMatch ? "100% SHASTRIC TRINAL MATCH" : `DELTA ${kundaDegreeDelta}° FROM MOON`}</span></td>
-          <td>${kundaTrineMatch ? `Parashari trinal harmonic validated for ${birthTime} IST` : `Kunda (${kundaData.kundaNakshatra}) vs Moon (${moonNakshatra}): ±2–4 min sensitivity check recommended`}</td>
+          <td>${kundaTrineMatch ? `Parashari trinal harmonic validated for ${birthTime} ${tzLabel}` : `Kunda (${kundaData.kundaNakshatra}) vs Moon (${moonNakshatra}): ±2–4 min sensitivity check recommended`}</td>
         </tr>
       </tbody>
     </table>
@@ -1375,8 +1376,8 @@ body {
       <div class="kicker" style="color:${kundaTrineMatch ? "var(--emerald-bright)" : "var(--gold-bright)"};">BTR Scientific Conclusion:</div>
       <p style="font-size:11.5px;color:var(--ivory-dim);margin-top:2px;">
         ${kundaTrineMatch
-          ? `Your recorded birth time of <strong>${birthTime} IST</strong> satisfies classical Kunda Shastra trinal alignment with precision. All harmonic divisional vargas stand authenticated.`
-          : `At <strong>${birthTime} IST</strong>, Kunda falls in <strong>${kundaData.kundaNakshatra}</strong> (${kundaDegreeDelta}° offset from natal Moon). Minor ±2–4 minute birth-time refinement can be tested if D-60 / Sub-Lord events require tighter tuning.`}
+          ? `Your recorded birth time of <strong>${birthTime} ${tzLabel}</strong> satisfies classical Kunda Shastra trinal alignment with precision. All harmonic divisional vargas stand authenticated.`
+          : `At <strong>${birthTime} ${tzLabel}</strong>, Kunda falls in <strong>${kundaData.kundaNakshatra}</strong> (${kundaDegreeDelta}° offset from natal Moon). Minor ±2–4 minute birth-time refinement can be tested if D-60 / Sub-Lord events require tighter tuning.`}
       </p>
     </div>
   </div>
@@ -1389,7 +1390,7 @@ body {
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">Tattva Siddhant &amp; KP Sub-Lord Lock</h2>
     <p class="body-text" style="margin-bottom:10px;">
-      Secondary mathematical validations establishing elemental and sub-lord synchronicity at ${birthTime} IST.
+      Secondary mathematical validations establishing elemental and sub-lord synchronicity at ${birthTime} ${tzLabel}.
     </p>
 
     <!-- Tattva Siddhant Box -->
@@ -1402,7 +1403,7 @@ body {
       </p>
       <div class="grid-2" style="font-size:11.2px;margin-top:6px;gap:8px;">
         <div style="background:var(--surface-elevated);padding:6px 8px;border-radius:4px;">
-          <span class="kicker">Active Tattva at ${birthTime} IST:</span>
+          <span class="kicker">Active Tattva at ${birthTime} ${tzLabel}:</span>
           <div style="color:var(--emerald-bright);font-weight:700;">${elapsedFromSunrise}m Elapsed &rarr; Cycle ${cycleCount} &middot; ${activeTattva}</div>
         </div>
         <div style="background:var(--surface-elevated);padding:6px 8px;border-radius:4px;">
@@ -1411,7 +1412,7 @@ body {
         </div>
       </div>
       <p class="body-text" style="font-size:10.5px;color:var(--ivory-dim);margin-top:5px;">
-        ${activeTattva} governs ${tattvaNature}, harmonizing biological gender resonance and anchoring the recorded ${birthTime} IST birth coordinate.
+        ${activeTattva} governs ${tattvaNature}, harmonizing biological gender resonance and anchoring the recorded ${birthTime} ${tzLabel} birth coordinate.
       </p>
     </div>
 
@@ -1661,7 +1662,7 @@ body {
         </div>
         <div>
           <span class="kicker">BTR RECTIFIED TIME</span>
-          <div style="color:var(--emerald-bright);font-weight:700;">${birthTime} IST Certified (0.01-Min Precision)</div>
+          <div style="color:var(--emerald-bright);font-weight:700;">${birthTime} ${tzLabel} Certified (0.01-Min Precision)</div>
         </div>
         <div>
           <span class="kicker">KUNDA NAKSHATRA PROOF</span>

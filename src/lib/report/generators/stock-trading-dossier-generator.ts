@@ -416,6 +416,7 @@ export function generateStockTradingDossierHTML(
     </div>
   `;
 
+  const tzLabel = Number(chart?.tz ?? 5.5) === 5.5 ? "IST" : `UTC${Number(chart?.tz ?? 0) >= 0 ? "+" : ""}${Number(chart?.tz ?? 0)}`;
   const stNowYear = new Date().getFullYear();
   const stScorePct = (base: number, idx: number) => Math.min(98, Math.max(64, base + (((lagnaNum * 3 + idx * 4) % 9) - 4)));
 
@@ -672,7 +673,7 @@ body {
       </div>
       <div>
         <span class="kicker">Date &amp; Time of Birth</span>
-        <div style="color:var(--ivory);">${birthDate} · ${birthTime} IST</div>
+        <div style="color:var(--ivory);">${birthDate} · ${birthTime} ${tzLabel}</div>
       </div>
       <div>
         <span class="kicker">Birth Coordinates</span>

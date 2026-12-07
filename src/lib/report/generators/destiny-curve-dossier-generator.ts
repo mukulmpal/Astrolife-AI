@@ -267,6 +267,7 @@ export function generateDestinyCurveDossierHTML(chart: ChartData, options: Packa
 
   const birthDate = chart.dob || "Recorded";
   const birthTime = chart.tob || "12:00";
+  const tzLabel = Number(chart?.tz ?? 5.5) === 5.5 ? "IST" : `UTC${Number(chart?.tz ?? 0) >= 0 ? "+" : ""}${Number(chart?.tz ?? 0)}`;
   const birthCity = escapeHtml(chart.city || "New Delhi");
   const lat = chart.lat !== undefined ? Number(chart.lat).toFixed(4) : "28.6139";
   const lon = chart.lon !== undefined ? Number(chart.lon).toFixed(4) : "77.2090";
@@ -696,7 +697,7 @@ h1, h2, h3 { font-family: 'Cormorant Garamond', serif; font-weight: 700; color: 
     <div style="background:var(--bg-card); border:1px solid var(--border-gold); border-radius:8px; padding:18px 24px; max-width:540px; margin:0 auto; text-align:left;">
       <div class="matrix-grid" style="grid-template-columns: repeat(2, 1fr); gap: 12px;">
         <div><span class="kicker">PREPARED FOR</span><span style="font-size:14px; font-weight:700; color:var(--gold-bright);">${subjectName}</span></div>
-        <div><span class="kicker">BIRTH TIMESTAMP</span><span style="font-size:12px; font-weight:600; font-family:'JetBrains Mono',monospace; color:var(--ivory);">${birthDate} · ${birthTime} IST</span></div>
+        <div><span class="kicker">BIRTH TIMESTAMP</span><span style="font-size:12px; font-weight:600; font-family:'JetBrains Mono',monospace; color:var(--ivory);">${birthDate} · ${birthTime} ${tzLabel}</span></div>
         <div><span class="kicker">SEEKER AGE &amp; GENDER</span><span style="font-size:12px; font-weight:600; color:var(--ivory);">${seekerAgeStr} · ${resolvedGender ? (resolvedGender === "female" ? "Female" : "Male") : "Recorded"}</span></div>
         <div><span class="kicker">GEOGRAPHIC COORDINATES</span><span style="font-size:11px; font-family:'JetBrains Mono',monospace; color:var(--ivory-dim);">${birthCity} (${lat}° N, ${lon}° E)</span></div>
         <div><span class="kicker">AUTHENTIC LAGNA / MOON</span><span style="font-size:11px; font-weight:600; color:var(--gold);">${lagnaRashi} Lagna · ${moonRashi} Moon (${nakshatra} Pada ${moonPada})</span></div>
@@ -1721,7 +1722,7 @@ h1, h2, h3 { font-family: 'Cormorant Garamond', serif; font-weight: 700; color: 
       </p>
       <div style="padding:14px; background:var(--bg-card); border:1px solid var(--border-gold); border-radius:6px; font-family:'JetBrains Mono',monospace; font-size:10px; text-align:left;">
         <div>SEEKER: ${subjectName}</div>
-        <div>RECORDED BIRTH: ${birthDate} at ${birthTime} IST</div>
+        <div>RECORDED BIRTH: ${birthDate} at ${birthTime} ${tzLabel}</div>
         <div>LAT / LON: ${lat}° N, ${lon}° E (${birthCity})</div>
         <div>SIGNATURE REF: ${orderId}</div>
       </div>

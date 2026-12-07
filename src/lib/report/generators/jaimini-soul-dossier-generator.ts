@@ -378,6 +378,7 @@ export function generateJaiminiSoulDossierHTML(
     </div>
   `;
 
+  const tzLabel = Number(chart?.tz ?? 5.5) === 5.5 ? "IST" : `UTC${Number(chart?.tz ?? 0) >= 0 ? "+" : ""}${Number(chart?.tz ?? 0)}`;
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -639,7 +640,7 @@ body {
       </div>
       <div>
         <span class="kicker">Date &amp; Time of Birth</span>
-        <div style="color:var(--ivory);">${birthDate} · ${birthTime} IST</div>
+        <div style="color:var(--ivory);">${birthDate} · ${birthTime} ${tzLabel}</div>
       </div>
       <div>
         <span class="kicker">Birth Coordinates</span>
