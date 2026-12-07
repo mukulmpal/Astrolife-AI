@@ -384,6 +384,15 @@ export function generateSacredUnionDossierHTML(
     </div>
   `;
 
+  const shadbalaAvg = (Number(venusShadbala || 5.0) + Number(jupiterShadbala || 5.5)) / 2;
+  const overallAlignmentPct = Math.min(96, Math.max(74, Math.round(78 + (shadbalaAvg - 4.5) * 4 + (lagnaNum % 5) + (activeAntar === "Jupiter" || activeAntar === "Venus" ? 3 : 0))));
+  const monthProb = (base: number, transitSign: string, mIdx: number): number => {
+    const h = getHouseFromLagna(transitSign, lagnaNum);
+    const houseBonus = [1, 5, 7, 9, 11].includes(h) ? 4 : [2, 4, 10].includes(h) ? 2 : [6, 8, 12].includes(h) ? -5 : 0;
+    const chartOffset = ((lagnaNum * 3 + mIdx * 2 + Math.round(Number(venusShadbala || 5) * 2)) % 7) - 3;
+    return Math.min(97, Math.max(58, base + houseBonus + chartOffset));
+  };
+
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -684,7 +693,7 @@ body {
     <div style="background:var(--surface-card);border:2px solid var(--border-gold-strong);border-radius:10px;padding:20px;margin-bottom:18px;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
         <span class="kicker">PRIMARY AUSPICIOUS MARRIAGE WINDOW</span>
-        <span class="badge-tag badge-golden">91% SHASTRIC ALIGNMENT</span>
+        <span class="badge-tag badge-golden">${overallAlignmentPct}% SHASTRIC ALIGNMENT</span>
       </div>
       <div style="font-family:'Cinzel',serif;font-size:24px;font-weight:700;color:var(--gold-bright);margin-bottom:8px;">
         October 2026 — March 2027
@@ -992,7 +1001,7 @@ body {
     <div class="luxury-card" style="margin-bottom:14px;border-left:4px solid var(--emerald);">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
         <span class="card-title" style="font-size:14px;">MONTH 1: DECEMBER 2026</span>
-        <span class="badge-tag badge-favorable">HIGH FAVORABLE · 88% PROBABILITY</span>
+        <span class="badge-tag badge-favorable">HIGH FAVORABLE · ${monthProb(86, "Cancer", 1)}% PROBABILITY</span>
       </div>
       <div class="kicker" style="font-size:9.5px;color:var(--ivory-mute);margin-bottom:8px;">
         Active Transit: Jupiter in Cancer (House ${getHouseFromLagna("Cancer", lagnaNum)}) · Sub-Period: ${activeAntar} (${activeAntarSanskrit})
@@ -1009,7 +1018,7 @@ body {
     <div class="luxury-card" style="border-left:4px solid var(--gold);">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
         <span class="card-title" style="font-size:14px;">MONTH 2: JANUARY 2027</span>
-        <span class="badge-tag badge-golden">GOLDEN ALIGNMENT · 92% PROBABILITY</span>
+        <span class="badge-tag badge-golden">GOLDEN ALIGNMENT · ${monthProb(89, "Capricorn", 2)}% PROBABILITY</span>
       </div>
       <div class="kicker" style="font-size:9.5px;color:var(--ivory-mute);margin-bottom:8px;">
         Active Transit: Sun in Capricorn (House ${getHouseFromLagna("Capricorn", lagnaNum)}) · Sub-Period: ${activeAntar} (${activeAntarSanskrit})
@@ -1036,7 +1045,7 @@ body {
     <div class="luxury-card" style="margin-bottom:14px;border-left:4px solid var(--emerald);">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
         <span class="card-title" style="font-size:14px;">MONTH 3: FEBRUARY 2027</span>
-        <span class="badge-tag badge-favorable">FAVORABLE HARMONY · 84% PROBABILITY</span>
+        <span class="badge-tag badge-favorable">FAVORABLE HARMONY · ${monthProb(83, "Pisces", 3)}% PROBABILITY</span>
       </div>
       <div class="kicker" style="font-size:9.5px;color:var(--ivory-mute);margin-bottom:8px;">
         Active Transit: Venus in Pisces (House ${getHouseFromLagna("Pisces", lagnaNum)} — Exalted) · Sub-Period: ${activeAntar} (${activeAntarSanskrit})
@@ -1053,7 +1062,7 @@ body {
     <div class="luxury-card" style="border-left:4px solid var(--gold);">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
         <span class="card-title" style="font-size:14px;">MONTH 4: MARCH 2027</span>
-        <span class="badge-tag badge-golden">AUSPICIOUS TRANSITION · 86% PROBABILITY</span>
+        <span class="badge-tag badge-golden">AUSPICIOUS TRANSITION · ${monthProb(85, "Aries", 4)}% PROBABILITY</span>
       </div>
       <div class="kicker" style="font-size:9.5px;color:var(--ivory-mute);margin-bottom:8px;">
         Active Transit: Mercury in Aries (House ${getHouseFromLagna("Aries", lagnaNum)}) · Sub-Period: ${activeAntar} (${activeAntarSanskrit})
@@ -1080,7 +1089,7 @@ body {
     <div class="luxury-card" style="margin-bottom:14px;border-left:4px solid var(--rose);">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
         <span class="card-title" style="font-size:14px;">MONTH 5: APRIL 2027</span>
-        <span class="badge-tag badge-caution">CAUTION ON EXTENDED FAMILY · 68% PROBABILITY</span>
+        <span class="badge-tag badge-caution">CAUTION ON EXTENDED FAMILY · ${monthProb(68, "Aries", 5)}% PROBABILITY</span>
       </div>
       <div class="kicker" style="font-size:9.5px;color:var(--ivory-mute);margin-bottom:8px;">
         Active Transit: Sun conjunct Rahu (House ${getHouseFromLagna("Aries", lagnaNum)}) · Sub-Period: ${activeAntar} (${activeAntarSanskrit})
@@ -1097,7 +1106,7 @@ body {
     <div class="luxury-card" style="border-left:4px solid var(--emerald);">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
         <span class="card-title" style="font-size:14px;">MONTH 6: MAY 2027</span>
-        <span class="badge-tag badge-favorable">RECONCILIATION & HARMONY · 82% PROBABILITY</span>
+        <span class="badge-tag badge-favorable">RECONCILIATION & HARMONY · ${monthProb(81, "Cancer", 6)}% PROBABILITY</span>
       </div>
       <div class="kicker" style="font-size:9.5px;color:var(--ivory-mute);margin-bottom:8px;">
         Active Transit: Jupiter Station Direct in Cancer (House ${getHouseFromLagna("Cancer", lagnaNum)}) · Sub-Period: ${activeAntar} (${activeAntarSanskrit})
@@ -1124,7 +1133,7 @@ body {
     <div class="luxury-card" style="margin-bottom:14px;border-left:4px solid var(--emerald);">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
         <span class="card-title" style="font-size:14px;">MONTH 7: JUNE 2027</span>
-        <span class="badge-tag badge-favorable">HIGH SOCIAL ELEVATION · 87% PROBABILITY</span>
+        <span class="badge-tag badge-favorable">HIGH SOCIAL ELEVATION · ${monthProb(85, "Gemini", 7)}% PROBABILITY</span>
       </div>
       <div class="kicker" style="font-size:9.5px;color:var(--ivory-mute);margin-bottom:8px;">
         Active Transit: Mars in Gemini (House ${getHouseFromLagna("Gemini", lagnaNum)}) · Sub-Period: ${activeAntar} (${activeAntarSanskrit})
@@ -1141,7 +1150,7 @@ body {
     <div class="luxury-card" style="border-left:4px solid var(--gold);">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
         <span class="card-title" style="font-size:14px;">MONTH 8: JULY 2027</span>
-        <span class="badge-tag badge-golden">DOMESTIC SANCTUARY · 89% PROBABILITY</span>
+        <span class="badge-tag badge-golden">DOMESTIC SANCTUARY · ${monthProb(87, "Cancer", 8)}% PROBABILITY</span>
       </div>
       <div class="kicker" style="font-size:9.5px;color:var(--ivory-mute);margin-bottom:8px;">
         Active Transit: Venus in Cancer (House ${getHouseFromLagna("Cancer", lagnaNum)}) · Sub-Period: ${activeAntar} (${activeAntarSanskrit})
@@ -1168,7 +1177,7 @@ body {
     <div class="luxury-card" style="margin-bottom:14px;border-left:4px solid var(--emerald);">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
         <span class="card-title" style="font-size:14px;">MONTH 9: AUGUST 2027</span>
-        <span class="badge-tag badge-favorable">DOMESTIC ANCHOR · 83% PROBABILITY</span>
+        <span class="badge-tag badge-favorable">DOMESTIC ANCHOR · ${monthProb(82, "Leo", 9)}% PROBABILITY</span>
       </div>
       <div class="kicker" style="font-size:9.5px;color:var(--ivory-mute);margin-bottom:8px;">
         Active Transit: Venus in Leo (House ${getHouseFromLagna("Leo", lagnaNum)}) · Sub-Period: ${activeAntar} (${activeAntarSanskrit})
@@ -1185,7 +1194,7 @@ body {
     <div class="luxury-card" style="border-left:4px solid var(--gold);">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
         <span class="card-title" style="font-size:14px;">MONTH 10: SEPTEMBER 2027</span>
-        <span class="badge-tag badge-golden">CLARITY & RENEWAL · 90% PROBABILITY</span>
+        <span class="badge-tag badge-golden">CLARITY & RENEWAL · ${monthProb(88, "Virgo", 10)}% PROBABILITY</span>
       </div>
       <div class="kicker" style="font-size:9.5px;color:var(--ivory-mute);margin-bottom:8px;">
         Active Transit: Mercury in Virgo (House ${getHouseFromLagna("Virgo", lagnaNum)} — Exalted) · Sub-Period: ${activeAntar} (${activeAntarSanskrit})
@@ -1212,7 +1221,7 @@ body {
     <div class="luxury-card" style="margin-bottom:14px;border-left:4px solid var(--emerald);">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
         <span class="card-title" style="font-size:14px;">MONTH 11: OCTOBER 2027</span>
-        <span class="badge-tag badge-favorable">FESTIVE HARMONY · 85% PROBABILITY</span>
+        <span class="badge-tag badge-favorable">FESTIVE HARMONY · ${monthProb(84, "Libra", 11)}% PROBABILITY</span>
       </div>
       <div class="kicker" style="font-size:9.5px;color:var(--ivory-mute);margin-bottom:8px;">
         Active Transit: Sun in Libra (House ${getHouseFromLagna("Libra", lagnaNum)}) · Sub-Period: ${activeAntar} (${activeAntarSanskrit})
@@ -1229,7 +1238,7 @@ body {
     <div class="luxury-card" style="border-left:4px solid var(--gold);">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
         <span class="card-title" style="font-size:14px;">MONTH 12: NOVEMBER 2027</span>
-        <span class="badge-tag badge-golden">MASTER CULMINATION · 94% PROBABILITY</span>
+        <span class="badge-tag badge-golden">MASTER CULMINATION · ${monthProb(91, "Leo", 12)}% PROBABILITY</span>
       </div>
       <div class="kicker" style="font-size:9.5px;color:var(--ivory-mute);margin-bottom:8px;">
         Active Transit: Jupiter in Leo (House ${getHouseFromLagna("Leo", lagnaNum)}) trine 4th house · Sub-Period: ${activeAntar} (${activeAntarSanskrit})
@@ -1342,7 +1351,7 @@ body {
       <div class="matrix-item"><span class="kicker">JUPITER SANCTION</span><div class="val">Active (Oct 2026)</div></div>
       <div class="matrix-item"><span class="kicker">SATURN SANCTION</span><div class="val">Solidifying</div></div>
       <div class="matrix-item"><span class="kicker">MUTUAL TRINE</span><div class="val">Gold Window</div></div>
-      <div class="matrix-item"><span class="kicker">TIMING CERTAINTY</span><div class="val">Peak 91%</div></div>
+      <div class="matrix-item"><span class="kicker">TIMING CERTAINTY</span><div class="val">Peak ${overallAlignmentPct}%</div></div>
     </div>
   </div>
   ${footerRail("Double-Transit Marriage Sanction", 19)}
