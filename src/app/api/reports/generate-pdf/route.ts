@@ -174,11 +174,12 @@ export async function POST(request: NextRequest) {
           await browser.close();
         }
       } catch (puppeteerErr) {
+        const errMsg = puppeteerErr instanceof Error ? puppeteerErr.message : String(puppeteerErr);
         console.error("[generate-pdf/route] Admin Puppeteer masterwork failed:", puppeteerErr);
         return NextResponse.json(
           {
-            error: "Admin Masterwork 24-page PDF generation failed",
-            detail: puppeteerErr instanceof Error ? puppeteerErr.message : String(puppeteerErr),
+            error: `Admin Masterwork 24-page PDF failed: ${errMsg}`,
+            detail: errMsg,
           },
           { status: 500 }
         );
