@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { generateUnifiedPdf } from "@/lib/report/unified-pdf-service";
+import { generatePackageDossierHTML } from "@/lib/report/package-dossier-html-generator";
 import { resolveGender } from "@/lib/report/dossier-shared-helpers";
 import { resolveDossierChart } from "@/lib/report/dossier-birth-chart";
 import { validationErrorResponse } from "@/lib/validation/api";
@@ -131,14 +132,68 @@ export async function POST(request: NextRequest) {
       pdfPassword: !isSample && typeof pdfPassword === "string" ? pdfPassword.trim().slice(0, 64) : undefined,
     };
 
-    // Unified serverless vector PDFKit pipeline (<1s, zero Chromium RAM overhead)
-    const pdfResult = await generateUnifiedPdf({
-      kind: "dossier",
-      chart,
-      options: dossierOptions,
-    });
-    const pdfBuffer = pdfResult.buffer;
-    const pdfEngineUsed = pdfResult.engine;
+    let pdfBuffer: Buffer;
+    let pdfEngineUsed: string;
+    let resolvedPageCount: number | undefined;
+    let resolvedByteLength: number;
+
+    if (isEliteOrAdmin) {
+      try {
+        const html = generatePackageDossierHTML(chart, dossierOptions);
+        const puppeteer = (await import("puppeteer-core")).default;
+        const isMac = process.platform === "darwin";
+        let executablePath = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+        let args = ["--no-sandbox", "--disable-setuid-sandbox"];
+        if (!isMac) {
+          const chromium = (await import("@sparticuz/chromium")).default;
+          executablePath = await chromium.executablePath();
+          args = chromium.args;
+        }
+        const browser = await puppeteer.launch({
+          executablePath,
+          headless: true,
+          args,
+        });
+        try {
+          const page = await browser.newPage();
+          await page.setContent(html, { waitUntil: "load" });
+          const rawPdf = await page.pdf({
+            format: "A4",
+            printBackground: true,
+            margin: { top: 0, right: 0, bottom: 0, left: 0 },
+            preferCSSPageSize: true,
+          });
+          pdfBuffer = Buffer.from(rawPdf);
+          pdfEngineUsed = "puppeteer-masterwork-24p";
+          resolvedPageCount = 24;
+          resolvedByteLength = pdfBuffer.length;
+        } finally {
+          await browser.close();
+        }
+      } catch (puppeteerErr) {
+        console.warn("[generate-pdf/route] Puppeteer masterwork fallback to PDFKit:", puppeteerErr);
+        const pdfResult = await generateUnifiedPdf({
+          kind: "dossier",
+          chart,
+          options: dossierOptions,
+        });
+        pdfBuffer = pdfResult.buffer;
+        pdfEngineUsed = pdfResult.engine;
+        resolvedPageCount = pdfResult.pageCount;
+        resolvedByteLength = pdfResult.byteLength;
+      }
+    } else {
+      // Unified serverless vector PDFKit pipeline (<1s, zero Chromium RAM overhead)
+      const pdfResult = await generateUnifiedPdf({
+        kind: "dossier",
+        chart,
+        options: dossierOptions,
+      });
+      pdfBuffer = pdfResult.buffer;
+      pdfEngineUsed = pdfResult.engine;
+      resolvedPageCount = pdfResult.pageCount;
+      resolvedByteLength = pdfResult.byteLength;
+    }
 
     const safeTitle = (reportTitle || "Report")
       .replace(/[^a-zA-Z0-9 ]/g, "")
@@ -158,7 +213,7 @@ export async function POST(request: NextRequest) {
       reportCode,
       reportType: String(reportId),
       reportTitle: String(reportTitle || "AstroLife Sacred Dossier"),
-      pageCount: pdfResult.pageCount !== undefined ? `${pdfResult.pageCount} pages` : "Unknown",
+      pageCount: resolvedPageCount !== undefined ? `${resolvedPageCount} pages` : "Unknown",
       userId: authUser?.id ?? null,
       userEmail: authUser?.email || customer?.email || "Anonymous",
       isAdminGenerated: isEliteOrAdmin,
@@ -190,7 +245,7 @@ export async function POST(request: NextRequest) {
         "X-AstroLife-Sample-Mode": isSample ? "true" : "false",
         "X-AstroLife-Template-Tier": "elite-dossier-v1",
         "X-AstroLife-PDF-Engine": pdfEngineUsed,
-        "X-AstroLife-PDF-Bytes": String(pdfResult.byteLength),
+        "X-AstroLife-PDF-Bytes": String(resolvedByteLength),
       },
     });
   } catch (err: unknown) {
