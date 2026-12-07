@@ -312,6 +312,7 @@ export function generateSacredUnionDossierHTML(
   let d9Chart: DivChart | null = null;
   let d7Chart: DivChart | null = null;
   const d9CustomPlanets: Record<string, { house: number; sign: string; retrograde?: boolean }> = {};
+  const d7CustomPlanets: Record<string, { house: number; sign: string; retrograde?: boolean }> = {};
 
   try {
     const allDivs = calculateDivisional(chart.planets, chart.lagnaNum, chart.lagnaLon);
@@ -327,9 +328,21 @@ export function generateSacredUnionDossierHTML(
         };
       }
     }
+    if (d7Chart && d7Chart.planets) {
+      for (const p of d7Chart.planets) {
+        d7CustomPlanets[p.planet] = {
+          house: p.house,
+          sign: p.sign,
+          retrograde: p.retrograde,
+        };
+      }
+    }
   } catch (err) {
     console.warn("[sacred-union] divisional calculation error:", err);
   }
+
+  const d7Lagna = d7Chart?.lagna || "Cancer";
+  const d7LagnaNum = d7Chart?.lagnaNum !== undefined ? d7Chart.lagnaNum : 3;
 
   const d9Lagna = d9Chart?.lagna || "Gemini";
   const d9LagnaNum = d9Chart?.lagnaNum !== undefined ? d9Chart.lagnaNum : 2;
@@ -456,6 +469,35 @@ export function generateSacredUnionDossierHTML(
     Saturn: "2-MUKHI & 7-MUKHI RUDRAKSHA",
   };
   const sacredBeads = rudrakshaMap[seventhLord] || "2-MUKHI & 7-MUKHI RUDRAKSHA";
+
+  const uparatnaMap: Record<string, string> = {
+    Sun: "Red Garnet or Sunstone (Surya Uparatna)",
+    Moon: "Natural Moonstone (Chandra Uparatna)",
+    Mars: "Red Carnelian or Agate (Mangal Uparatna)",
+    Mercury: "Green Peridot or Onyx (Budha Uparatna)",
+    Jupiter: "Natural Citrine or Yellow Topaz (Guru Uparatna)",
+    Venus: "Natural White Zircon or Quartz (Shukra Uparatna)",
+    Saturn: "Natural Amethyst or Iolite (Shani Uparatna)",
+  };
+  const uparatnaNote = uparatnaMap[seventhLord] || uparatnaMap.Venus;
+
+  const karakaSnapshotRoles = [
+    { role: "AK", label: "ATMAKARAKA (SELF)" },
+    { role: "AmK", label: "AMATYAKARAKA (CAREER)" },
+    { role: "PK", label: "PUTRAKARAKA (PROGENY)" },
+    { role: "DK", label: "DARAKARAKA (SPOUSE)" },
+  ];
+  const karakaGridHtml = karakaSnapshotRoles.map((kr) => {
+    const found = charaKarakas.find((k) => k.role === kr.role);
+    const val = found ? `${found.planet} (${found.sign} ${found.degreeInSign.toFixed(1)}°)` : "Aligned";
+    return `<div class="matrix-item"><span class="kicker">${kr.label}</span><div class="val" style="font-size:11px;">${escapeHtml(val)}</div></div>`;
+  }).join("");
+
+  const renderCardProgress = (pct: number, accent = "var(--gold)") => `
+    <div class="progress-track">
+      <div class="progress-fill" style="width:${Math.min(100, Math.max(8, pct))}%;background:${accent};"></div>
+    </div>
+  `;
 
   const secondaryBeadMap: Record<string, { label: string; desc: string }> = {
     Sun: { label: "12-Mukhi (Surya)", desc: "Strengthens mutual dignity, warmth, and household leadership." },
@@ -704,16 +746,19 @@ export function generateSacredUnionDossierHTML(
 
     const renderCard = (cfg: typeof pair.months[0], mNum: number, mDate: ReturnType<typeof getOffsetMonth>, isFirst: boolean) => {
       const h = getHouseFromLagna(cfg.sign, lagnaNum);
+      const prob = monthProb(cfg.base, cfg.sign, mNum);
+      const barColor = cfg.badgeClass === "badge-caution" ? "#FB7185" : cfg.badgeClass === "badge-favorable" ? "#10B981" : "#E5C378";
       return `
-        <div class="luxury-card" style="${isFirst ? "margin-bottom:14px;" : ""}border-left:4px solid ${cfg.border};">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-            <span class="card-title" style="font-size:14px;">MONTH ${mNum}: ${mDate.upper}</span>
-            <span class="badge-tag ${cfg.badgeClass}">${cfg.badge} · ${monthProb(cfg.base, cfg.sign, mNum)}% PROBABILITY</span>
+        <div class="luxury-card" style="${isFirst ? "margin-bottom:14px;" : "margin-bottom:12px;"}border-left:4px solid ${cfg.border};">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+            <span class="card-title" style="font-size:14px;margin-bottom:0;">MONTH ${mNum}: ${mDate.upper}</span>
+            <span class="badge-tag ${cfg.badgeClass}">${cfg.badge} · ${prob}% PROBABILITY</span>
           </div>
-          <div class="kicker" style="font-size:9.5px;color:var(--ivory-mute);margin-bottom:8px;">
+          ${renderCardProgress(prob, barColor)}
+          <div class="kicker" style="font-size:9.5px;color:var(--ivory-mute);margin:6px 0 8px;">
             Active Transit: ${cfg.transit} (House ${h}) · Sub-Period: ${activeAntar} (${activeAntarSanskrit})
           </div>
-          <p class="body-text" style="font-size:13.5px;margin-bottom:8px;">${cfg.body(h)}</p>
+          <p class="body-text" style="font-size:13px;margin-bottom:8px;">${cfg.body(h)}</p>
           <div style="background:var(--surface-elevated);padding:8px 12px;border-radius:6px;font-size:11px;color:var(--gold);">
             ✦ <strong>${cfg.datesLabel}:</strong> ${mDate.name} ${cfg.days} · <em>${cfg.note}</em>
           </div>
@@ -729,6 +774,10 @@ export function generateSacredUnionDossierHTML(
           <p class="body-text" style="margin-bottom:14px;">${pair.qSub}</p>
           ${renderCard(pair.months[0], m1Idx + 1, m1Date, true)}
           ${renderCard(pair.months[1], m2Idx + 1, m2Date, false)}
+          <div class="sutra-box" style="margin-top:4px;">
+            <span class="kicker" style="display:block;margin-bottom:3px;">✦ BI-MONTHLY STRATEGIC PROTOCOL (${lagnaRashi.toUpperCase()} LAGNA)</span>
+            Prioritize transparent family dialogue during ${activeAntar} sub-period windows and align key introductions with ${darakaraka.planet} (${darakaraka.sign}) clarity rather than impulsive reactions.
+          </div>
         </div>
         ${footerRail(`12-Month Radar: ${m1Date.short} & ${m2Date.short}`, pageNum)}
       </section>
@@ -971,6 +1020,28 @@ body {
 .badge-favorable { background: rgba(16, 185, 129, 0.16); color: #34D399; border: 1px solid var(--emerald); }
 .badge-caution { background: rgba(244, 63, 94, 0.16); color: #FB7185; border: 1px solid var(--rose); }
 .badge-golden { background: rgba(229, 195, 120, 0.18); color: var(--gold-bright); border: 1px solid var(--gold); }
+
+.progress-track {
+  width: 100%;
+  height: 5px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+  overflow: hidden;
+  margin: 6px 0 4px;
+}
+.progress-fill {
+  height: 100%;
+  border-radius: 999px;
+}
+.sutra-box {
+  background: rgba(201, 169, 97, 0.06);
+  border-left: 3px solid var(--gold);
+  border-radius: 0 6px 6px 0;
+  padding: 10px 14px;
+  font-size: 12px;
+  color: var(--ivory-dim);
+  line-height: 1.5;
+}
 
 /* Multi-Layer Sacred Sanskrit Styling */
 .devanagari-safe {
@@ -1250,11 +1321,21 @@ body {
       </div>
     </div>
 
-    <div class="luxury-card">
+    <div class="luxury-card" style="margin-bottom:12px;">
       <div class="card-title">✦ UPAPADA LAGNA (UL) & MEETING CIRCUMSTANCES</div>
       <p class="body-text">
         Upapada Lagna reveals how ${escapeHtml(subjectName)}'s ${seventhSign} convergence unfolds: partner introductions naturally arise via ${lagnaRashi}-aligned work or elder networks honoring ${darakaraka.planet} maturity.
       </p>
+    </div>
+
+    <div class="luxury-card">
+      <div class="card-title">✦ COMPLETE JAIMINI CHARA KARAKA LEDGER</div>
+      <p class="body-text" style="font-size:12px;margin-bottom:10px;">
+        Beyond the spouse Karaka, Maharishi Jaimini evaluates the soul's top planetary archetypes to map how career, family duty, and companion values harmonize.
+      </p>
+      <div class="matrix-grid">
+        ${karakaGridHtml}
+      </div>
     </div>
   </div>
   ${footerRail("Partner Archetype & Darakaraka", 7)}
@@ -1283,15 +1364,22 @@ body {
     </div>
 
     <div class="luxury-card">
-      <div class="card-title">✦ SAPTAMSHA (D-7) & PROGENY PROMISE</div>
-      <p class="body-text" style="margin-bottom:10px;">
-        The 5th house (${fifthSign}, ruled by ${fifthLord}) receives benefic ray transmissions in D-7. This confirms smooth conception, healthy progeny, and children who bring great societal honor and intellectual pride to the family lineage.
-      </p>
-      <div class="matrix-grid">
-        <div class="matrix-item"><span class="kicker">5TH BHAVA (D1)</span><div class="val">${fifthSign}</div></div>
-        <div class="matrix-item"><span class="kicker">5TH LORD</span><div class="val">${fifthLord}</div></div>
-        <div class="matrix-item"><span class="kicker">D-7 LAGNA</span><div class="val">${d7Chart?.lagna || "Cancer"}</div></div>
-        <div class="matrix-item"><span class="kicker">LINEAGE BLESSING</span><div class="val">Fortified</div></div>
+      <div class="card-title">✦ SAPTAMSHA (D-7) KUNDLI & PROGENY PROMISE</div>
+      <div style="display:flex;gap:16px;align-items:center;margin-top:8px;">
+        <div style="flex-shrink:0;">
+          ${renderNorthIndianSvg(chart, d7CustomPlanets, d7LagnaNum, 215)}
+        </div>
+        <div style="flex:1;">
+          <p class="body-text" style="margin-bottom:10px;font-size:12.5px;">
+            The 5th house (${fifthSign}, ruled by ${fifthLord}) receives benefic ray transmissions in D-7 (${d7Lagna} Lagna). This confirms smooth conception, healthy progeny, and children who bring great societal honor and intellectual pride to the family lineage.
+          </p>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <div class="matrix-item"><span class="kicker">5TH BHAVA (D1)</span><div class="val">${fifthSign}</div></div>
+            <div class="matrix-item"><span class="kicker">5TH LORD</span><div class="val">${fifthLord}</div></div>
+            <div class="matrix-item"><span class="kicker">D-7 LAGNA</span><div class="val">${d7Lagna}</div></div>
+            <div class="matrix-item"><span class="kicker">LINEAGE BLESSING</span><div class="val">Fortified</div></div>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -1322,11 +1410,27 @@ body {
       </p>
     </div>
 
-    <div class="luxury-card">
+    <div class="luxury-card" style="margin-bottom:14px;">
       <div class="card-title">✦ THE PSYCHOLOGICAL TRUTH OF MARS IN MARRIAGE</div>
       <p class="body-text">
         In Vedic psychology, Mars is not a demon; it is the planet of boundary enforcement, courage, and stamina. A neutralized Mars ensures you will never accept disrespect, while protecting your spouse from outside exploitation. No costly rituals are needed; daily physical exercise and honest dialogue completely ground this energy.
       </p>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;">
+      <div class="luxury-card" style="border-left:3px solid var(--emerald);">
+        <div class="card-title" style="font-size:11.5px;">✓ CONSTRUCTIVE MARS HABITS (DO'S)</div>
+        <p class="body-text" style="font-size:12px;">Channel ${marsRashi} Mars drive into morning physical stamina, direct conflict transparency, and joint protective goal-setting.</p>
+      </div>
+      <div class="luxury-card" style="border-left:3px solid var(--rose);">
+        <div class="card-title" style="font-size:11.5px;">✕ FRICTION TRIGGERS TO AVOID (DON'TS)</div>
+        <p class="body-text" style="font-size:12px;">Avoid hasty ultimatums during fatigue or comparing horoscopes on incomplete fear-based Mars apps.</p>
+      </div>
+    </div>
+
+    <div class="sutra-box">
+      <span class="kicker" style="display:block;margin-bottom:3px;">✦ BPHS CHAPTER 21 CANCELLATION SUTRA</span>
+      "When benefic dispositors (${seventhLord}, ${jupiterRashi} Guru) or mature Saturn stabilize the 7th axis, raw Bhava ${marsHouse} Martian heat transforms into enduring household protection."
     </div>
   </div>
   ${footerRail("Mangal Dosha Shastric Audit", 9)}
@@ -1437,23 +1541,32 @@ ${radarPagesHtml}
     <h2 class="display-l" style="margin-bottom:6px;">Shadbala: Planetary Potency in Relationships</h2>
     <p class="body-text" style="margin-bottom:16px;"><em>Shadbala</em> (Six-Fold Potency) for ${escapeHtml(subjectName)} measures whether relationship significators possess true classical strength.</p>
 
-    <div class="matrix-grid" style="grid-template-columns:repeat(2, 1fr);gap:12px;margin-bottom:16px;">
+    <div class="matrix-grid" style="grid-template-columns:repeat(2, 1fr);gap:12px;margin-bottom:14px;">
       <div class="luxury-card">
         <div class="card-title">✦ VENUS (SHUKRA · ${venusRashi.toUpperCase()}) SHADBALA: ${sbMap.Venus} RUPAS</div>
-        <p class="body-text" style="font-size:13px;">In House ${venusHouse} (${venusRashi}), Venus scores ${sbMap.Venus} Rupas, shaping romantic resilience, aesthetic harmony, and emotional reciprocity.</p>
+        ${renderCardProgress((Number(sbMap.Venus || 5) / 8) * 100, "#E5C378")}
+        <p class="body-text" style="font-size:12.5px;margin-top:6px;">In House ${venusHouse} (${venusRashi}), Venus scores ${sbMap.Venus} Rupas (benchmark 5.5), shaping romantic resilience, aesthetic harmony, and emotional reciprocity.</p>
       </div>
       <div class="luxury-card">
         <div class="card-title">✦ JUPITER (GURU · ${jupiterRashi.toUpperCase()}) SHADBALA: ${sbMap.Jupiter} RUPAS</div>
-        <p class="body-text" style="font-size:13px;">Seated in House ${jupiterHouse} (${jupiterRashi}) at ${sbMap.Jupiter} Rupas, Guru acts as your dharmic relationship shield during ${activeDasha} cycles.</p>
+        ${renderCardProgress((Number(sbMap.Jupiter || 5.5) / 8) * 100, "#10B981")}
+        <p class="body-text" style="font-size:12.5px;margin-top:6px;">Seated in House ${jupiterHouse} (${jupiterRashi}) at ${sbMap.Jupiter} Rupas (benchmark 6.5), Guru acts as your dharmic relationship shield during ${activeDasha} cycles.</p>
       </div>
       <div class="luxury-card">
         <div class="card-title">✦ MARS (MANGAL · ${marsRashi.toUpperCase()}) SHADBALA: ${sbMap.Mars} RUPAS</div>
-        <p class="body-text" style="font-size:13px;">In House ${marsHouse} (${marsRashi}) at ${sbMap.Mars} Rupas, Mars modulates passion and boundaries across your ${seventhSign} partnership axis.</p>
+        ${renderCardProgress((Number(sbMap.Mars || 5) / 8) * 100, "#E07A5F")}
+        <p class="body-text" style="font-size:12.5px;margin-top:6px;">In House ${marsHouse} (${marsRashi}) at ${sbMap.Mars} Rupas (benchmark 5.0), Mars modulates passion and boundaries across your ${seventhSign} partnership axis.</p>
       </div>
       <div class="luxury-card">
         <div class="card-title">✦ MOON (CHANDRA · ${moonRashi.toUpperCase()}) SHADBALA: ${sbMap.Moon} RUPAS</div>
-        <p class="body-text" style="font-size:13px;">Your ${moonRashi} Moon (${nakshatra}) holds ${sbMap.Moon} Rupas, governing emotional steadiness and subconscious trust with your companion.</p>
+        ${renderCardProgress((Number(sbMap.Moon || 5) / 8) * 100, "#C9A961")}
+        <p class="body-text" style="font-size:12.5px;margin-top:6px;">Your ${moonRashi} Moon (${nakshatra}) holds ${sbMap.Moon} Rupas (benchmark 6.0), governing emotional steadiness and subconscious trust with your companion.</p>
       </div>
+    </div>
+
+    <div class="sutra-box">
+      <span class="kicker" style="display:block;margin-bottom:3px;">✦ COMPOSITE RELATIONSHIP POTENCY INDEX (${shadbalaAvg.toFixed(1)} RUPAS AVG)</span>
+      Combining Venus (${sbMap.Venus}R) and Jupiter (${sbMap.Jupiter}R) yields an equilibrium of ${shadbalaAvg.toFixed(1)} Rupas—confirming that your ${seventhSign} partnership thrives when wisdom (Guru) and affection (Shukra) work together.
     </div>
   </div>
   ${footerRail("Shadbala Relationship Vectors", 18)}
@@ -1480,11 +1593,16 @@ ${radarPagesHtml}
       </p>
     </div>
 
-    <div class="matrix-grid">
+    <div class="matrix-grid" style="margin-bottom:14px;">
       <div class="matrix-item"><span class="kicker">JUPITER SANCTION</span><div class="val">${jupiterSanctionLabel}</div></div>
       <div class="matrix-item"><span class="kicker">SATURN SANCTION</span><div class="val">Solidifying</div></div>
       <div class="matrix-item"><span class="kicker">MUTUAL TRINE</span><div class="val">Gold Window</div></div>
       <div class="matrix-item"><span class="kicker">TIMING CERTAINTY</span><div class="val">Peak ${overallAlignmentPct}%</div></div>
+    </div>
+
+    <div class="sutra-box">
+      <span class="kicker" style="display:block;margin-bottom:3px;">✦ GOCHAR SYNCHRONIZATION NOTE FOR ${escapeHtml(subjectName).toUpperCase()}</span>
+      Because your active <strong>${activeDasha} &ndash; ${activeAntar}</strong> period already links natal ${seventhLord} (${seventhSign}) and ${d9LagnaLord} (D-9), dual Jupiter-Saturn aspect triggers real-world introductions and family formalization rather than empty conversations.
     </div>
   </div>
   ${footerRail("Double-Transit Marriage Sanction", 19)}
@@ -1511,11 +1629,16 @@ ${radarPagesHtml}
       </p>
     </div>
 
-    <div class="matrix-grid">
+    <div class="matrix-grid" style="margin-bottom:14px;">
       <div class="matrix-item"><span class="kicker">RAHU POSITION</span><div class="val">Bhava ${rahuHouse} (${rahuRashi})</div></div>
       <div class="matrix-item"><span class="kicker">KETU POSITION</span><div class="val">Bhava ${ketuHouse} (${ketuRashi})</div></div>
       <div class="matrix-item"><span class="kicker">KARMIC LESSON</span><div class="val">Conscious Trust</div></div>
       <div class="matrix-item"><span class="kicker">LIBERATION KEY</span><div class="val">Radical Honesty</div></div>
+    </div>
+
+    <div class="sutra-box">
+      <span class="kicker" style="display:block;margin-bottom:3px;">✦ NODAL BALANCING RITUAL (BHAVA ${rahuHouse} / BHAVA ${ketuHouse})</span>
+      Practice weekly 10-minute silent clarity checks before reacting to assumptions—transforming Rahu's Bhava ${rahuHouse} ambition into constructive growth while honoring Ketu's Bhava ${ketuHouse} wisdom.
     </div>
   </div>
   ${footerRail("Rahu-Ketu Karmic Axis", 20)}
@@ -1539,15 +1662,23 @@ ${radarPagesHtml}
         <div class="matrix-item"><span class="kicker">WEARING FINGER</span><div class="val" style="font-size:11px;">${gemFinger} (${latGender.hand})</div></div>
         <div class="matrix-item"><span class="kicker">PURIFICATION DAY</span><div class="val" style="font-size:11px;">${primaryGem.day}</div></div>
       </div>
+      <div style="margin-top:10px;background:var(--surface-elevated);padding:8px 12px;border-radius:6px;font-size:11.5px;color:var(--ivory-dim);">
+        <strong style="color:var(--gold);">Alternative Uparatna (Substitute):</strong> ${uparatnaNote} · Cleanse in raw milk &amp; Ganga Jal on ${primaryGem.day} before first wear.
+      </div>
     </div>
 
-    <div class="luxury-card">
+    <div class="luxury-card" style="margin-bottom:12px;">
       <div class="card-title">✦ SACRED BEAD COMBINATION: ${sacredBeads}</div>
       <p class="body-text">
         <strong>2-Mukhi (Ardhanareshwara):</strong> Harmonizes ${moonRashi} Moon emotions with ${seventhSign} partnership flow.<br/>
         <strong>${secondaryBead.label}:</strong> ${secondaryBead.desc}
       </p>
       <div class="kicker" style="margin-top:10px;color:var(--gold);">WEAR ON PURE YELLOW OR RED SILK THREAD POST GAYATRI PURIFICATION.</div>
+    </div>
+
+    <div class="sutra-box">
+      <span class="kicker" style="display:block;margin-bottom:3px;">✦ 3-STEP PRANA PRATISHTHA (ENERGIZATION PROTOCOL)</span>
+      1. Wash ring/pendant gently with unboiled milk and clean water · 2. Offer incense facing East at sunrise on ${primaryGem.day} · 3. Chant the ${seventhLord} Beej Mantra 108 times before wearing.
     </div>
   </div>
   ${footerRail("Bio-Wearables & Gemstones", 21)}
