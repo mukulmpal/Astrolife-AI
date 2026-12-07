@@ -297,6 +297,23 @@ export function generateBioVedicRemediesDossierHTML(
     </div>
   `;
 
+  const tzLabel = Number(chart?.tz ?? 5.5) === 5.5 ? "IST" : `UTC${Number(chart?.tz ?? 0) >= 0 ? "+" : ""}${Number(chart?.tz ?? 0)}`;
+  const now = new Date();
+  const BV_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  const BV_SHORT = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+  const bvOffset = (offset: number) => {
+    const d = new Date(now.getFullYear(), now.getMonth() + offset, 1);
+    return {
+      full: `${BV_MONTHS[d.getMonth()]} ${d.getFullYear()}`,
+      shortUpper: `${BV_SHORT[d.getMonth()]} ${d.getFullYear()}`,
+    };
+  };
+  const bvRangeFull = `${bvOffset(0).full} to ${bvOffset(11).full}`;
+  const bvQ1 = `${bvOffset(0).shortUpper} &ndash; ${bvOffset(2).shortUpper}`;
+  const bvQ2 = `${bvOffset(3).shortUpper} &ndash; ${bvOffset(5).shortUpper}`;
+  const bvQ3 = `${bvOffset(6).shortUpper} &ndash; ${bvOffset(8).shortUpper}`;
+  const bvQ4 = `${bvOffset(9).shortUpper} &ndash; ${bvOffset(11).shortUpper}`;
+
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -609,7 +626,7 @@ body {
       </div>
       <div>
         <span class="kicker">Date &amp; Time of Birth</span>
-        <div style="color:var(--ivory);">${birthDate} · ${birthTime} IST</div>
+        <div style="color:var(--ivory);">${birthDate} · ${birthTime} ${tzLabel}</div>
       </div>
       <div>
         <span class="kicker">Birth Coordinates</span>
@@ -1751,14 +1768,14 @@ ${tableRowsHtml}
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">12-Month Bio-Energetic Defense Calendar</h2>
     <p class="body-text" style="margin-bottom:10px;">
-      Quarterly remedial calibrations aligning your physical biology with planetary transits from December 2026 to November 2027.
+      Quarterly remedial calibrations aligning your physical biology with planetary transits from ${bvRangeFull}.
     </p>
 
     <!-- Q1 -->
     <div class="luxury-card" style="margin-bottom:8px;">
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <span style="font-family:'Cinzel',serif;font-size:11.5px;font-weight:700;color:var(--gold-bright);">
-          QUARTER 1 (DEC 2026 &ndash; FEB 2027): SATURNIAN GROUNDING &amp; COLD DEFENSE
+          QUARTER 1 (${bvQ1}): SATURNIAN GROUNDING &amp; COLD DEFENSE
         </span>
         <span class="tag-badge tag-sapphire">WINTER FOCUS</span>
       </div>
@@ -1773,7 +1790,7 @@ ${tableRowsHtml}
     <div class="luxury-card" style="margin-bottom:8px;">
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <span style="font-family:'Cinzel',serif;font-size:11.5px;font-weight:700;color:var(--gold-bright);">
-          QUARTER 2 (MAR 2027 &ndash; MAY 2027): SPRING SOLAR EQUINOX &amp; ENERGY PEAK
+          QUARTER 2 (${bvQ2}): SPRING SOLAR EQUINOX &amp; ENERGY PEAK
         </span>
         <span class="tag-badge tag-emerald">PEAK HARVEST</span>
       </div>
@@ -1788,7 +1805,7 @@ ${tableRowsHtml}
     <div class="luxury-card" style="margin-bottom:8px;">
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <span style="font-family:'Cinzel',serif;font-size:11.5px;font-weight:700;color:var(--gold-bright);">
-          QUARTER 3 (JUN 2027 &ndash; AUG 2027): MONSOON GUT HEALTH &amp; LEO TRANSIT
+          QUARTER 3 (${bvQ3}): MONSOON GUT HEALTH &amp; LEO TRANSIT
         </span>
         <span class="tag-badge tag-amber">CAUTION &amp; CONSOLIDATION</span>
       </div>
@@ -1803,7 +1820,7 @@ ${tableRowsHtml}
     <div class="luxury-card">
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <span style="font-family:'Cinzel',serif;font-size:11.5px;font-weight:700;color:var(--gold-bright);">
-          QUARTER 4 (SEP 2027 &ndash; NOV 2027): AUTUMN EQUINOX &amp; ${lagnaRashi.toUpperCase()} ALIGNMENT
+          QUARTER 4 (${bvQ4}): AUTUMN EQUINOX &amp; ${lagnaRashi.toUpperCase()} ALIGNMENT
         </span>
         <span class="tag-badge tag-emerald">ANNUAL ZENITH</span>
       </div>
