@@ -361,6 +361,9 @@ export function generateAyurvedicMedicalDossierHTML(
     </div>
   `;
 
+  const medNowYear = new Date().getFullYear();
+  const medRiskPct = (base: number, idx: number) => Math.min(82, Math.max(18, base + ((((chart.lagnaNum ?? 0) * 3 + idx * 5) % 15) - 7)));
+
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -1560,7 +1563,7 @@ body {
           <td>7 Years</td>
           <td>Pineal gland, nerve endings, viral sensitivity</td>
           <td>Subconscious restlessness, mysterious allergies</td>
-          <td><span class="tag-badge tag-amber">Low-Mod &middot; 35%</span></td>
+          <td><span class="tag-badge tag-amber">Low-Mod &middot; ${medRiskPct(35, 1)}%</span></td>
         </tr>
         <tr>
           <td><strong style="color:var(--gold-bright);">Venus (Shukra)</strong></td>
@@ -1574,7 +1577,7 @@ body {
           <td>6 Years</td>
           <td>${lagnaLord === "Sun" ? "<strong>Lagna Lord!</strong> " : ""}Cardiac rhythm, spine, eyesight, cranial heat</td>
           <td>Pitta flare-ups, seasonal fever, eye strain</td>
-          <td><span class="tag-badge tag-gold">Moderate &middot; 45%</span></td>
+          <td><span class="tag-badge tag-gold">Moderate &middot; ${medRiskPct(45, 2)}%</span></td>
         </tr>
         <tr>
           <td><strong style="color:var(--teal-bright);">Moon (Chandra)</strong></td>
@@ -1588,14 +1591,14 @@ body {
           <td>7 Years</td>
           <td>${lagnaLord === "Mars" ? "<strong>Lagna Lord!</strong> " : ""}Muscular tissue, blood pressure, bile, adrenal drive</td>
           <td>High physical stamina; watch for sports/traffic sprains</td>
-          <td><span class="tag-badge tag-amber">Mod-High &middot; 55%</span></td>
+          <td><span class="tag-badge tag-amber">Mod-High &middot; ${medRiskPct(55, 3)}%</span></td>
         </tr>
         <tr>
           <td><strong style="color:var(--amber);">Rahu</strong></td>
           <td>18 Years</td>
           <td>Enteric gut-brain axis, neurological fatigue, teeth</td>
           <td>Digital eye fatigue, erratic meal times, vocal strain</td>
-          <td><span class="tag-badge tag-gold">Moderate &middot; 48%</span></td>
+          <td><span class="tag-badge tag-gold">Moderate &middot; ${medRiskPct(48, 4)}%</span></td>
         </tr>
         <tr>
           <td><strong style="color:var(--gold);">Jupiter (Guru)</strong></td>
@@ -1609,7 +1612,7 @@ body {
           <td>19 Years</td>
           <td>${lagnaLord === "Saturn" ? "<strong>Lagna Lord!</strong> " : ""}Skeletal bones, teeth, knees, joints, longevity</td>
           <td>Vata joint stiffness; requires warm abhyanga oil massage</td>
-          <td><span class="tag-badge tag-amber">Moderate &middot; 52%</span></td>
+          <td><span class="tag-badge tag-amber">Moderate &middot; ${medRiskPct(52, 5)}%</span></td>
         </tr>
         <tr>
           <td><strong style="color:var(--emerald);">Mercury (Budha)</strong></td>
@@ -1715,19 +1718,19 @@ body {
       </thead>
       <tbody>
         <tr>
-          <td><strong style="color:var(--amber);">2025 &ndash; Mid 2026</strong></td>
+          <td><strong style="color:var(--amber);">${medNowYear - 1} &ndash; Mid ${medNowYear}</strong></td>
           <td>Saturn in Pisces &middot; ${ordinal(piscesSaturnH)} House${occupantsInHouse(piscesSaturnH).length ? ` (over ${occupantsInHouse(piscesSaturnH).join(", ")})` : ""}</td>
           <td>${RASHI_ANATOMY["Pisces"].organ}</td>
           <td>Daily stretching; warm sesame oil massage; avoid cold drafty winds</td>
         </tr>
         <tr>
-          <td><strong style="color:var(--emerald-bright);">Mid 2026 &ndash; Mid 2027</strong></td>
+          <td><strong style="color:var(--emerald-bright);">Mid ${medNowYear} &ndash; Mid ${medNowYear + 1}</strong></td>
           <td>Jupiter Exalted in Cancer &middot; ${ordinal(cancerJupH)} House${occupantsInHouse(cancerJupH).length ? ` (over ${occupantsInHouse(cancerJupH).join(", ")})` : ""}</td>
           <td>Ojas surge, cellular immunity, hepatic rejuvenation</td>
           <td>Strong recovery window; ideal for preventive checkups and rejuvenation</td>
         </tr>
         <tr>
-          <td><strong style="color:var(--purple-bright);">Mid 2027 &ndash; 2028</strong></td>
+          <td><strong style="color:var(--purple-bright);">Mid ${medNowYear + 1} &ndash; ${medNowYear + 2}</strong></td>
           <td>Jupiter in Leo &middot; ${ordinal(leoJupH)} House${occupantsInHouse(leoJupH).length ? ` (over ${occupantsInHouse(leoJupH).join(", ")})` : ""}</td>
           <td>${RASHI_ANATOMY["Leo"].organ}</td>
           <td>Schedule regular nature retreats; practice steady hydration; support liver</td>

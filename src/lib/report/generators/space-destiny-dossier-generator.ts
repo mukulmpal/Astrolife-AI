@@ -341,6 +341,9 @@ export function generateSpaceDestinyDossierHTML(
     </div>
   `;
 
+  const sdPeakPct = Math.min(97, Math.max(82, 86 + ((lagnaNum + jupCancerHouse) % 9)));
+  const sdDefensePct = Math.min(72, Math.max(52, 56 + ((lagnaNum * 2 + jupCancerHouse) % 13)));
+
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -1602,7 +1605,7 @@ body {
         <span style="font-family:'Cinzel',serif;font-size:11.5px;font-weight:700;color:var(--gold-bright);">
           GATE 2: SUN IN ${lagnaRashi.toUpperCase()} (1ST HOUSE &middot; LAGNA RETURN)
         </span>
-        <span class="tag-badge tag-emerald">93% SOVEREIGN AUTHORITY</span>
+        <span class="tag-badge tag-emerald">${sdPeakPct}% SOVEREIGN AUTHORITY</span>
       </div>
       <p class="body-text" style="font-size:11.2px;margin-top:4px;">
         Sun returns to ${lagnaRashi} (1st house). Physical presence and negotiation leverage reach annual peak. Enforce higher advisory standards and formalize leadership terms.
@@ -1615,7 +1618,7 @@ body {
         <span style="font-family:'Cinzel',serif;font-size:11.5px;font-weight:700;color:var(--gold-bright);">
           CAUTION WINDOW: SUN IN 12TH HOUSE VYAYA BHAVA
         </span>
-        <span class="tag-badge tag-ruby">62% CONSOLIDATION &amp; DEFENSE</span>
+        <span class="tag-badge tag-ruby">${sdDefensePct}% CONSOLIDATION &amp; DEFENSE</span>
       </div>
       <p class="body-text" style="font-size:11.2px;margin-top:4px;">
         Sun transits ${subjectName}'s ${signFromHouse(lagnaRashi, 12)} 12th house (${getSignLord(signFromHouse(lagnaRashi, 12))} lordship) from ${lagnaRashi} Lagna; avoid speculative outflows and focus on system audits and physical rest.

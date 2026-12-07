@@ -416,6 +416,9 @@ export function generateStockTradingDossierHTML(
     </div>
   `;
 
+  const stNowYear = new Date().getFullYear();
+  const stScorePct = (base: number, idx: number) => Math.min(98, Math.max(64, base + (((lagnaNum * 3 + idx * 4) % 9) - 4)));
+
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -949,31 +952,31 @@ body {
           <td><strong>11th House Labha Axis</strong></td>
           <td>${eleventhLord} rules 11th (${eleventhSign}) · Placed in House ${chart.planets?.[eleventhLord]?.house || 11}</td>
           <td>Liquid cash inflow, enterprise earnings, network compounding</td>
-          <td><span class="tag-badge tag-emerald">Strong (92%)</span></td>
+          <td><span class="tag-badge tag-emerald">Strong (${stScorePct(92, 1)}%)</span></td>
         </tr>
         <tr>
           <td><strong>9th House Bhagya Raja Yoga</strong></td>
           <td>${ninthLord} rules 9th (${ninthSign}) · Placed in House ${chart.planets?.[ninthLord]?.house || 9}</td>
           <td>Long-term compounding, sovereign fortune, mentor guidance</td>
-          <td><span class="tag-badge tag-emerald">Supreme (95%)</span></td>
+          <td><span class="tag-badge tag-emerald">Supreme (${stScorePct(95, 2)}%)</span></td>
         </tr>
         <tr>
           <td><strong>2nd House Treasury Vault</strong></td>
           <td>${secondLord} rules 2nd (${secondSign}) · Placed in House ${chart.planets?.[secondLord]?.house || 2}</td>
           <td>Capital accumulation, balance sheet fortification, liquidity reserve</td>
-          <td><span class="tag-badge tag-gold">Solid (88%)</span></td>
+          <td><span class="tag-badge tag-gold">Solid (${stScorePct(88, 3)}%)</span></td>
         </tr>
         <tr>
           <td><strong>5th House Speculative Radar</strong></td>
           <td>${fifthLord} rules 5th (${fifthSign}) · Placed in House ${fifthLordP?.house || 5}</td>
           <td>Intellectual discernment, analytical hedging, risk control</td>
-          <td><span class="tag-badge ${fifthLordAfflicted ? 'tag-ruby' : 'tag-emerald'}">${fifthLordAfflicted ? 'Caution (75%)' : 'Disciplined (90%)'}</span></td>
+          <td><span class="tag-badge ${fifthLordAfflicted ? 'tag-ruby' : 'tag-emerald'}">${fifthLordAfflicted ? `Caution (${stScorePct(75, 4)}%)` : `Disciplined (${stScorePct(90, 4)}%)`}</span></td>
         </tr>
         <tr>
           <td><strong>12th House Vyaya / Drawdown Risk</strong></td>
           <td>${twelfthLord} rules 12th (${twelfthSign}) · Placed in House ${chart.planets?.[twelfthLord]?.house || 12}</td>
           <td>Capital protection alert: avoid forced leverage and revenge trading</td>
-          <td><span class="tag-badge tag-ruby">Caution (80%)</span></td>
+          <td><span class="tag-badge tag-ruby">Caution (${stScorePct(80, 5)}%)</span></td>
         </tr>
       </tbody>
     </table>
