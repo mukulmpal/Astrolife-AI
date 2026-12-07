@@ -148,6 +148,7 @@ export async function POST(request: NextRequest) {
         let args = ["--no-sandbox", "--disable-setuid-sandbox"];
         if (!isMac) {
           const chromium = (await import("@sparticuz/chromium")).default;
+          chromium.setGraphicsMode = false;
           executablePath = await chromium.executablePath();
           args = chromium.args;
         }

@@ -924,7 +924,7 @@ export default function ReportPage() {
                         {isPkgGenerating
                           ? "Generating..."
                           : canDownloadFullDossier
-                            ? "Download PDF (9 pages)"
+                            ? "Download Masterwork PDF"
                             : "Download Sample (5 pages)"}
                       </span>
                     </button>
