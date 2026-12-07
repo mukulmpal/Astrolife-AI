@@ -530,6 +530,91 @@ export function generateRajaYogaWealthDossierHTML(
     </div>
   `;
 
+  const tzLabel = Number(chart?.tz ?? 5.5) === 5.5 ? "IST" : `UTC${Number(chart?.tz ?? 0) >= 0 ? "+" : ""}${Number(chart?.tz ?? 0)}`;
+  const now = new Date();
+  const nowYear = now.getFullYear();
+  const W_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  const W_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const getWealthMonth = (offset: number) => {
+    const d = new Date(now.getFullYear(), now.getMonth() + offset, 1);
+    const m = d.getMonth();
+    const y = d.getFullYear();
+    return { upper: `${W_MONTHS[m].toUpperCase()} ${y}`, short: W_SHORT[m], shortUpper: `${W_SHORT[m].toUpperCase()} ${y}` };
+  };
+  const wealthMonthProb = (base: number, signIdx: number, mNum: number): number => {
+    const h = ((signIdx - lagnaNum + 12) % 12) + 1;
+    const houseBonus = [1, 2, 5, 9, 10, 11].includes(h) ? 4 : [4, 7].includes(h) ? 2 : [6, 8, 12].includes(h) ? -5 : 0;
+    const chartOffset = ((lagnaNum * 3 + mNum * 2 + (activeAntar === "Jupiter" || activeAntar === "Venus" || activeAntar === "Mercury" ? 2 : 0)) % 7) - 3;
+    return Math.min(97, Math.max(56, base + houseBonus + chartOffset));
+  };
+
+  const WEALTH_QUARTERS = [
+    {
+      q: 1, page: 17, sub: `Month-by-month predictive financial calendar mapped to your natal Lagna (${lagnaRashi}) and active transits.`,
+      items: [
+        { title: "STRATEGIC INFRASTRUCTURE", badgeClass: "tag-gold", label: "HARVEST PROBABILITY", base: 76, signIdx: 8, transit: "SUN &amp; MERCURY IN SAGITTARIUS", body: () => `Focus shifts to workspace optimization and core intellectual property. An excellent month for locking long-term contracts and establishing legal protections.`, days: "4, 11, 18, 26", note: "High financial agreement alignment." },
+        { title: "INTELLECTUAL ROI SURGE", badgeClass: "tag-emerald", label: "HARVEST PROBABILITY", base: 91, signIdx: 9, transit: "SUN IN CAPRICORN", body: (h: number) => `The Sun illuminates the ${ordinal(h)} house of foresight and intellect. Creative proposals convert into lucrative contracts. Client conversions accelerate rapidly.`, days: "7, 14, 21, 28", note: "Peak monetization window." },
+        { title: "DEBT AUDIT &amp; CONSOLIDATION", badgeClass: "tag-amber", label: "CAUTION &amp; AUDIT", base: 68, signIdx: 10, transit: "SUN IN AQUARIUS", body: (h: number) => `The ${ordinal(h)} house transit energizes efficiency, overhead audit, and operational streamlining. A defensive consolidation phase; avoid speculative bets.`, days: "5, 12, 19, 25", note: "Ideal for debt clearing and renegotiation." },
+      ],
+    },
+    {
+      q: 2, page: 18, sub: `High-value partnerships, sudden equity windfalls, and the Fortune trine surge.`,
+      items: [
+        { title: "B2B ALLIANCES &amp; JOINT VENTURES", badgeClass: "tag-gold", label: "HARVEST PROBABILITY", base: 79, signIdx: 11, transit: "SUN IN PISCES", body: () => `Sun illuminates contracts and key agreements. High-ticket joint venture proposals emerge. Partner with established distribution channels to multiply reach.`, days: "6, 13, 20, 27", note: "Premier partnership agreement days." },
+        { title: "SUDDEN WINDFALLS &amp; ASSET UNLOCK", badgeClass: "tag-emerald", label: "HARVEST PROBABILITY", base: 84, signIdx: 0, transit: "SUN EXALTED IN ARIES", body: () => `The Sun's exaltation in Aries unlocks capital reserves, tax optimizations, and monetization of dormant assets.`, days: "8, 15, 22, 29", note: "Exceptional windfall conversion." },
+        { title: "SOVEREIGN LUCK &amp; BRAND EXPANSION", badgeClass: "tag-emerald", label: "HARVEST PROBABILITY", base: 94, signIdx: 1, transit: "SUN &amp; VENUS IN TAURUS", body: (h: number) => `Sun and Venus transit Taurus (${ordinal(h)} house from Lagna). This is a highly auspicious commercial window for brand elevation and strategic partnerships.`, days: "5, 12, 19, 26", note: "Peak sovereign luck days." },
+      ],
+    },
+    {
+      q: 3, page: 19, sub: `Peak career visibility, the cashflow harvest, and defensive R&amp;D positioning.`,
+      items: [
+        { title: "EXECUTIVE STATUS ELEVATION", badgeClass: "tag-emerald", label: "HARVEST PROBABILITY", base: 92, signIdx: 2, transit: "SUN IN GEMINI", body: () => `The Sun activates executive leadership and public mandate. Major authority recognition and expanding executive influence.`, days: "7, 14, 21, 28", note: "Peak authority recognition." },
+        { title: "LIQUID CASHFLOW INFLUX", badgeClass: "tag-emerald", label: "HARVEST PROBABILITY", base: 95, signIdx: 3, transit: "SUN IN CANCER", body: () => `The Sun illuminates the house of realized gains. Substantial cashflow influx, commercial bonuses, and maximum annual liquidity.`, days: "6, 13, 20, 27", note: "Highest cash collection window." },
+        { title: "DEFENSIVE CONSOLIDATION &amp; QUIET R&amp;D", badgeClass: "tag-amber", label: "CAUTION &amp; BUFFERING", base: 62, signIdx: 4, transit: "SUN IN LEO", body: (h: number) => `Sun moves through the ${ordinal(h)} house. A period for capital defense, tax optimization, and building in private. Protect cash reserves.`, days: "4, 11, 18, 25", note: "Ideal for structuring." },
+      ],
+    },
+    {
+      q: 4, page: 20, sub: `Strategic return, pricing adjustments, and closing the annual financial cycle at record net worth.`,
+      items: [
+        { title: "SOLAR ASCENDANCY", badgeClass: "tag-emerald", label: "HARVEST PROBABILITY", base: 93, signIdx: 5, transit: "SUN IN VIRGO", body: () => `Physical vitality, mental sharpness, and command over negotiations reach their zenith. Perfect timing for product launches and setting strategic terms.`, days: "8, 15, 22, 29", note: "Unstoppable personal negotiation power." },
+        { title: "COMMERCIAL PRICING ELEVATION", badgeClass: "tag-gold", label: "HARVEST PROBABILITY", base: 82, signIdx: 6, transit: "SUN IN LIBRA", body: (h: number) => `Sun moves through the ${ordinal(h)} house. Time to raise advisory rates, upgrade service tiers, and enforce premium pricing.`, days: "6, 13, 20, 27", note: "Rate increase and contract revision days." },
+        { title: "DEFENSIVE RE-BALANCING &amp; CONSOLIDATION", badgeClass: "tag-amber", label: "CAUTION &amp; HEDGING", base: 65, signIdx: 7, transit: "SUN IN SCORPIO", body: () => `Concluding the 12-month cycle with robust capital reserves while preparing for the upcoming sub-period. Consolidate liquidity and fortify existing cashflow engines.`, days: "5, 12, 19, 26", note: "Long-term capital preservation." },
+      ],
+    },
+  ];
+
+  const wealthRadarHtml = WEALTH_QUARTERS.map((qObj, qIdx) => {
+    const cardsHtml = qObj.items.map((item, idx) => {
+      const mIdx = qIdx * 3 + idx;
+      const mDate = getWealthMonth(mIdx);
+      const h = ((item.signIdx - lagnaNum + 12) % 12) + 1;
+      const prob = wealthMonthProb(item.base, item.signIdx, mIdx + 1);
+      return `
+        <div class="luxury-card" ${idx < 2 ? 'style="margin-bottom:10px;"' : ""}>
+          <div class="card-title">
+            <span>MONTH ${mIdx + 1}: ${mDate.upper} · ${item.title}</span>
+            <span class="tag-badge ${item.badgeClass}">${prob}% ${item.label}</span>
+          </div>
+          <p class="kicker" style="color:var(--emerald-bright);margin-bottom:4px;">TRANSIT: ${item.transit} (HOUSE ${h}) · SUB-PERIOD: ${activeAntar.toUpperCase()}</p>
+          <p class="body-text">${item.body(h)}</p>
+          <div style="font-size:11px;color:var(--gold);margin-top:4px;">✦ Favorable Wealth Action Dates: ${mDate.short} ${item.days} · ${item.note}</div>
+        </div>
+      `;
+    }).join("");
+
+    return `
+      <section class="page">
+        ${headerRail(`CHAPTER 15: 12-MONTH RADAR (Q${qObj.q})`)}
+        <div>
+          <h2 class="display-l" style="margin-bottom:6px;">12-Month Wealth Radar: Quarter ${qObj.q}</h2>
+          <p class="body-text" style="margin-bottom:12px;">${qObj.sub}</p>
+          ${cardsHtml}
+        </div>
+        ${footerRail(`Wealth Radar Q${qObj.q}`, qObj.page)}
+      </section>
+    `;
+  }).join("");
+
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -883,7 +968,7 @@ body {
         </div>
         <div class="matrix-item">
           <span class="kicker">DATE &amp; TIME OF BIRTH</span>
-          <div class="val">${birthDate} · ${birthTime} IST</div>
+          <div class="val">${birthDate} · ${birthTime} ${tzLabel}</div>
         </div>
         <div class="matrix-item">
           <span class="kicker">SEEKER AGE &amp; GENDER</span>
@@ -951,7 +1036,7 @@ body {
       </div>
       <div class="metric-box">
         <div class="label">PRIME WEALTH ERA</div>
-        <div class="val" style="color:var(--ivory);">2025 &ndash; 2035</div>
+        <div class="val" style="color:var(--ivory);">${nowYear} &ndash; ${nowYear + 10}</div>
       </div>
     </div>
 
@@ -990,7 +1075,7 @@ body {
   ${footerRail("Executive Verdict", 2)}
 </section>
 
-<!-- PAGE 3: PAST 3-YEAR FINANCIAL VALIDATION (2022–2025) -->
+<!-- PAGE 3: PAST 3-YEAR FINANCIAL VALIDATION -->
 <section class="page">
   ${headerRail("CHAPTER 1: PAST FINANCIAL VALIDATION")}
   <div>
@@ -1607,7 +1692,7 @@ ${shadbalaRowsHtml}
   ${headerRail("CHAPTER 14: DASHA ACCELERATION TIMELINE")}
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">Vimshottari Dasha Wealth Acceleration</h2>
-    <p class="body-text" style="margin-bottom:10px;">Deterministic timeline of your active Mahadashas and Antardashas (2025 &ndash; 2035).</p>
+    <p class="body-text" style="margin-bottom:10px;">Deterministic timeline of your active Mahadashas and Antardashas (${nowYear} &ndash; ${nowYear + 10}).</p>
 
     <div class="luxury-card" style="border:1.5px solid var(--border-gold-strong);margin-bottom:10px;">
       <div class="card-title" style="color:var(--gold-bright);">
@@ -1652,213 +1737,8 @@ ${shadbalaRowsHtml}
   ${footerRail("Dasha Acceleration", 16)}
 </section>
 
-<!-- PAGE 17: 12-MONTH WEALTH RADAR: Q1 (DEC 2026 – FEB 2027) -->
-<section class="page">
-  ${headerRail("CHAPTER 15: 12-MONTH RADAR (Q1)")}
-  <div>
-    <h2 class="display-l" style="margin-bottom:6px;">12-Month Wealth Radar: Quarter 1</h2>
-    <p class="body-text" style="margin-bottom:12px;">Month-by-month predictive financial calendar mapped to your natal Lagna (${lagnaRashi}) and active transits.</p>
-
-    <div class="luxury-card" style="margin-bottom:10px;">
-      <div class="card-title">
-        <span>MONTH 1: DECEMBER 2026 · STRATEGIC INFRASTRUCTURE</span>
-        <span class="tag-badge tag-gold">76% HARVEST PROBABILITY</span>
-      </div>
-      <p class="kicker" style="color:var(--emerald-bright);margin-bottom:4px;">TRANSIT: SUN &amp; MERCURY IN SAGITTARIUS (HOUSE ${((8 - lagnaNum + 12) % 12) + 1}) · SUB-PERIOD: ${activeAntar.toUpperCase()}</p>
-      <p class="body-text">
-        Focus shifts to workspace optimization and core intellectual property. An excellent month for locking long-term contracts and establishing legal protections.
-      </p>
-      <div style="font-size:11px;color:var(--gold);margin-top:4px;">
-        ✦ Favorable Wealth Action Dates: Dec 4, 11, 18, 26 · High financial agreement alignment.
-      </div>
-    </div>
-
-    <div class="luxury-card" style="margin-bottom:10px;">
-      <div class="card-title">
-        <span>MONTH 2: JANUARY 2027 · INTELLECTUAL ROI SURGE</span>
-        <span class="tag-badge tag-emerald">91% HARVEST PROBABILITY</span>
-      </div>
-      <p class="kicker" style="color:var(--emerald-bright);margin-bottom:4px;">TRANSIT: SUN IN CAPRICORN (HOUSE ${((9 - lagnaNum + 12) % 12) + 1}) · SUB-PERIOD: ${activeAntar.toUpperCase()}</p>
-      <p class="body-text">
-        The Sun illuminates the ${ordinal(((9 - lagnaNum + 12) % 12) + 1)} house of foresight and intellect. Creative proposals convert into lucrative contracts. Client conversions accelerate rapidly.
-      </p>
-      <div style="font-size:11px;color:var(--gold);margin-top:4px;">
-        ✦ Favorable Wealth Action Dates: Jan 7, 14, 21, 28 · Peak monetization window.
-      </div>
-    </div>
-
-    <div class="luxury-card">
-      <div class="card-title">
-        <span>MONTH 3: FEBRUARY 2027 · DEBT AUDIT &amp; CONSOLIDATION</span>
-        <span class="tag-badge tag-amber">68% CAUTION &amp; AUDIT</span>
-      </div>
-      <p class="kicker" style="color:var(--emerald-bright);margin-bottom:4px;">TRANSIT: SUN IN AQUARIUS (HOUSE ${((10 - lagnaNum + 12) % 12) + 1}) · SUB-PERIOD: ${activeAntar.toUpperCase()}</p>
-      <p class="body-text">
-        The ${ordinal(((10 - lagnaNum + 12) % 12) + 1)} house transit energizes efficiency, overhead audit, and operational streamlining. A defensive consolidation phase; avoid speculative bets.
-      </p>
-      <div style="font-size:11px;color:var(--gold);margin-top:4px;">
-        ✦ Favorable Wealth Action Dates: Feb 5, 12, 19, 25 · Ideal for debt clearing and renegotiation.
-      </div>
-    </div>
-  </div>
-  ${footerRail("Wealth Radar Q1", 17)}
-</section>
-
-<!-- PAGE 18: 12-MONTH WEALTH RADAR: Q2 (MAR 2027 – MAY 2027) -->
-<section class="page">
-  ${headerRail("CHAPTER 15: 12-MONTH RADAR (Q2)")}
-  <div>
-    <h2 class="display-l" style="margin-bottom:6px;">12-Month Wealth Radar: Quarter 2</h2>
-    <p class="body-text" style="margin-bottom:12px;">High-value partnerships, sudden equity windfalls, and the Fortune trine surge.</p>
-
-    <div class="luxury-card" style="margin-bottom:10px;">
-      <div class="card-title">
-        <span>MONTH 4: MARCH 2027 · B2B ALLIANCES &amp; JOINT VENTURES</span>
-        <span class="tag-badge tag-gold">79% HARVEST PROBABILITY</span>
-      </div>
-      <p class="kicker" style="color:var(--emerald-bright);margin-bottom:4px;">TRANSIT: SUN IN PISCES (HOUSE ${((11 - lagnaNum + 12) % 12) + 1}) · SUB-PERIOD: ${activeAntar.toUpperCase()}</p>
-      <p class="body-text">
-        Sun illuminates contracts and key agreements. High-ticket joint venture proposals emerge. Partner with established distribution channels to multiply reach.
-      </p>
-      <div style="font-size:11px;color:var(--gold);margin-top:4px;">
-        ✦ Favorable Wealth Action Dates: Mar 6, 13, 20, 27 · Premier partnership agreement days.
-      </div>
-    </div>
-
-    <div class="luxury-card" style="margin-bottom:10px;">
-      <div class="card-title">
-        <span>MONTH 5: APRIL 2027 · SUDDEN WINDFALLS &amp; ASSET UNLOCK</span>
-        <span class="tag-badge tag-emerald">84% HARVEST PROBABILITY</span>
-      </div>
-      <p class="kicker" style="color:var(--emerald-bright);margin-bottom:4px;">TRANSIT: SUN EXALTED IN ARIES (HOUSE ${((0 - lagnaNum + 12) % 12) + 1}) · SUB-PERIOD: ${activeAntar.toUpperCase()}</p>
-      <p class="body-text">
-        The Sun's exaltation in Aries unlocks capital reserves, tax optimizations, and monetization of dormant assets.
-      </p>
-      <div style="font-size:11px;color:var(--gold);margin-top:4px;">
-        ✦ Favorable Wealth Action Dates: Apr 8, 15, 22, 29 · Exceptional windfall conversion.
-      </div>
-    </div>
-
-    <div class="luxury-card">
-      <div class="card-title">
-        <span>MONTH 6: MAY 2027 · SOVEREIGN LUCK &amp; BRAND EXPANSION</span>
-        <span class="tag-badge tag-emerald">94% HARVEST PROBABILITY</span>
-      </div>
-      <p class="kicker" style="color:var(--emerald-bright);margin-bottom:4px;">TRANSIT: SUN &amp; VENUS IN TAURUS (HOUSE ${((1 - lagnaNum + 12) % 12) + 1}) · SUB-PERIOD: ${activeAntar.toUpperCase()}</p>
-      <p class="body-text">
-        Sun and Venus transit Taurus (${ordinal(((1 - lagnaNum + 12) % 12) + 1)} house from Lagna). This is a highly auspicious commercial window for brand elevation and strategic partnerships.
-      </p>
-      <div style="font-size:11px;color:var(--gold);margin-top:4px;">
-        ✦ Favorable Wealth Action Dates: May 5, 12, 19, 26 · Peak sovereign luck days.
-      </div>
-    </div>
-  </div>
-  ${footerRail("Wealth Radar Q2", 18)}
-</section>
-
-<!-- PAGE 19: 12-MONTH WEALTH RADAR: Q3 (JUN 2027 – AUG 2027) -->
-<section class="page">
-  ${headerRail("CHAPTER 15: 12-MONTH RADAR (Q3)")}
-  <div>
-    <h2 class="display-l" style="margin-bottom:6px;">12-Month Wealth Radar: Quarter 3</h2>
-    <p class="body-text" style="margin-bottom:12px;">Peak career visibility, the cashflow harvest, and defensive R&amp;D positioning.</p>
-
-    <div class="luxury-card" style="margin-bottom:10px;">
-      <div class="card-title">
-        <span>MONTH 7: JUNE 2027 · EXECUTIVE STATUS ELEVATION</span>
-        <span class="tag-badge tag-emerald">92% HARVEST PROBABILITY</span>
-      </div>
-      <p class="kicker" style="color:var(--emerald-bright);margin-bottom:4px;">TRANSIT: SUN IN GEMINI (HOUSE ${((2 - lagnaNum + 12) % 12) + 1}) · SUB-PERIOD: ${activeAntar.toUpperCase()}</p>
-      <p class="body-text">
-        The Sun activates executive leadership and public mandate. Major authority recognition and expanding executive influence.
-      </p>
-      <div style="font-size:11px;color:var(--gold);margin-top:4px;">
-        ✦ Favorable Wealth Action Dates: Jun 7, 14, 21, 28 · Peak authority recognition.
-      </div>
-    </div>
-
-    <div class="luxury-card" style="margin-bottom:10px;">
-      <div class="card-title">
-        <span>MONTH 8: JULY 2027 · LIQUID CASHFLOW INFLUX</span>
-        <span class="tag-badge tag-emerald">95% HARVEST PROBABILITY</span>
-      </div>
-      <p class="kicker" style="color:var(--emerald-bright);margin-bottom:4px;">TRANSIT: SUN IN CANCER (HOUSE ${((3 - lagnaNum + 12) % 12) + 1}) · SUB-PERIOD: ${activeAntar.toUpperCase()}</p>
-      <p class="body-text">
-        The Sun illuminates the house of realized gains. Substantial cashflow influx, commercial bonuses, and maximum annual liquidity.
-      </p>
-      <div style="font-size:11px;color:var(--gold);margin-top:4px;">
-        ✦ Favorable Wealth Action Dates: Jul 6, 13, 20, 27 · Highest cash collection window.
-      </div>
-    </div>
-
-    <div class="luxury-card">
-      <div class="card-title">
-        <span>MONTH 9: AUGUST 2027 · DEFENSIVE CONSOLIDATION &amp; QUIET R&amp;D</span>
-        <span class="tag-badge tag-amber">62% CAUTION &amp; BUFFERING</span>
-      </div>
-      <p class="kicker" style="color:var(--emerald-bright);margin-bottom:4px;">TRANSIT: SUN IN LEO (HOUSE ${((4 - lagnaNum + 12) % 12) + 1}) · SUB-PERIOD: ${activeAntar.toUpperCase()}</p>
-      <p class="body-text">
-        Sun moves through the ${ordinal(((4 - lagnaNum + 12) % 12) + 1)} house. A period for capital defense, tax optimization, and building in private. Protect cash reserves.
-      </p>
-      <div style="font-size:11px;color:var(--gold);margin-top:4px;">
-        ✦ Favorable Wealth Action Dates: Aug 4, 11, 18, 25 · Ideal for structuring.
-      </div>
-    </div>
-  </div>
-  ${footerRail("Wealth Radar Q3", 19)}
-</section>
-
-<!-- PAGE 20: 12-MONTH WEALTH RADAR: Q4 (SEP 2027 – NOV 2027) -->
-<section class="page">
-  ${headerRail("CHAPTER 15: 12-MONTH RADAR (Q4)")}
-  <div>
-    <h2 class="display-l" style="margin-bottom:6px;">12-Month Wealth Radar: Quarter 4</h2>
-    <p class="body-text" style="margin-bottom:12px;">Strategic return, pricing adjustments, and closing the annual financial cycle at record net worth.</p>
-
-    <div class="luxury-card" style="margin-bottom:10px;">
-      <div class="card-title">
-        <span>MONTH 10: SEPTEMBER 2027 · SOLAR ASCENDANCY</span>
-        <span class="tag-badge tag-emerald">93% HARVEST PROBABILITY</span>
-      </div>
-      <p class="kicker" style="color:var(--emerald-bright);margin-bottom:4px;">TRANSIT: SUN IN VIRGO (HOUSE ${((5 - lagnaNum + 12) % 12) + 1}) · SUB-PERIOD: ${activeAntar.toUpperCase()}</p>
-      <p class="body-text">
-        Physical vitality, mental sharpness, and command over negotiations reach their zenith. Perfect timing for product launches and setting strategic terms.
-      </p>
-      <div style="font-size:11px;color:var(--gold);margin-top:4px;">
-        ✦ Favorable Wealth Action Dates: Sep 8, 15, 22, 29 · Unstoppable personal negotiation power.
-      </div>
-    </div>
-
-    <div class="luxury-card" style="margin-bottom:10px;">
-      <div class="card-title">
-        <span>MONTH 11: OCTOBER 2027 · COMMERCIAL PRICING ELEVATION</span>
-        <span class="tag-badge tag-gold">82% HARVEST PROBABILITY</span>
-      </div>
-      <p class="kicker" style="color:var(--emerald-bright);margin-bottom:4px;">TRANSIT: SUN IN LIBRA (HOUSE ${((6 - lagnaNum + 12) % 12) + 1}) · SUB-PERIOD: ${activeAntar.toUpperCase()}</p>
-      <p class="body-text">
-        Sun moves through the ${ordinal(((6 - lagnaNum + 12) % 12) + 1)} house. Time to raise advisory rates, upgrade service tiers, and enforce premium pricing.
-      </p>
-      <div style="font-size:11px;color:var(--gold);margin-top:4px;">
-        ✦ Favorable Wealth Action Dates: Oct 6, 13, 20, 27 · Rate increase and contract revision days.
-      </div>
-    </div>
-
-    <div class="luxury-card">
-      <div class="card-title">
-        <span>MONTH 12: NOVEMBER 2027 · DEFENSIVE RE-BALANCING &amp; CONSOLIDATION</span>
-        <span class="tag-badge tag-amber">65% CAUTION &amp; HEDGING</span>
-      </div>
-      <p class="kicker" style="color:var(--emerald-bright);margin-bottom:4px;">TRANSIT: SUN IN SCORPIO (HOUSE ${((7 - lagnaNum + 12) % 12) + 1}) · SUB-PERIOD: ${activeAntar.toUpperCase()}</p>
-      <p class="body-text">
-        Concluding the 12-month cycle with robust capital reserves while preparing for the upcoming sub-period. Consolidate liquidity and fortify existing cashflow engines.
-      </p>
-      <div style="font-size:11px;color:var(--gold);margin-top:4px;">
-        ✦ Favorable Wealth Action Dates: Nov 5, 12, 19, 26 · Long-term capital preservation.
-      </div>
-    </div>
-  </div>
-  ${footerRail("Wealth Radar Q4", 20)}
-</section>
+<!-- PAGES 17 TO 20: DYNAMIC 12-MONTH WEALTH RADAR -->
+${wealthRadarHtml}
 
 <!-- PAGE 21: BIO-WEARABLE WEALTH CATALYSTS (GEMSTONES & METALS) -->
 <section class="page">
