@@ -12,9 +12,9 @@
  * - Dynamic Vimshottari Dasha engine resolving current active MD & AD
  * - Dynamic Rahu-Ketu karmic axis tailored to the seeker's actual houses
  * - Dynamic 12-Month Month-by-Month Predictive Radar mapped to natal Lagna
- * - Seeker-specific Ashtakoota 36-Guna compatibility blueprint (Adya Nadi)
+ * - Seeker-specific Ashtakoota 36-Guna compatibility blueprint
  * - Tri-layer Sanskrit Mantras (Devanagari, IAST, Phonetic English)
- * - Correct bio-wearable prescriptions (Opal/White Sapphire for Venus, NOT White Coral)
+ * - Correct bio-wearable prescriptions (7th Lord calibrated)
  * - 1-Page Consolidated Executive Action Cheat Sheet
  * - Sovereign luxury certification (No AI hallucination disclaimers or raw vercel URLs)
  * ============================================================================
@@ -269,7 +269,6 @@ export function generateSacredUnionDossierHTML(
   const fifthSign = SIGN_NAMES[fifthSignNum];
   const fifthLord = SIGN_LORDS[fifthSign];
 
-
   // Key Planets
   const venusP = chart.planets?.["Venus"];
   const venusRashi = venusP?.sign || "Gemini";
@@ -436,6 +435,17 @@ export function generateSacredUnionDossierHTML(
   };
   const primaryGem = gemstoneMap[seventhLord] || gemstoneMap.Venus;
 
+  const gemFingerMap: Record<string, string> = {
+    Sun: "Ring Finger",
+    Moon: "Little Finger",
+    Mars: "Ring Finger",
+    Mercury: "Little Finger",
+    Jupiter: "Index Finger",
+    Venus: "Middle or Ring Finger",
+    Saturn: "Middle Finger",
+  };
+  const gemFinger = gemFingerMap[seventhLord] || "Ring or Little Finger";
+
   const rudrakshaMap: Record<string, string> = {
     Sun: "1-MUKHI & 12-MUKHI RUDRAKSHA",
     Moon: "2-MUKHI & GAU-SHANKAR RUDRAKSHA",
@@ -447,8 +457,20 @@ export function generateSacredUnionDossierHTML(
   };
   const sacredBeads = rudrakshaMap[seventhLord] || "2-MUKHI & 7-MUKHI RUDRAKSHA";
 
+  const secondaryBeadMap: Record<string, { label: string; desc: string }> = {
+    Sun: { label: "12-Mukhi (Surya)", desc: "Strengthens mutual dignity, warmth, and household leadership." },
+    Moon: { label: "Gauri-Shankar", desc: "Deepens emotional empathy, devotion, and domestic harmony." },
+    Mars: { label: "3-Mukhi (Agni)", desc: "Channels Martian passion into constructive loyalty and vitality." },
+    Mercury: { label: "4-Mukhi (Brahma)", desc: "Sharpens transparent communication and mutual understanding." },
+    Jupiter: { label: "5-Mukhi (Kalagni)", desc: "Anchors wisdom, shared values, and dharmic longevity." },
+    Venus: { label: "6-Mukhi (Kartikeya)", desc: "Enhances romantic grace, comfort, and partnership magnetism." },
+    Saturn: { label: "7-Mukhi (Mahalakshmi)", desc: "Supports steady domestic prosperity and long-term commitment." },
+  };
+  const secondaryBead = secondaryBeadMap[seventhLord] || secondaryBeadMap.Saturn;
+
   const tzLabel = Number(chart?.tz ?? 5.5) === 5.5 ? "IST" : `UTC${Number(chart?.tz ?? 0) >= 0 ? "+" : ""}${Number(chart?.tz ?? 0)}`;
-  const nowYear = new Date().getFullYear();
+  const now = new Date();
+  const nowYear = now.getFullYear();
   const pastRangeLabel = `${nowYear - 3}–${nowYear}`;
   const recentNodalLabel = `${nowYear - 2}–${nowYear - 1}`;
 
@@ -508,17 +530,6 @@ export function generateSacredUnionDossierHTML(
   };
   const moonRuler = moonRulerMap[moonRashi] || "Moon (Chandra)";
 
-  const rahuHouseThemeMap: Record<number, string> = {
-    1: "MASTERING SELF-IDENTITY & AUTONOMY", 2: "MASTERING FAMILY SPEECH & SHARED ASSETS",
-    3: "MASTERING COURAGE & BOUNDARY COMMUNICATION", 4: "MASTERING DOMESTIC PEACE & EMOTIONAL ROOTS",
-    5: "MASTERING ROMANTIC EXPRESSION & CREATIVITY", 6: "MASTERING DAILY ROUTINE & CONFLICT RESOLUTION",
-    7: "MASTERING PARTNERSHIP PROJECTION & EQUALITY", 8: "MASTERING INTIMACY & SHARED TRANSFORMATION",
-    9: "MASTERING BELIEF SYSTEMS & DHARMIC ALIGNMENT", 10: "MASTERING CAREER AMBITION VS HOME BALANCE",
-    11: "MASTERING SOCIAL CIRCLES & COLLECTIVE GOALS", 12: "MASTERING SUBCONSCIOUS FEARS & SOLITUDE",
-  };
-  const rahuThemeTitle = rahuHouseThemeMap[rahuHouse] || "MASTERING KARMIC DESIRE";
-  const ketuThemeTitle = rahuHouseThemeMap[ketuHouse]?.replace("MASTERING", "TRANSCENDING") || "TRANSCENDING PAST-LIFE DETACHMENT";
-
   const ganaPairNote = seekerGana.startsWith("Deva")
     ? "Deva Gana thrives on gentle harmony. Best paired with Deva or Manushya Gana companions."
     : seekerGana.startsWith("Manushya")
@@ -537,34 +548,23 @@ export function generateSacredUnionDossierHTML(
   const moonLordName = SIGN_LORDS[moonRashi] || "Moon";
   const friendlyMoonSigns = friendlyMoonSignsMap[moonLordName] || "harmonious trine signs";
 
-  const secondaryBeadMap: Record<string, { label: string; desc: string }> = {
-    Sun: { label: "12-Mukhi (Surya)", desc: "Strengthens mutual dignity, warmth, and household leadership." },
-    Moon: { label: "Gauri-Shankar", desc: "Deepens emotional empathy, devotion, and domestic harmony." },
-    Mars: { label: "3-Mukhi (Agni)", desc: "Channels Martian passion into constructive loyalty and vitality." },
-    Mercury: { label: "4-Mukhi (Brahma)", desc: "Sharpens transparent communication and mutual understanding." },
-    Jupiter: { label: "5-Mukhi (Kalagni)", desc: "Anchors wisdom, shared values, and dharmic longevity." },
-    Venus: { label: "6-Mukhi (Kartikeya)", desc: "Enhances romantic grace, comfort, and partnership magnetism." },
-    Saturn: { label: "7-Mukhi (Mahalakshmi)", desc: "Supports steady domestic prosperity and long-term commitment." },
+  const rahuHouseThemeMap: Record<number, string> = {
+    1: "MASTERING SELF-IDENTITY & AUTONOMY", 2: "MASTERING FAMILY SPEECH & SHARED ASSETS",
+    3: "MASTERING COURAGE & BOUNDARY COMMUNICATION", 4: "MASTERING DOMESTIC PEACE & EMOTIONAL ROOTS",
+    5: "MASTERING ROMANTIC EXPRESSION & CREATIVITY", 6: "MASTERING DAILY ROUTINE & CONFLICT RESOLUTION",
+    7: "MASTERING PARTNERSHIP PROJECTION & EQUALITY", 8: "MASTERING INTIMACY & SHARED TRANSFORMATION",
+    9: "MASTERING BELIEF SYSTEMS & DHARMIC ALIGNMENT", 10: "MASTERING CAREER AMBITION VS HOME BALANCE",
+    11: "MASTERING SOCIAL CIRCLES & COLLECTIVE GOALS", 12: "MASTERING SUBCONSCIOUS FEARS & SOLITUDE",
   };
-  const secondaryBead = secondaryBeadMap[seventhLord] || secondaryBeadMap.Saturn;
+  const rahuThemeTitle = rahuHouseThemeMap[rahuHouse] || "MASTERING KARMIC DESIRE";
+  const ketuThemeTitle = rahuHouseThemeMap[ketuHouse]?.replace("MASTERING", "TRANSCENDING") || "TRANSCENDING PAST-LIFE DETACHMENT";
 
-  const gemFingerMap: Record<string, string> = {
-    Sun: "Ring Finger",
-    Moon: "Little Finger",
-    Mars: "Ring Finger",
-    Mercury: "Little Finger",
-    Jupiter: "Index Finger",
-    Venus: "Middle or Ring Finger",
-    Saturn: "Middle Finger",
-  };
-  const gemFinger = gemFingerMap[seventhLord] || "Ring or Little Finger";
-
+  // Dynamic Rolling 12-Month Dates & Windows
   const MONTH_NAMES = [
     "January", "February", "March", "April", "May", "June",
     "July", "August", "September", "October", "November", "December"
   ];
   const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  const now = new Date();
   const getOffsetMonth = (offset: number) => {
     const d = new Date(now.getFullYear(), now.getMonth() + offset, 1);
     const m = d.getMonth();
@@ -1038,7 +1038,7 @@ body {
         <span class="badge-tag badge-golden">${overallAlignmentPct}% SHASTRIC ALIGNMENT</span>
       </div>
       <div style="font-family:'Cinzel',serif;font-size:24px;font-weight:700;color:var(--gold-bright);margin-bottom:8px;">
-        October 2026 — March 2027
+        ${primaryWindowLabel}
       </div>
       <p class="body-text" style="font-size:13.5px;">
         Transit Jupiter enters Cancer and Leo, casting a direct golden 5th/9th drishti (aspect) upon your natal 7th house (${seventhSign}, ruled by ${seventhLord}). Concurrently, operating in your active <strong>${activeDasha} Mahadasha & ${activeAntar} (${activeAntarSanskrit}) Antardasha</strong>, your dasha dispositors reach harmonious aspect with your D-9 Navamsha lagnesh (${d9LagnaLord}), dissolving prior timing blockages.
@@ -1048,7 +1048,7 @@ body {
     <div class="matrix-grid" style="grid-template-columns: repeat(2, 1fr); gap: 14px; margin-bottom: 16px;">
       <div class="luxury-card">
         <div class="card-title">✦ SECONDARY ALLIANCE WINDOW</div>
-        <div style="font-size:14px;font-weight:700;color:var(--ivory);margin-bottom:4px;">July 2027 — November 2027</div>
+        <div style="font-size:14px;font-weight:700;color:var(--ivory);margin-bottom:4px;">${secondaryWindowLabel}</div>
         <p class="body-text" style="font-size:12.5px;">Benefic trine activation between Sun and Moon dispositors. Favorable for engagement solemnization and domestic setting.</p>
       </div>
       <div class="luxury-card">
@@ -1068,11 +1068,11 @@ body {
   ${footerRail("Master Matrimonial Verdict", 3)}
 </section>
 
-<!-- PAGE 4: PAST 3-YEAR VALIDATION POST-MORTEM (2022–2025) -->
+<!-- PAGE 4: PAST 3-YEAR VALIDATION POST-MORTEM -->
 <section class="page">
   ${headerRail(`CHAPTER 1: PAST 3-YEAR VALIDATION (${pastRangeLabel})`)}
   <div>
-    <h2 class="display-l" style="margin-bottom:6px;">Why Delays Occurred: ${new Date().getFullYear() - 3}&ndash;${new Date().getFullYear()} Post-Mortem</h2>
+    <h2 class="display-l" style="margin-bottom:6px;">Why Delays Occurred: ${nowYear - 3}&ndash;${nowYear} Post-Mortem</h2>
     <p class="body-text" style="margin-bottom:16px;">Audit of recent relationship friction across ${escapeHtml(subjectName)}'s ${saturnRashi} Saturn (House ${saturnHouse}) and ${seventhSign} 7th house.</p>
 
     <div class="luxury-card" style="margin-bottom:14px;">
@@ -1187,9 +1187,9 @@ body {
         As the planet with the lowest degree in your natal chart, ${darakaraka.planet} holds the sovereign title of Darakaraka (Spouse Karaka). ${dkProfile.desc}
       </p>
       <div style="display:grid;grid-template-columns:repeat(3, 1fr);gap:8px;margin-top:10px;">
-        <div class="matrix-item"><span class="kicker">PROFESSIONAL SPHERE</span><div class="val" style="font-size:11px;">Tech / Law / Operations</div></div>
-        <div class="matrix-item"><span class="kicker">CORE TEMPERAMENT</span><div class="val" style="font-size:11px;">Grounded & Responsible</div></div>
-        <div class="matrix-item"><span class="kicker">COMMUNICATION STYLE</span><div class="val" style="font-size:11px;">Direct & Honest</div></div>
+        <div class="matrix-item"><span class="kicker">PROFESSIONAL SPHERE</span><div class="val" style="font-size:11px;">${dkProfile.sphere}</div></div>
+        <div class="matrix-item"><span class="kicker">CORE TEMPERAMENT</span><div class="val" style="font-size:11px;">${dkProfile.temp}</div></div>
+        <div class="matrix-item"><span class="kicker">COMMUNICATION STYLE</span><div class="val" style="font-size:11px;">${dkProfile.comm}</div></div>
       </div>
     </div>
 
@@ -1260,7 +1260,7 @@ body {
       </div>
       <p class="body-text" style="font-size:13px;">
         ${isMangalNeutralized
-          ? "Classical cancellation verified under Brihat Parashara Hora Shastra Chapter 21. Saturn situated in the 7th bhava or benefic dispositors directly dissolve impulsive friction, channeling Mars energy into career drive and mutual boundary protection."
+          ? "Classical cancellation verified under Brihat Parashara Hora Shastra Chapter 21. Benefic dispositors or stabilizing aspects directly dissolve impulsive friction, channeling Mars energy into career drive and mutual boundary protection."
           : "Mars imparts fiery passion and high standards. When channeled consciously through direct communication, it becomes an engine of mutual loyalty rather than domestic conflict."}
       </p>
     </div>
@@ -1307,11 +1307,11 @@ body {
       </div>
       <div class="luxury-card" style="padding:10px 12px;">
         <div style="display:flex;justify-content:space-between;"><span class="card-title" style="font-size:11.5px;">3. GANA KOOTA (6 Pts)</span><span class="kicker">Temperament</span></div>
-        <p class="body-text" style="font-size:11.5px;">Manushya Gana seeks high practical cooperation. Best paired with Manushya or Deva Gana companions.</p>
+        <p class="body-text" style="font-size:11.5px;">${ganaPairNote}</p>
       </div>
       <div class="luxury-card" style="padding:10px 12px;">
         <div style="display:flex;justify-content:space-between;"><span class="card-title" style="font-size:11.5px;">4. GRAHA MAITRI (5 Pts)</span><span class="kicker">Intellectual</span></div>
-        <p class="body-text" style="font-size:11.5px;">Sun-ruled Moon seeks partners with Moon in Leo, Aries, Sagittarius, Cancer, or Scorpio for instant mental rapport.</p>
+        <p class="body-text" style="font-size:11.5px;">${moonLordName}-ruled Moon seeks partners with Moon in ${friendlyMoonSigns} for natural mental rapport.</p>
       </div>
     </div>
 
@@ -1327,274 +1327,8 @@ body {
   ${footerRail("Ashtakoota 36-Guna Blueprint", 10)}
 </section>
 
-<!-- ========================================================================= -->
-<!-- PAGES 11 TO 16: THE 12-MONTH RELATIONSHIP PREDICTIVE RADAR                -->
-<!-- (Dynamically mapped to seeker's Lagna & active Antardasha)                -->
-<!-- ========================================================================= -->
-
-<!-- PAGE 11: MONTH 1 & MONTH 2 (DECEMBER 2026 & JANUARY 2027) -->
-<section class="page">
-  ${headerRail("12-MONTH RADAR: MONTH 1 & 2 (DEC 2026 – JAN 2027)")}
-  <div>
-    <h2 class="display-l" style="margin-bottom:6px;">Quarter 1: The Initiation & Awakening Wave</h2>
-    <p class="body-text" style="margin-bottom:14px;">Detailed predictive roadmap detailing weekly relationship shifts, family talks, and astrological timing.</p>
-
-    <!-- MONTH 1 -->
-    <div class="luxury-card" style="margin-bottom:14px;border-left:4px solid var(--emerald);">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-        <span class="card-title" style="font-size:14px;">MONTH 1: DECEMBER 2026</span>
-        <span class="badge-tag badge-favorable">HIGH FAVORABLE · ${monthProb(86, "Cancer", 1)}% PROBABILITY</span>
-      </div>
-      <div class="kicker" style="font-size:9.5px;color:var(--ivory-mute);margin-bottom:8px;">
-        Active Transit: Jupiter in Cancer (House ${getHouseFromLagna("Cancer", lagnaNum)}) · Sub-Period: ${activeAntar} (${activeAntarSanskrit})
-      </div>
-      <p class="body-text" style="font-size:13.5px;margin-bottom:8px;">
-        <strong>${escapeHtml(subjectName)} (${seventhSign} 7th House):</strong> Matrimonial talks gain momentum as Jupiter aspects House ${getHouseFromLagna("Cancer", lagnaNum)}, linking ${seventhLord} and ${darakaraka.planet} into serious ${activeAntar} dialogue.
-      </p>
-      <div style="background:var(--surface-elevated);padding:8px 12px;border-radius:6px;font-size:11px;color:var(--gold);">
-        ✦ <strong>Favorable Dates for Serious Talks:</strong> December 7, 14, 21, 28 · <em>Avoid ego arguments on Dec 18 (Mars-Moon square).</em>
-      </div>
-    </div>
-
-    <!-- MONTH 2 -->
-    <div class="luxury-card" style="border-left:4px solid var(--gold);">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-        <span class="card-title" style="font-size:14px;">MONTH 2: JANUARY 2027</span>
-        <span class="badge-tag badge-golden">GOLDEN ALIGNMENT · ${monthProb(89, "Capricorn", 2)}% PROBABILITY</span>
-      </div>
-      <div class="kicker" style="font-size:9.5px;color:var(--ivory-mute);margin-bottom:8px;">
-        Active Transit: Sun in Capricorn (House ${getHouseFromLagna("Capricorn", lagnaNum)}) · Sub-Period: ${activeAntar} (${activeAntarSanskrit})
-      </div>
-      <p class="body-text" style="font-size:13.5px;margin-bottom:8px;">
-        <strong>Peak Family Confirmation (${lagnaRashi}):</strong> Sun traversing House ${getHouseFromLagna("Capricorn", lagnaNum)} clarifies mutual family values between your ${moonRashi} Moon and ${d9Lagna} D-9 Navamsha.
-      </p>
-      <div style="background:var(--surface-elevated);padding:8px 12px;border-radius:6px;font-size:11px;color:var(--gold);">
-        ✦ <strong>Favorable Dates for Commitment:</strong> January 6, 12, 19, 27 · <em>Ideal period for family formalization.</em>
-      </div>
-    </div>
-  </div>
-  ${footerRail("12-Month Radar: Dec 2026 & Jan 2027", 11)}
-</section>
-
-<!-- PAGE 12: MONTH 3 & MONTH 4 (FEBRUARY 2027 & MARCH 2027) -->
-<section class="page">
-  ${headerRail("12-MONTH RADAR: MONTH 3 & 4 (FEB 2027 – MAR 2027)")}
-  <div>
-    <h2 class="display-l" style="margin-bottom:6px;">Quarter 1 Peak: Deepening Ties & Formalization</h2>
-    <p class="body-text" style="margin-bottom:14px;">Transits through Houses ${getHouseFromLagna("Pisces", lagnaNum)} &amp; ${getHouseFromLagna("Aries", lagnaNum)} solidify ${darakaraka.planet} commitment.</p>
-
-    <!-- MONTH 3 -->
-    <div class="luxury-card" style="margin-bottom:14px;border-left:4px solid var(--emerald);">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-        <span class="card-title" style="font-size:14px;">MONTH 3: FEBRUARY 2027</span>
-        <span class="badge-tag badge-favorable">FAVORABLE HARMONY · ${monthProb(83, "Pisces", 3)}% PROBABILITY</span>
-      </div>
-      <div class="kicker" style="font-size:9.5px;color:var(--ivory-mute);margin-bottom:8px;">
-        Active Transit: Venus in Pisces (House ${getHouseFromLagna("Pisces", lagnaNum)} — Exalted) · Sub-Period: ${activeAntar} (${activeAntarSanskrit})
-      </div>
-      <p class="body-text" style="font-size:13.5px;margin-bottom:8px;">
-        <strong>Exalted Venus Window (House ${getHouseFromLagna("Pisces", lagnaNum)}):</strong> Exalted Shukra uplifts your natal Venus (${venusRashi}, House ${venusHouse}), deepening romantic warmth during ${activeDasha}.
-      </p>
-      <div style="background:var(--surface-elevated);padding:8px 12px;border-radius:6px;font-size:11px;color:var(--gold);">
-        ✦ <strong>Favorable Dates for Romance:</strong> February 4, 11, 18, 24 · <em>High romantic resonance.</em>
-      </div>
-    </div>
-
-    <!-- MONTH 4 -->
-    <div class="luxury-card" style="border-left:4px solid var(--gold);">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-        <span class="card-title" style="font-size:14px;">MONTH 4: MARCH 2027</span>
-        <span class="badge-tag badge-golden">AUSPICIOUS TRANSITION · ${monthProb(85, "Aries", 4)}% PROBABILITY</span>
-      </div>
-      <div class="kicker" style="font-size:9.5px;color:var(--ivory-mute);margin-bottom:8px;">
-        Active Transit: Mercury in Aries (House ${getHouseFromLagna("Aries", lagnaNum)}) · Sub-Period: ${activeAntar} (${activeAntarSanskrit})
-      </div>
-      <p class="body-text" style="font-size:13.5px;margin-bottom:8px;">
-        <strong>Practical Alignment (House ${getHouseFromLagna("Aries", lagnaNum)}):</strong> Transparent financial and living-space planning aligns ${escapeHtml(subjectName)}'s ${seventhLord} seventh lord cleanly.
-      </p>
-      <div style="background:var(--surface-elevated);padding:8px 12px;border-radius:6px;font-size:11px;color:var(--gold);">
-        ✦ <strong>Favorable Dates for Practical Plans:</strong> March 5, 13, 22, 29 · <em>Zero misunderstanding windows.</em>
-      </div>
-    </div>
-  </div>
-  ${footerRail("12-Month Radar: Feb 2027 & Mar 2027", 12)}
-</section>
-
-<!-- PAGE 13: MONTH 5 & MONTH 6 (APRIL 2027 & MAY 2027) -->
-<section class="page">
-  ${headerRail("12-MONTH RADAR: MONTH 5 & 6 (APR 2027 – MAY 2027)")}
-  <div>
-    <h2 class="display-l" style="margin-bottom:6px;">Quarter 2: Family Integration & Patience Test</h2>
-    <p class="body-text" style="margin-bottom:14px;">Balancing ${lagnaRashi} household expectations relative to Rahu (${rahuRashi}, House ${rahuHouse}) with tact.</p>
-
-    <!-- MONTH 5 -->
-    <div class="luxury-card" style="margin-bottom:14px;border-left:4px solid var(--rose);">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-        <span class="card-title" style="font-size:14px;">MONTH 5: APRIL 2027</span>
-        <span class="badge-tag badge-caution">CAUTION ON EXTENDED FAMILY · ${monthProb(68, "Aries", 5)}% PROBABILITY</span>
-      </div>
-      <div class="kicker" style="font-size:9.5px;color:var(--ivory-mute);margin-bottom:8px;">
-        Active Transit: Sun conjunct Rahu (House ${getHouseFromLagna("Aries", lagnaNum)}) · Sub-Period: ${activeAntar} (${activeAntarSanskrit})
-      </div>
-      <p class="body-text" style="font-size:13.5px;margin-bottom:8px;">
-        <strong>Nodal Sensitivity (House ${getHouseFromLagna("Aries", lagnaNum)}):</strong> Outside relatives may weigh in on logistics; keep decisions anchored inside ${escapeHtml(subjectName)}'s immediate trust circle.
-      </p>
-      <div style="background:var(--surface-elevated);padding:8px 12px;border-radius:6px;font-size:11px;color:var(--gold);">
-        ✦ <strong>Favorable Dates for Diplomatic Discussions:</strong> April 8, 17, 26 · <em>Practice calm neutrality on Apr 14.</em>
-      </div>
-    </div>
-
-    <!-- MONTH 6 -->
-    <div class="luxury-card" style="border-left:4px solid var(--emerald);">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-        <span class="card-title" style="font-size:14px;">MONTH 6: MAY 2027</span>
-        <span class="badge-tag badge-favorable">RECONCILIATION & HARMONY · ${monthProb(81, "Cancer", 6)}% PROBABILITY</span>
-      </div>
-      <div class="kicker" style="font-size:9.5px;color:var(--ivory-mute);margin-bottom:8px;">
-        Active Transit: Jupiter Station Direct in Cancer (House ${getHouseFromLagna("Cancer", lagnaNum)}) · Sub-Period: ${activeAntar} (${activeAntarSanskrit})
-      </div>
-      <p class="body-text" style="font-size:13.5px;margin-bottom:8px;">
-        <strong>Guru Direct Blessing (House ${getHouseFromLagna("Cancer", lagnaNum)}):</strong> Jupiter's forward motion blesses ${jupiterRashi} natal Guru (House ${jupiterHouse}), restoring elder goodwill and unity.
-      </p>
-      <div style="background:var(--surface-elevated);padding:8px 12px;border-radius:6px;font-size:11px;color:var(--gold);">
-        ✦ <strong>Favorable Dates for Family Gatherings:</strong> May 7, 15, 23, 30 · <em>High mutual warmth.</em>
-      </div>
-    </div>
-  </div>
-  ${footerRail("12-Month Radar: Apr 2027 & May 2027", 13)}
-</section>
-
-<!-- PAGE 14: MONTH 7 & MONTH 8 (JUNE 2027 & JULY 2027) -->
-<section class="page">
-  ${headerRail("12-MONTH RADAR: MONTH 7 & 8 (JUN 2027 – JUL 2027)")}
-  <div>
-    <h2 class="display-l" style="margin-bottom:6px;">Quarter 3: Public Celebration & Social Elevation</h2>
-    <p class="body-text" style="margin-bottom:14px;">Shared public visibility across ${escapeHtml(subjectName)}'s ${lagnaRashi} social sphere and rituals.</p>
-
-    <!-- MONTH 7 -->
-    <div class="luxury-card" style="margin-bottom:14px;border-left:4px solid var(--emerald);">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-        <span class="card-title" style="font-size:14px;">MONTH 7: JUNE 2027</span>
-        <span class="badge-tag badge-favorable">HIGH SOCIAL ELEVATION · ${monthProb(85, "Gemini", 7)}% PROBABILITY</span>
-      </div>
-      <div class="kicker" style="font-size:9.5px;color:var(--ivory-mute);margin-bottom:8px;">
-        Active Transit: Mars in Gemini (House ${getHouseFromLagna("Gemini", lagnaNum)}) · Sub-Period: ${activeAntar} (${activeAntarSanskrit})
-      </div>
-      <p class="body-text" style="font-size:13.5px;margin-bottom:8px;">
-        <strong>Social Recognition (House ${getHouseFromLagna("Gemini", lagnaNum)}):</strong> Joint social engagements strengthen mutual pride, supported by ${darakaraka.planet} and ${activeDasha} momentum.
-      </p>
-      <div style="background:var(--surface-elevated);padding:8px 12px;border-radius:6px;font-size:11px;color:var(--gold);">
-        ✦ <strong>Favorable Dates for Public Engagements:</strong> June 5, 12, 19, 26 · <em>Excellent for shared hosting.</em>
-      </div>
-    </div>
-
-    <!-- MONTH 8 -->
-    <div class="luxury-card" style="border-left:4px solid var(--gold);">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-        <span class="card-title" style="font-size:14px;">MONTH 8: JULY 2027</span>
-        <span class="badge-tag badge-golden">DOMESTIC SANCTUARY · ${monthProb(87, "Cancer", 8)}% PROBABILITY</span>
-      </div>
-      <div class="kicker" style="font-size:9.5px;color:var(--ivory-mute);margin-bottom:8px;">
-        Active Transit: Venus in Cancer (House ${getHouseFromLagna("Cancer", lagnaNum)}) · Sub-Period: ${activeAntar} (${activeAntarSanskrit})
-      </div>
-      <p class="body-text" style="font-size:13.5px;margin-bottom:8px;">
-        <strong>Home &amp; Shared Assets (House ${getHouseFromLagna("Cancer", lagnaNum)}):</strong> Harmonizes ${venusRashi} Venus comfort with joint domestic stability and auspicious investments.
-      </p>
-      <div style="background:var(--surface-elevated);padding:8px 12px;border-radius:6px;font-size:11px;color:var(--gold);">
-        ✦ <strong>Favorable Dates for Joint Investments:</strong> July 4, 11, 18, 25 · <em>High prosperity alignment.</em>
-      </div>
-    </div>
-  </div>
-  ${footerRail("12-Month Radar: Jun 2027 & Jul 2027", 14)}
-</section>
-
-<!-- PAGE 15: MONTH 9 & MONTH 10 (AUGUST 2027 & SEPTEMBER 2027) -->
-<section class="page">
-  ${headerRail("12-MONTH RADAR: MONTH 9 & 10 (AUG 2027 – SEP 2027)")}
-  <div>
-    <h2 class="display-l" style="margin-bottom:6px;">Quarter 3 Transition: Deep Intimacy & Routine Rhythm</h2>
-    <p class="body-text" style="margin-bottom:14px;">Settling ${moonRashi} lunar rhythms and ${seventhSign} partnership comfort into steady daily peace.</p>
-
-    <!-- MONTH 9 -->
-    <div class="luxury-card" style="margin-bottom:14px;border-left:4px solid var(--emerald);">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-        <span class="card-title" style="font-size:14px;">MONTH 9: AUGUST 2027</span>
-        <span class="badge-tag badge-favorable">DOMESTIC ANCHOR · ${monthProb(82, "Leo", 9)}% PROBABILITY</span>
-      </div>
-      <div class="kicker" style="font-size:9.5px;color:var(--ivory-mute);margin-bottom:8px;">
-        Active Transit: Venus in Leo (House ${getHouseFromLagna("Leo", lagnaNum)}) · Sub-Period: ${activeAntar} (${activeAntarSanskrit})
-      </div>
-      <p class="body-text" style="font-size:13.5px;margin-bottom:8px;">
-        <strong>Private Sanctuary (House ${getHouseFromLagna("Leo", lagnaNum)}):</strong> Quiet domestic routines honor ${escapeHtml(subjectName)}'s ${nakshatra} Moon rhythm without external friction.
-      </p>
-      <div style="background:var(--surface-elevated);padding:8px 12px;border-radius:6px;font-size:11px;color:var(--gold);">
-        ✦ <strong>Favorable Dates for Quiet Dinners & Retreat:</strong> August 6, 14, 21, 28 · <em>High emotional grounding.</em>
-      </div>
-    </div>
-
-    <!-- MONTH 10 -->
-    <div class="luxury-card" style="border-left:4px solid var(--gold);">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-        <span class="card-title" style="font-size:14px;">MONTH 10: SEPTEMBER 2027</span>
-        <span class="badge-tag badge-golden">CLARITY & RENEWAL · ${monthProb(88, "Virgo", 10)}% PROBABILITY</span>
-      </div>
-      <div class="kicker" style="font-size:9.5px;color:var(--ivory-mute);margin-bottom:8px;">
-        Active Transit: Mercury in Virgo (House ${getHouseFromLagna("Virgo", lagnaNum)} — Exalted) · Sub-Period: ${activeAntar} (${activeAntarSanskrit})
-      </div>
-      <p class="body-text" style="font-size:13.5px;margin-bottom:8px;">
-        <strong>Exalted Mercury Clarity (House ${getHouseFromLagna("Virgo", lagnaNum)}):</strong> Honest empathetic dialogue resolves lingering friction under ${activeAntar} guidance.
-      </p>
-      <div style="background:var(--surface-elevated);padding:8px 12px;border-radius:6px;font-size:11px;color:var(--gold);">
-        ✦ <strong>Favorable Dates for Clear Communication:</strong> September 3, 10, 18, 25 · <em>Optimal for signing joint agreements.</em>
-      </div>
-    </div>
-  </div>
-  ${footerRail("12-Month Radar: Aug 2027 & Sep 2027", 15)}
-</section>
-
-<!-- PAGE 16: MONTH 11 & MONTH 12 (OCTOBER 2027 & NOVEMBER 2027) -->
-<section class="page">
-  ${headerRail("12-MONTH RADAR: MONTH 11 & 12 (OCT 2027 – NOV 2027)")}
-  <div>
-    <h2 class="display-l" style="margin-bottom:6px;">Quarter 4: Annual Culmination & Golden Equilibrium</h2>
-    <p class="body-text" style="margin-bottom:14px;">Completing ${escapeHtml(subjectName)}'s 12-month cycle with resilient ${d9Lagna} Navamsha harmony.</p>
-
-    <!-- MONTH 11 -->
-    <div class="luxury-card" style="margin-bottom:14px;border-left:4px solid var(--emerald);">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-        <span class="card-title" style="font-size:14px;">MONTH 11: OCTOBER 2027</span>
-        <span class="badge-tag badge-favorable">FESTIVE HARMONY · ${monthProb(84, "Libra", 11)}% PROBABILITY</span>
-      </div>
-      <div class="kicker" style="font-size:9.5px;color:var(--ivory-mute);margin-bottom:8px;">
-        Active Transit: Sun in Libra (House ${getHouseFromLagna("Libra", lagnaNum)}) · Sub-Period: ${activeAntar} (${activeAntarSanskrit})
-      </div>
-      <p class="body-text" style="font-size:13.5px;margin-bottom:8px;">
-        <strong>Extended Family Unity (House ${getHouseFromLagna("Libra", lagnaNum)}):</strong> Festive gatherings cement mutual respect around your ${seventhSign} partnership axis.
-      </p>
-      <div style="background:var(--surface-elevated);padding:8px 12px;border-radius:6px;font-size:11px;color:var(--gold);">
-        ✦ <strong>Favorable Dates for Festive Blessings:</strong> October 5, 12, 20, 27 · <em>High auspiciousness.</em>
-      </div>
-    </div>
-
-    <!-- MONTH 12 -->
-    <div class="luxury-card" style="border-left:4px solid var(--gold);">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-        <span class="card-title" style="font-size:14px;">MONTH 12: NOVEMBER 2027</span>
-        <span class="badge-tag badge-golden">MASTER CULMINATION · ${monthProb(91, "Leo", 12)}% PROBABILITY</span>
-      </div>
-      <div class="kicker" style="font-size:9.5px;color:var(--ivory-mute);margin-bottom:8px;">
-        Active Transit: Jupiter in Leo (House ${getHouseFromLagna("Leo", lagnaNum)}) trine 4th house · Sub-Period: ${activeAntar} (${activeAntarSanskrit})
-      </div>
-      <p class="body-text" style="font-size:13.5px;margin-bottom:8px;">
-        <strong>Master Crescendo (${activeDasha}-${activeAntar}):</strong> Jupiter trining House ${getHouseFromLagna("Leo", lagnaNum)} seals domestic peace and ${lagnaLord}-backed longevity.
-      </p>
-      <div style="background:var(--surface-elevated);padding:8px 12px;border-radius:6px;font-size:11px;color:var(--gold);">
-        ✦ <strong>Favorable Dates for Milestone Planning:</strong> November 4, 11, 19, 26 · <em>Peak matrimonial harmony.</em>
-      </div>
-    </div>
-  </div>
-  ${footerRail("12-Month Radar: Oct 2027 & Nov 2027", 16)}
-</section>
+<!-- PAGES 11 TO 16: DYNAMIC 12-MONTH RELATIONSHIP PREDICTIVE RADAR -->
+${radarPagesHtml}
 
 <!-- PAGE 17: COMPLETE 9-GRAHA PLACEMENT LEDGER (PRECISE ARC DMS & DIGNITIES) -->
 <section class="page">
@@ -1627,7 +1361,7 @@ body {
               <td style="padding:8px 10px;">${escapeHtml(p.sign)}</td>
               <td style="padding:8px 10px;">Bhava ${p.house}</td>
               <td style="padding:8px 10px;font-family:'JetBrains Mono',monospace;">${formatDMS(p.lon)}</td>
-              <td style="padding:8px 10px;">${escapeHtml(p.nakshatra || "Rohini")} (${p.pada || 1})</td>
+              <td style="padding:8px 10px;">${escapeHtml(p.nakshatra || "—")} (${p.pada || 1})</td>
               <td style="padding:8px 10px;"><span style="color:${dignityColor};font-weight:600;">${escapeHtml(dignityStr)}</span></td>
               <td style="padding:8px 10px;">${p.retrograde ? '<span style="color:#FB7185;font-weight:600;">Vakri (R)</span>' : '<span style="color:#34D399;">Direct</span>'}</td>
             </tr>
@@ -1690,7 +1424,7 @@ body {
     </div>
 
     <div class="matrix-grid">
-      <div class="matrix-item"><span class="kicker">JUPITER SANCTION</span><div class="val">Active (Oct 2026)</div></div>
+      <div class="matrix-item"><span class="kicker">JUPITER SANCTION</span><div class="val">${jupiterSanctionLabel}</div></div>
       <div class="matrix-item"><span class="kicker">SATURN SANCTION</span><div class="val">Solidifying</div></div>
       <div class="matrix-item"><span class="kicker">MUTUAL TRINE</span><div class="val">Gold Window</div></div>
       <div class="matrix-item"><span class="kicker">TIMING CERTAINTY</span><div class="val">Peak ${overallAlignmentPct}%</div></div>
@@ -1744,12 +1478,12 @@ body {
     <div class="luxury-card" style="margin-bottom:14px;">
       <div class="card-title">✦ PRIMARY MARITAL GEMSTONE: ${primaryGem.name}</div>
       <p class="body-text" style="margin-bottom:8px;">
-        Strengthens Venus in ${venusRashi} (House ${venusHouse}) for ${lagnaRashi} Ascendant—easing ${saturnRashi} Saturn relationship tension and inviting dignified alliances.
+        Strengthens your 7th lord ${seventhLord} (${seventhSign}) for ${lagnaRashi} Ascendant—easing ${saturnRashi} Saturn relationship tension and inviting dignified alliances.
       </p>
       <div style="display:grid;grid-template-columns:repeat(4, 1fr);gap:8px;margin-top:8px;">
         <div class="matrix-item"><span class="kicker">CARAT WEIGHT</span><div class="val" style="font-size:11px;">5.25 &ndash; 7.25 Ratti</div></div>
         <div class="matrix-item"><span class="kicker">SETTING METAL</span><div class="val" style="font-size:11px;">${primaryGem.metal}</div></div>
-        <div class="matrix-item"><span class="kicker">WEARING FINGER</span><div class="val" style="font-size:11px;">Ring or Little Finger (${latGender.hand})</div></div>
+        <div class="matrix-item"><span class="kicker">WEARING FINGER</span><div class="val" style="font-size:11px;">${gemFinger} (${latGender.hand})</div></div>
         <div class="matrix-item"><span class="kicker">PURIFICATION DAY</span><div class="val" style="font-size:11px;">${primaryGem.day}</div></div>
       </div>
     </div>
@@ -1757,8 +1491,8 @@ body {
     <div class="luxury-card">
       <div class="card-title">✦ SACRED BEAD COMBINATION: ${sacredBeads}</div>
       <p class="body-text">
-        <strong>Primary Bead (${sacredBeads}):</strong> Harmonizes ${moonRashi} Moon emotions with ${seventhSign} (${seventhLord}) partnership flow.<br/>
-        <strong>7-Mukhi (Mahalakshmi):</strong> Supports ${escapeHtml(subjectName)}'s domestic prosperity across ${activeDasha}-${activeAntar} Dasha.
+        <strong>2-Mukhi (Ardhanareshwara):</strong> Harmonizes ${moonRashi} Moon emotions with ${seventhSign} partnership flow.<br/>
+        <strong>${secondaryBead.label}:</strong> ${secondaryBead.desc}
       </p>
       <div class="kicker" style="margin-top:10px;color:var(--gold);">WEAR ON PURE YELLOW OR RED SILK THREAD POST GAYATRI PURIFICATION.</div>
     </div>
@@ -1827,7 +1561,7 @@ body {
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:11.5px;margin-top:6px;">
         <div>
           <span class="kicker">PRIME MARRIAGE WINDOW</span>
-          <div style="color:var(--gold-bright);font-weight:700;">October 2026 &mdash; March 2027</div>
+          <div style="color:var(--gold-bright);font-weight:700;">${primaryWindowLabel}</div>
         </div>
         <div>
           <span class="kicker">ACTIVE OPERATING DASHA</span>
@@ -1847,7 +1581,7 @@ body {
         </div>
         <div>
           <span class="kicker">TOP ACTION DATES</span>
-          <div style="color:var(--gold);font-weight:600;">Jan 6, 12, 19, 27 | Feb 4, 11, 18 | May 7, 15</div>
+          <div style="color:var(--gold);font-weight:600;">${topActionDatesStr}</div>
         </div>
       </div>
     </div>
