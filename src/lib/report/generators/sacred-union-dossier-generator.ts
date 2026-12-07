@@ -25,7 +25,15 @@ import { calculateDivisional, type DivChart } from "../../astro-engine/divisiona
 import { calculateKarakas } from "../../astro-engine/jaimini";
 import { calculateShadbala } from "../../astro-engine/shadbala";
 import type { PackageDossierOptions } from "../package-dossier-html-generator";
-import { getActiveDashaState, getGenderLateralizationSafe, getSeekerAge, isDusthanaLord, resolveGender } from "../dossier-shared-helpers";
+import {
+  getActiveDashaState,
+  getGenderLateralizationSafe,
+  getSeekerAge,
+  isDusthanaLord,
+  renderBottomActionCard,
+  renderTopSutraStrip,
+  resolveGender,
+} from "../dossier-shared-helpers";
 
 const SIGN_NAMES = [
   "Aries", "Taurus", "Gemini", "Cancer",
@@ -895,10 +903,17 @@ body {
   position: relative;
   overflow: hidden;
   background: var(--bg-deep);
-  padding: 16mm 18mm 14mm 18mm;
+  padding: 15mm 18mm 13mm 18mm;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+}
+.page-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  padding: 4px 0;
 }
 
 .sample-watermark {
@@ -1125,9 +1140,20 @@ body {
 <!-- PAGE 2: EPISTLE FROM THE ASTROLOGER (STORY-FIRST) -->
 <section class="page">
   ${headerRail("PROLOGUE: THE SPIRITUAL SCIENCE OF VIVAH")}
-  <div>
+  <div class="page-content">
     <h2 class="display-l" style="margin-bottom:6px;">The Karmic Architecture of Sacred Union</h2>
-    <div class="kicker" style="margin-bottom:18px;">DEAR SEEKER OF SACRED HARMONY,</div>
+    <div class="kicker" style="margin-bottom:12px;">DEAR SEEKER OF SACRED HARMONY,</div>
+
+    ${renderTopSutraStrip({
+      sanskrit: "सप्तमेशे बलयुते कलत्रसौख्यमादिशेत् ॥",
+      quote: "When the 7th house and its dispositor align with benefic grace, union becomes a sanctuary of lifelong growth.",
+      source: "Brihat Parashara Hora Shastra",
+      anchors: [
+        { label: "NATAL LAGNA", value: `${lagnaRashi} (${lagnaLord})` },
+        { label: "7TH HOUSE AXIS", value: `${seventhSign} (${seventhLord})` },
+        { label: "D-9 NAVAMSHA", value: `${d9Lagna} (${d9LagnaLord})` },
+      ],
+    })}
 
     <div class="luxury-card" style="margin-bottom:16px;">
       <p class="body-text" style="font-size:14px;margin-bottom:12px;">
@@ -1149,6 +1175,13 @@ body {
         ASTROLIFE SACRED ARCHIVE · VEDIC INTELLIGENCE SYSTEM
       </div>
     </div>
+
+    ${renderBottomActionCard({
+      doItem: `Approach family conversations with ${d9LagnaLord}-anchored clarity and patience.`,
+      avoidItem: `Allowing raw Mangal Dosha myths to trigger rushed or fearful decisions.`,
+      nextMove: `Review your Page 3 Master Matrimonial Verdict and highlight your primary action window.`,
+      authorityLine: `CLASSICAL AUTHORITY: BRIHAT PARASHARA HORA SHASTRA · CALIBRATED FOR ${lagnaRashi.toUpperCase()} ASCENDANT`,
+    })}
   </div>
   ${footerRail("Epistle of the Jyotishi", 2)}
 </section>
@@ -1156,9 +1189,9 @@ body {
 <!-- PAGE 3: MASTER MATRIMONIAL VERDICT UPFRONT -->
 <section class="page">
   ${headerRail("EXECUTIVE VERDICT: MARRIAGE TIMING & CERTAINTY")}
-  <div>
+  <div class="page-content">
     <h2 class="display-l" style="margin-bottom:6px;">The Master Matrimonial Verdict</h2>
-    <p class="body-text" style="margin-bottom:18px;">Direct Shastric timing verdict for ${escapeHtml(subjectName)} (${seventhSign} 7th house · ${activeDasha}-${activeAntar} dasha).</p>
+    <p class="body-text" style="margin-bottom:12px;">Direct Shastric timing verdict for ${escapeHtml(subjectName)} (${seventhSign} 7th house · ${activeDasha}-${activeAntar} dasha).</p>
 
     <!-- Master Verdict Box -->
     <div style="background:var(--surface-card);border:2px solid var(--border-gold-strong);border-radius:10px;padding:20px;margin-bottom:18px;">
@@ -1193,6 +1226,13 @@ body {
       <div class="matrix-item"><span class="kicker">UNION MATURITY</span><div class="val">${typeof seekerAge === "number" && seekerAge >= 28 ? `Post Age ${seekerAge}` : "Post 28th Year"}</div></div>
       <div class="matrix-item"><span class="kicker">OBSTACLE FACTOR</span><div class="val">${obstacleFactor}</div></div>
     </div>
+
+    ${renderBottomActionCard({
+      doItem: `Prioritize sincere introductions within ${primaryWindowLabel} along your ${partnerDirection}.`,
+      avoidItem: `Delaying promising matches over minor surface preferences while ${activeAntar} supports union.`,
+      nextMove: `Share your readiness openly with key elders aligned with your ${seventhSign} values.`,
+      authorityLine: `CLASSICAL AUTHORITY: GOCHAR & VIMSHOTTARI SYNTHESIS · ${overallAlignmentPct}% SHASTRIC ALIGNMENT`,
+    })}
   </div>
   ${footerRail("Master Matrimonial Verdict", 3)}
 </section>
@@ -1200,9 +1240,20 @@ body {
 <!-- PAGE 4: PAST 3-YEAR VALIDATION POST-MORTEM -->
 <section class="page">
   ${headerRail(`CHAPTER 1: PAST 3-YEAR VALIDATION (${pastRangeLabel})`)}
-  <div>
+  <div class="page-content">
     <h2 class="display-l" style="margin-bottom:6px;">Why Delays Occurred: ${nowYear - 3}&ndash;${nowYear} Post-Mortem</h2>
-    <p class="body-text" style="margin-bottom:16px;">Audit of recent relationship friction across ${escapeHtml(subjectName)}'s ${saturnRashi} Saturn (House ${saturnHouse}) and ${seventhSign} 7th house.</p>
+    <p class="body-text" style="margin-bottom:12px;">Audit of recent relationship friction across ${escapeHtml(subjectName)}'s ${saturnRashi} Saturn (House ${saturnHouse}) and ${seventhSign} 7th house.</p>
+
+    ${renderTopSutraStrip({
+      sanskrit: "शनैश्चरो विलम्बं च स्थैर्यं च ददाति वै ॥",
+      quote: "Saturn delays only to test maturity and filter out temporary alliances before lasting commitment.",
+      source: "Phaladeepika · Shani Gochar",
+      anchors: [
+        { label: "SATURN POSITION", value: `${saturnRashi} (House ${saturnHouse})` },
+        { label: "NODAL AXIS", value: `H${rahuHouse} / H${ketuHouse}` },
+        { label: "ACTIVE SHIFT", value: `${activeDasha}–${activeAntar}` },
+      ],
+    })}
 
     <div class="luxury-card" style="margin-bottom:14px;">
       <div class="card-title">✦ SATURN (${saturnRashi.toUpperCase()} · HOUSE ${saturnHouse}): RESTRICTIVE PRUNING PHASE</div>
@@ -1233,6 +1284,13 @@ body {
         As Saturn and Rahu conclude their restrictive transits and you enter the intellectual, communicative grace of <strong>${activeDasha} &ndash; ${activeAntar} (${activeAntarSanskrit})</strong>, the celestial friction is fully lifting. The upcoming planetary period acts as an open runway rather than an uphill climb.
       </p>
     </div>
+
+    ${renderBottomActionCard({
+      doItem: `Use your hard-earned emotional clarity from ${recentNodalLabel} to spot authentic family alignment early.`,
+      avoidItem: `Carrying past disappointment into fresh conversations during ${activeAntar} Antardasha.`,
+      nextMove: `Release old unresolved relationship loops—treat this cycle as a clean karmic slate.`,
+      authorityLine: `CLASSICAL AUTHORITY: SHANI & RAHU-KETU TRANSIT AUDIT · ${escapeHtml(subjectName).toUpperCase()}`,
+    })}
   </div>
   ${footerRail("Past Validation Post-Mortem", 4)}
 </section>
@@ -1240,9 +1298,9 @@ body {
 <!-- PAGE 5: D-1 NATAL STAR MAP (7TH HOUSE & VENUS) -->
 <section class="page">
   ${headerRail("CHAPTER 2: NATAL 7TH HOUSE & VENUS MATRIX")}
-  <div>
+  <div class="page-content">
     <h2 class="display-l" style="margin-bottom:6px;">Natal Star Map: The 7th House Axis</h2>
-    <p class="body-text" style="margin-bottom:14px;">${escapeHtml(subjectName)}'s ${lagnaRashi} blueprint spotlighting the 7th house (${seventhSign}, Lord ${seventhLord}) and Venus (${venusRashi}, House ${venusHouse}).</p>
+    <p class="body-text" style="margin-bottom:12px;">${escapeHtml(subjectName)}'s ${lagnaRashi} blueprint spotlighting the 7th house (${seventhSign}, Lord ${seventhLord}) and Venus (${venusRashi}, House ${venusHouse}).</p>
 
     <div style="display:flex;gap:18px;align-items:flex-start;margin-bottom:14px;">
       <div style="flex-shrink:0;">
@@ -1266,6 +1324,13 @@ body {
         </div>
       </div>
     </div>
+
+    ${renderBottomActionCard({
+      doItem: `Honor ${venusRashi} Venus reciprocity—cultivate warmth, aesthetic calm, and honest expectations.`,
+      avoidItem: `Ignoring ${seventhLord} communication rhythms during stressful work weeks.`,
+      nextMove: `Note how Jupiter in House ${jupiterHouse} protects your decisions whenever minor disagreements arise.`,
+      authorityLine: `CLASSICAL AUTHORITY: D-1 RASHI KUNDLI · ${lagnaRashi.toUpperCase()} ASCENDANT & ${seventhSign.toUpperCase()} 7TH BHAVA`,
+    })}
   </div>
   ${footerRail("Natal 7th House Axis", 5)}
 </section>
@@ -1273,9 +1338,9 @@ body {
 <!-- PAGE 6: D-9 NAVAMSHA SOUL HARMONY (TRUE NAVAMSHA CHART) -->
 <section class="page">
   ${headerRail("CHAPTER 3: D-9 NAVAMSHA SOUL HARMONY")}
-  <div>
+  <div class="page-content">
     <h2 class="display-l" style="margin-bottom:6px;">D-9 Navamsha: The True Soul Partner Mirror</h2>
-    <p class="body-text" style="margin-bottom:14px;">In Brihat Parashara Hora Shastra, D-1 is the tree, but D-9 is the sweet fruit. Navamsha evaluates real character and married life after 28.</p>
+    <p class="body-text" style="margin-bottom:12px;">In Brihat Parashara Hora Shastra, D-1 is the tree, but D-9 is the sweet fruit. Navamsha evaluates real character and married life after 28.</p>
 
     <div style="display:flex;gap:18px;align-items:flex-start;margin-bottom:14px;">
       <div style="flex-shrink:0;">
@@ -1299,6 +1364,13 @@ body {
         </div>
       </div>
     </div>
+
+    ${renderBottomActionCard({
+      doItem: `Build shared daily routines anchored in your ${d9Lagna} Navamsha (${d9LagnaLord}) harmony.`,
+      avoidItem: `Judging marital potential solely on D-1 planetary counts without checking D-9 dignity.`,
+      nextMove: `Align long-term domestic goals around mutual respect and ${d9LagnaLord} communication.`,
+      authorityLine: `CLASSICAL AUTHORITY: D-9 NAVAMSHA SHASTRA · ${d9Lagna.toUpperCase()} NAVAMSHA LAGNA`,
+    })}
   </div>
   ${footerRail("D-9 Navamsha Mirror", 6)}
 </section>
@@ -1306,9 +1378,20 @@ body {
 <!-- PAGE 7: THE PARTNER ARCHETYPE (DARAKARAKA & UPAPADA) -->
 <section class="page">
   ${headerRail("CHAPTER 4: PARTNER ARCHETYPE & PROFESSION")}
-  <div>
+  <div class="page-content">
     <h2 class="display-l" style="margin-bottom:6px;">Your Spouse's Archetype & Circumstance of Meeting</h2>
-    <p class="body-text" style="margin-bottom:16px;">Jaimini Sutras decode the specific personality, career orientation, and meeting circumstances of your life companion via <em>Darakaraka</em> (Spouse Significator) and <em>Upapada Lagna</em>.</p>
+    <p class="body-text" style="margin-bottom:12px;">Jaimini Sutras decode the specific personality, career orientation, and meeting circumstances of your life companion via <em>Darakaraka</em> (Spouse Significator) and <em>Upapada Lagna</em>.</p>
+
+    ${renderTopSutraStrip({
+      sanskrit: "दारकारकः कलत्रस्य स्वभावम् दर्शयेत् ॥",
+      quote: "The planet with the lowest degree reveals the true soul temperament of the life partner.",
+      source: "Jaimini Upadesha Sutras",
+      anchors: [
+        { label: "DARAKARAKA", value: `${darakaraka.planet} (${darakaraka.sign})` },
+        { label: "SPHERE", value: dkProfile.sphere },
+        { label: "ACTIVE DASHA", value: `${activeDasha}–${activeAntar}` },
+      ],
+    })}
 
     <div class="luxury-card" style="margin-bottom:12px;">
       <div class="card-title">✦ DARAKARAKA PROFILE: ${darakaraka.planet.toUpperCase()} IN ${darakaraka.sign.toUpperCase()} (${darakaraka.degreeInSign.toFixed(2)}°)</div>
@@ -1338,6 +1421,13 @@ body {
         ${karakaGridHtml}
       </div>
     </div>
+
+    ${renderBottomActionCard({
+      doItem: `Prioritize introductions via ${lagnaRashi}-aligned work circles honoring ${darakaraka.planet} integrity.`,
+      avoidItem: `Overlooking quiet, grounded companions (${dkProfile.temp}) in favor of surface glamour.`,
+      nextMove: `List 3 core values aligned with ${darakaraka.planet} in ${darakaraka.sign} before your next meeting.`,
+      authorityLine: `CLASSICAL AUTHORITY: JAIMINI UPADESHA SUTRAS · DARAKARAKA ${darakaraka.planet.toUpperCase()}`,
+    })}
   </div>
   ${footerRail("Partner Archetype & Darakaraka", 7)}
 </section>
@@ -1345,9 +1435,9 @@ body {
 <!-- PAGE 8: FAMILY LINEAGE & IN-LAWS (D-7 SAPTAMSHA) -->
 <section class="page">
   ${headerRail("CHAPTER 5: IN-LAWS & FAMILY LINEAGE (D-7)")}
-  <div>
+  <div class="page-content">
     <h2 class="display-l" style="margin-bottom:6px;">In-Law Dynamics & Generational Lineage</h2>
-    <p class="body-text" style="margin-bottom:16px;">Audit of the 2nd house from Upapada and D-7 Saptamsha for ${escapeHtml(subjectName)}'s ${seventhSign} (${seventhLord}) alliance.</p>
+    <p class="body-text" style="margin-bottom:12px;">Audit of the 2nd house from Upapada and D-7 Saptamsha for ${escapeHtml(subjectName)}'s ${seventhSign} (${seventhLord}) alliance.</p>
 
     <div class="matrix-grid" style="grid-template-columns:repeat(2, 1fr);gap:12px;margin-bottom:16px;">
       <div class="luxury-card">
@@ -1383,6 +1473,13 @@ body {
         </div>
       </div>
     </div>
+
+    ${renderBottomActionCard({
+      doItem: `Respect family traditions and maintain transparent dialogue with elders across ${d7Lagna} D-7 cycles.`,
+      avoidItem: `Allowing extended-family financial comparisons to create silent pressure early in marriage.`,
+      nextMove: `Establish shared family financial boundaries rooted in ${fifthLord} and ${seventhLord} harmony.`,
+      authorityLine: `CLASSICAL AUTHORITY: D-7 SAPTAMSHA SHASTRA · ${fifthSign.toUpperCase()} 5TH BHAVA`,
+    })}
   </div>
   ${footerRail("In-Laws & Lineage Karma", 8)}
 </section>
@@ -1390,9 +1487,9 @@ body {
 <!-- PAGE 9: MANGAL DOSHA AUDIT & SHASTRIC TRUTH -->
 <section class="page">
   ${headerRail("CHAPTER 6: MANGAL DOSHA BUSTING & TRUTH")}
-  <div>
+  <div class="page-content">
     <h2 class="display-l" style="margin-bottom:6px;">Mangal Dosha: Fear-Busting Shastric Audit</h2>
-    <p class="body-text" style="margin-bottom:16px;">Shastric Manglik audit for ${escapeHtml(subjectName)}'s Mars (${marsRashi}, House ${marsHouse}) applying all classical BPHS cancellation rules.</p>
+    <p class="body-text" style="margin-bottom:12px;">Shastric Manglik audit for ${escapeHtml(subjectName)}'s Mars (${marsRashi}, House ${marsHouse}) applying all classical BPHS cancellation rules.</p>
 
     <div style="background:${isMangalNeutralized ? "rgba(16,185,129,0.14)" : "rgba(244,63,94,0.14)"};border:2px solid ${isMangalNeutralized ? "var(--emerald)" : "var(--rose)"};border-radius:10px;padding:18px;margin-bottom:16px;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
@@ -1433,6 +1530,13 @@ body {
       <span class="kicker" style="display:block;margin-bottom:3px;">✦ BPHS CHAPTER 21 CANCELLATION SUTRA</span>
       "When benefic dispositors (${seventhLord}, ${jupiterRashi} Guru) or mature Saturn stabilize the 7th axis, raw Bhava ${marsHouse} Martian heat transforms into enduring household protection."
     </div>
+
+    ${renderBottomActionCard({
+      doItem: `Channel Bhava ${marsHouse} Mars energy into morning physical exercise and honest boundary clarity.`,
+      avoidItem: `Spending money on fear-driven commercial Dosha rituals when BPHS confirms natural stability.`,
+      nextMove: `Replace Mars fear with structured 20-minute physical movement before tough talks.`,
+      authorityLine: `CLASSICAL AUTHORITY: BPHS MANGAL BHAUM DOSHA PARIHARA · ${marsRashi.toUpperCase()} MARS`,
+    })}
   </div>
   ${footerRail("Mangal Dosha Shastric Audit", 9)}
 </section>
@@ -1538,9 +1642,9 @@ ${radarPagesHtml}
 <!-- PAGE 18: SHADBALA SIX-FOLD STRENGTH FOR RELATIONSHIPS -->
 <section class="page">
   ${headerRail("CHAPTER 9: SHADBALA RELATIONSHIP VECTORS")}
-  <div>
+  <div class="page-content">
     <h2 class="display-l" style="margin-bottom:6px;">Shadbala: Planetary Potency in Relationships</h2>
-    <p class="body-text" style="margin-bottom:16px;"><em>Shadbala</em> (Six-Fold Potency) for ${escapeHtml(subjectName)} measures whether relationship significators possess true classical strength.</p>
+    <p class="body-text" style="margin-bottom:12px;"><em>Shadbala</em> (Six-Fold Potency) for ${escapeHtml(subjectName)} measures whether relationship significators possess true classical strength.</p>
 
     <div class="matrix-grid" style="grid-template-columns:repeat(2, 1fr);gap:12px;margin-bottom:14px;">
       <div class="luxury-card">
@@ -1569,6 +1673,13 @@ ${radarPagesHtml}
       <span class="kicker" style="display:block;margin-bottom:3px;">✦ COMPOSITE RELATIONSHIP POTENCY INDEX (${shadbalaAvg.toFixed(1)} RUPAS AVG)</span>
       Combining Venus (${sbMap.Venus}R) and Jupiter (${sbMap.Jupiter}R) yields an equilibrium of ${shadbalaAvg.toFixed(1)} Rupas—confirming that your ${seventhSign} partnership thrives when wisdom (Guru) and affection (Shukra) work together.
     </div>
+
+    ${renderBottomActionCard({
+      doItem: `Lean on your strongest relationship pillar (${Number(sbMap.Jupiter) >= Number(sbMap.Venus) ? "Jupiter wisdom" : "Venus harmony"}) during negotiations.`,
+      avoidItem: `Forcing emotional decisions when Moon stamina (${sbMap.Moon}R) feels drained late at night.`,
+      nextMove: `Schedule key family talks during morning daylight hours when ${seventhLord} clarity peaks.`,
+      authorityLine: `CLASSICAL AUTHORITY: SHADBALA SIX-FOLD POTENCY · COMPOSITE ${shadbalaAvg.toFixed(1)} RUPAS`,
+    })}
   </div>
   ${footerRail("Shadbala Relationship Vectors", 18)}
 </section>
@@ -1576,9 +1687,20 @@ ${radarPagesHtml}
 <!-- PAGE 19: DOUBLE-TRANSIT MARRIAGE TIMING FILTER -->
 <section class="page">
   ${headerRail("CHAPTER 10: DOUBLE-TRANSIT GOCHAR SANCTION")}
-  <div>
+  <div class="page-content">
     <h2 class="display-l" style="margin-bottom:6px;">Jupiter & Saturn Dual-Filter Marriage Sanction</h2>
-    <p class="body-text" style="margin-bottom:16px;">The unwritten law of Brihat Parashara: A marriage only precipitates when both Saturn (Time Keeper) and Jupiter (Divine Grace) sanction the 7th house simultaneously through <em>Gochar</em> (Transits).</p>
+    <p class="body-text" style="margin-bottom:12px;">The unwritten law of Brihat Parashara: A marriage only precipitates when both Saturn (Time Keeper) and Jupiter (Divine Grace) sanction the 7th house simultaneously through <em>Gochar</em> (Transits).</p>
+
+    ${renderTopSutraStrip({
+      sanskrit: "गुरुशनिसंयोगे सप्तमस्थे विवाहादिशुभं भवेत् ॥",
+      quote: "When Jupiter's grace and Saturn's discipline jointly aspect the 7th house, sacred marriage crystallizes.",
+      source: "K.N. Rao · Double-Transit Law",
+      anchors: [
+        { label: "JUPITER SANCTION", value: jupiterSanctionLabel },
+        { label: "SATURN SANCTION", value: "Solidifying" },
+        { label: "TIMING CERTAINTY", value: `Peak ${overallAlignmentPct}%` },
+      ],
+    })}
 
     <div class="luxury-card" style="margin-bottom:14px;">
       <div class="card-title">1. JUPITER (GURU) SANCTIONING TRANSIT</div>
@@ -1605,6 +1727,13 @@ ${radarPagesHtml}
       <span class="kicker" style="display:block;margin-bottom:3px;">✦ GOCHAR SYNCHRONIZATION NOTE FOR ${escapeHtml(subjectName).toUpperCase()}</span>
       Because your active <strong>${activeDasha} &ndash; ${activeAntar}</strong> period already links natal ${seventhLord} (${seventhSign}) and ${d9LagnaLord} (D-9), dual Jupiter-Saturn aspect triggers real-world introductions and family formalization rather than empty conversations.
     </div>
+
+    ${renderBottomActionCard({
+      doItem: `Take decisive steps toward family formalization inside ${primaryWindowLabel}.`,
+      avoidItem: `Waiting passively for perfection while dual Jupiter-Saturn sanction is actively open.`,
+      nextMove: `Bookmark ${topActionDatesStr} for milestone family conversations.`,
+      authorityLine: `CLASSICAL AUTHORITY: BRIHAT PARASHARA GOCHAR · ${activeDasha.toUpperCase()}–${activeAntar.toUpperCase()}`,
+    })}
   </div>
   ${footerRail("Double-Transit Marriage Sanction", 19)}
 </section>
@@ -1612,9 +1741,20 @@ ${radarPagesHtml}
 <!-- PAGE 20: RAHU-KETU KARMIC RELATIONSHIP AXIS (DYNAMICALLY TAILORED) -->
 <section class="page">
   ${headerRail("CHAPTER 11: RAHU-KETU RELATIONSHIP LESSONS")}
-  <div>
+  <div class="page-content">
     <h2 class="display-l" style="margin-bottom:6px;">The Lunar Nodes: Soulmate vs Karmic Debt</h2>
-    <p class="body-text" style="margin-bottom:16px;">Rahu represents incarnational hunger; Ketu represents past-life mastery and spiritual detachment. Understanding their actual house axis prevents recurring romantic loops.</p>
+    <p class="body-text" style="margin-bottom:12px;">Rahu represents incarnational hunger; Ketu represents past-life mastery and spiritual detachment. Understanding their actual house axis prevents recurring romantic loops.</p>
+
+    ${renderTopSutraStrip({
+      sanskrit: "राहुः कामं च मोहं च केतुर्मोक्षं प्रयच्छति ॥",
+      quote: "Rahu reveals where desire seeks experience; Ketu shows where detachment unlocks wisdom.",
+      source: "Phaladeepika · Nodal Axis",
+      anchors: [
+        { label: "RAHU AXIS", value: `Bhava ${rahuHouse} (${rahuRashi})` },
+        { label: "KETU AXIS", value: `Bhava ${ketuHouse} (${ketuRashi})` },
+        { label: "LIBERATION KEY", value: "Radical Honesty" },
+      ],
+    })}
 
     <div class="luxury-card" style="margin-bottom:14px;">
       <div class="card-title">✦ RAHU IN HOUSE ${rahuHouse} (${rahuRashi}): ${rahuThemeTitle}</div>
@@ -1641,6 +1781,13 @@ ${radarPagesHtml}
       <span class="kicker" style="display:block;margin-bottom:3px;">✦ NODAL BALANCING RITUAL (BHAVA ${rahuHouse} / BHAVA ${ketuHouse})</span>
       Practice weekly 10-minute silent clarity checks before reacting to assumptions—transforming Rahu's Bhava ${rahuHouse} ambition into constructive growth while honoring Ketu's Bhava ${ketuHouse} wisdom.
     </div>
+
+    ${renderBottomActionCard({
+      doItem: `Communicate financial, domestic, and emotional expectations directly to disarm Bhava ${rahuHouse} Rahu illusions.`,
+      avoidItem: `Withdrawing abruptly into silence during conflict (Bhava ${ketuHouse} Ketu reflex).`,
+      nextMove: `Before any serious commitment, verify clarity on lifestyle, family roles, and long-term values.`,
+      authorityLine: `CLASSICAL AUTHORITY: NODAL KARMIC AXIS · BHAVA ${rahuHouse} RAHU / BHAVA ${ketuHouse} KETU`,
+    })}
   </div>
   ${footerRail("Rahu-Ketu Karmic Axis", 20)}
 </section>

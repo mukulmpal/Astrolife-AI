@@ -995,3 +995,66 @@ export function renderDynamicRollingMonthRadar(
     })
     .join("");
 }
+
+export interface TopSutraStripOptions {
+  sanskrit?: string;
+  quote: string;
+  source: string;
+  anchors: Array<{ label: string; value: string }>;
+}
+
+export function renderTopSutraStrip(opts: TopSutraStripOptions): string {
+  const anchorBoxes = opts.anchors.slice(0, 3).map((a) => `
+    <div style="background:var(--surface, rgba(255,255,255,0.03));border:1px solid var(--border-gold, rgba(201,169,97,0.28));border-radius:6px;padding:7px 10px;text-align:center;">
+      <div style="font-family:'JetBrains Mono',monospace;font-size:8px;letter-spacing:0.12em;text-transform:uppercase;color:var(--gold, #C9A961);margin-bottom:2px;">${escapeHtml(a.label)}</div>
+      <div style="font-size:11.5px;font-weight:700;color:var(--ivory, #F7F3E9);">${escapeHtml(a.value)}</div>
+    </div>
+  `).join("");
+
+  return `
+    <div style="margin-bottom:12px;">
+      <div style="border-left:3px solid var(--gold-bright, #E5C985);background:var(--surface-elevated, rgba(201,169,97,0.06));padding:8px 12px;border-radius:0 6px 6px 0;margin-bottom:9px;">
+        ${opts.sanskrit ? `<div class="devanagari-safe" style="font-size:12.5px;color:var(--gold-bright, #E5C985);margin-bottom:2px;letter-spacing:0 !important;">${escapeHtml(opts.sanskrit)}</div>` : ""}
+        <div style="font-family:'Cormorant Garamond',serif;font-style:italic;font-size:12.5px;color:var(--ivory-dim, #D4CEBF);line-height:1.4;">
+          &ldquo;${escapeHtml(opts.quote)}&rdquo; <span style="font-style:normal;font-size:9.5px;color:var(--gold, #C9A961);">&mdash; ${escapeHtml(opts.source)}</span>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
+        ${anchorBoxes}
+      </div>
+    </div>
+  `;
+}
+
+export interface BottomActionCardOptions {
+  doItem: string;
+  avoidItem: string;
+  nextMove: string;
+  authorityLine: string;
+}
+
+export function renderBottomActionCard(opts: BottomActionCardOptions): string {
+  return `
+    <div style="margin-top:auto;padding-top:10px;">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+        <div style="background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.35);border-radius:6px;padding:7px 10px;">
+          <div style="font-family:'Cinzel',serif;font-size:9px;font-weight:700;letter-spacing:0.1em;color:#34D399;margin-bottom:3px;">✓ FAVOR &amp; ALIGN</div>
+          <div style="font-size:10.5px;color:var(--ivory-dim, #D4CEBF);line-height:1.4;">${escapeHtml(opts.doItem)}</div>
+        </div>
+        <div style="background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.35);border-radius:6px;padding:7px 10px;">
+          <div style="font-family:'Cinzel',serif;font-size:9px;font-weight:700;letter-spacing:0.1em;color:#F87171;margin-bottom:3px;">✕ AVOID &amp; GUARD</div>
+          <div style="font-size:10.5px;color:var(--ivory-dim, #D4CEBF);line-height:1.4;">${escapeHtml(opts.avoidItem)}</div>
+        </div>
+      </div>
+
+      <div style="background:var(--surface-elevated, rgba(201,169,97,0.08));border:1px solid var(--border-gold-strong, rgba(201,169,97,0.55));border-radius:6px;padding:7px 12px;margin-bottom:6px;">
+        <span style="font-family:'JetBrains Mono',monospace;font-size:8.5px;font-weight:700;letter-spacing:0.12em;color:var(--gold-bright, #E5C985);text-transform:uppercase;">✦ NEXT MOVE THIS WEEK: </span>
+        <span style="font-size:10.8px;color:var(--ivory, #F7F3E9);">${escapeHtml(opts.nextMove)}</span>
+      </div>
+
+      <div style="text-align:center;font-family:'JetBrains Mono',monospace;font-size:8px;letter-spacing:0.1em;color:var(--ivory-mute, #8E95A5);padding:4px 8px;border-top:1px dashed var(--border-gold, rgba(201,169,97,0.25));">
+        ${escapeHtml(opts.authorityLine)}
+      </div>
+    </div>
+  `;
+}
