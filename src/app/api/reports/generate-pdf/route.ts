@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
+import puppeteer from "puppeteer-core";
+import chromium from "@sparticuz/chromium";
 import { generateUnifiedPdf } from "@/lib/report/unified-pdf-service";
 import { generatePackageDossierHTML } from "@/lib/report/package-dossier-html-generator";
 import { resolveGender } from "@/lib/report/dossier-shared-helpers";
@@ -142,12 +144,10 @@ export async function POST(request: NextRequest) {
     if (isAdminOnly) {
       try {
         const html = generatePackageDossierHTML(chart, dossierOptions);
-        const puppeteer = (await import("puppeteer-core")).default;
         const isMac = process.platform === "darwin";
         let executablePath = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
         let args = ["--no-sandbox", "--disable-setuid-sandbox"];
         if (!isMac) {
-          const chromium = (await import("@sparticuz/chromium")).default;
           chromium.setGraphicsMode = false;
           executablePath = await chromium.executablePath();
           args = chromium.args;
