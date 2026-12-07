@@ -43,6 +43,7 @@ import {
   PLANET_WEEKDAYS,
   escapeHtml,
   getPlanetLon,
+  applyLuxuryPageFillAndSutras,
   formatDMS,
   getHouseFromLagna,
   getSignFromHouse,
@@ -135,7 +136,7 @@ export function generatePackageDossierHTML(
     rawReportId === "special_lagnas_single" ||
     rawReportId === "numerology_single"
   ) {
-    return generateRajaYogaWealthDossierHTML(chart, options);
+    return applyLuxuryPageFillAndSutras(generateRajaYogaWealthDossierHTML(chart, options), chart, "wealth", [1, 5, 24]);
   }
   if (
     rawReportId === "pkg_bio_remedies" ||
@@ -144,7 +145,7 @@ export function generatePackageDossierHTML(
     rawReportId === "astro_tattoo_single" ||
     rawReportId === "astro_sound"
   ) {
-    return generateBioVedicRemediesDossierHTML(chart, options);
+    return applyLuxuryPageFillAndSutras(generateBioVedicRemediesDossierHTML(chart, options), chart, "remedies", [1, 4, 9, 24]);
   }
   if (
     rawReportId === "pkg_space_destiny" ||
@@ -152,20 +153,20 @@ export function generatePackageDossierHTML(
     rawReportId === "palmistry_scan" ||
     rawReportId === "btr_mathematical"
   ) {
-    return generateSpaceDestinyDossierHTML(chart, options);
+    return applyLuxuryPageFillAndSutras(generateSpaceDestinyDossierHTML(chart, options), chart, "space", [1, 3, 24]);
   }
   if (
     rawReportId === "pkg_stock_trading" ||
     rawReportId === "sarvatobhadra_single" ||
     rawReportId === "ashtakavarga_bindus_single"
   ) {
-    return generateStockTradingDossierHTML(chart, options);
+    return applyLuxuryPageFillAndSutras(generateStockTradingDossierHTML(chart, options), chart, "trading", [1, 3, 11, 13, 24]);
   }
   if (
     rawReportId === "pkg_jaimini_soul" ||
     rawReportId === "atmakaraka_soul_single"
   ) {
-    return generateJaiminiSoulDossierHTML(chart, options);
+    return applyLuxuryPageFillAndSutras(generateJaiminiSoulDossierHTML(chart, options), chart, "jaimini", [1, 24]);
   }
   if (
     rawReportId === "pkg_ayurvedic_medical" ||
@@ -186,7 +187,7 @@ export function generatePackageDossierHTML(
     rawReportId === "navtara_dasha_single" ||
     rawReportId === "yearly_gochar"
   ) {
-    return generateDestinyCurveDossierHTML(chart, options);
+    return applyLuxuryPageFillAndSutras(generateDestinyCurveDossierHTML(chart, options), chart, "destiny", [1, 5, 24]);
   }
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -213,7 +214,7 @@ export function generatePackageDossierHTML(
     reportId.includes("yogas") ||
     reportId.includes("numerology")
   ) {
-    return generateRajaYogaWealthDossierHTML(chart, options);
+    return applyLuxuryPageFillAndSutras(generateRajaYogaWealthDossierHTML(chart, options), chart, "wealth", [1, 5, 24]);
   }
 
   // 3. Bio-Vedic Protection & Remedial Vault (Dossier III)
@@ -231,7 +232,7 @@ export function generatePackageDossierHTML(
     reportId.includes("yantra") ||
     reportId.includes("sound")
   ) {
-    return generateBioVedicRemediesDossierHTML(chart, options);
+    return applyLuxuryPageFillAndSutras(generateBioVedicRemediesDossierHTML(chart, options), chart, "remedies", [1, 4, 9, 24]);
   }
 
   // 4. Space Energy, Vastu, Palmistry & BTR (Dossier IV)
@@ -246,7 +247,7 @@ export function generatePackageDossierHTML(
       reportId.includes("samudrika")
     )
   ) {
-    return generateSpaceDestinyDossierHTML(chart, options);
+    return applyLuxuryPageFillAndSutras(generateSpaceDestinyDossierHTML(chart, options), chart, "space", [1, 3, 24]);
   }
 
   // 5. Stock Market, Speculation & Sarvatobhadra (Dossier V)
@@ -260,7 +261,7 @@ export function generatePackageDossierHTML(
     reportId.includes("ashtakavarga") ||
     reportId.includes("bindu")
   ) {
-    return generateStockTradingDossierHTML(chart, options);
+    return applyLuxuryPageFillAndSutras(generateStockTradingDossierHTML(chart, options), chart, "trading", [1, 3, 11, 13, 24]);
   }
 
   // 6. Jaimini Soul Blueprint & Karakamsa (Dossier VI)
@@ -272,7 +273,7 @@ export function generatePackageDossierHTML(
     reportId.includes("karaka") ||
     reportId.includes("atmakaraka")
   ) {
-    return generateJaiminiSoulDossierHTML(chart, options);
+    return applyLuxuryPageFillAndSutras(generateJaiminiSoulDossierHTML(chart, options), chart, "jaimini", [1, 24]);
   }
 
   // 7. Ayurvedic Medical & Vitality Shield (Dossier VII)
@@ -312,7 +313,7 @@ export function generatePackageDossierHTML(
     reportId.includes("navtara") ||
     reportId.includes("gochar")
   ) {
-    return generateDestinyCurveDossierHTML(chart, options);
+    return applyLuxuryPageFillAndSutras(generateDestinyCurveDossierHTML(chart, options), chart, "destiny", [1, 5, 24]);
   }
 
   const subjectName = escapeHtml(options.customerName || chart.name || "Sacred Seeker");

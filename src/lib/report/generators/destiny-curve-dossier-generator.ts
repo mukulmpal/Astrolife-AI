@@ -134,11 +134,11 @@ function renderDestinyCurveSVG(
   currentScore: number
 ): string {
   const W = 720;
-  const H = 320;
+  const H = 250;
   const padL = 48;
   const padR = 24;
-  const padT = 38;
-  const padB = 44;
+  const padT = 34;
+  const padB = 34;
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
 
@@ -905,21 +905,21 @@ h1, h2, h3 { font-family: 'Cormorant Garamond', serif; font-weight: 700; color: 
 <!-- PAGE 5: MASTER VISUAL 90-YEAR DESTINY CURVE (HERO PAGE) -->
 <section class="page" style="justify-content: flex-start;">
   ${headerRail("MODULE IV: MASTER 90-YEAR LIFETIME DESTINY CURVE")}
-  <div style="margin-bottom: 12px;">
-    <h2 class="display-l" style="margin-bottom:4px;">The 90-Year Destiny Trajectory (Age 0 to 90)</h2>
-    <p class="body-text" style="font-size:11px; margin-bottom:12px;">
+  <div style="margin-bottom: 6px;">
+    <h2 class="display-l" style="margin-bottom:2px;">The 90-Year Destiny Trajectory (Age 0 to 90)</h2>
+    <p class="body-text" style="font-size:10.8px; margin-bottom:6px;">
       Visualizing your year-by-year 0–100% Shastric vitality score. Plotted from full Vimshottari Mahadasha sequences, 
       Navtara friction modifiers, and planetary dignities. Vertical bands indicate ruling Mahadashas.
     </p>
   </div>
 
   <!-- THE HERO SVG GRAPH -->
-  <div style="background:var(--bg-card); border:1.5px solid var(--border-gold-strong); border-radius:10px; padding:16px 14px 10px 14px; margin-bottom:16px; box-shadow:0 12px 36px rgba(0,0,0,0.4);">
+  <div style="background:var(--bg-card); border:1.5px solid var(--border-gold-strong); border-radius:10px; padding:10px 12px 6px 12px; margin-bottom:10px; box-shadow:0 12px 36px rgba(0,0,0,0.4);">
     ${destinySvg}
   </div>
 
   <!-- Detailed Analysis of the Visual Curve -->
-  <div class="matrix-grid" style="grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 10px;">
+  <div class="matrix-grid" style="grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 8px;">
     <div class="luxury-card" style="border-left: 3px solid var(--gold);">
       <div class="card-title">📍 CURRENT POSITION (AGE ${currentAge})</div>
       <div class="body-s" style="color:var(--gold-bright); font-weight:700; margin-bottom:4px;">Score: ${currentScore}% · ${currentDasha} Mahadasha</div>

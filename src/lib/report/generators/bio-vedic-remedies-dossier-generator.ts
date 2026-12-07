@@ -793,8 +793,8 @@ body {
     <h2 class="display-l" style="margin-bottom:4px;">D-1 Rashi Kundli &amp; Planetary Ledger</h2>
     <p class="body-text" style="margin-bottom:8px;">Moshier &amp; Parashari ephemeris coordinates for ${subjectName}'s ${lagnaRashi} chart (${moonRashi} Moon · ${activeDasha} Dasha).</p>
 
-    <div class="kundli-container" style="margin-bottom:8px;">
-      ${renderNorthIndianSvg(chart, undefined, lagnaNum, 260)}
+    <div class="kundli-container" style="margin-bottom:6px;">
+      ${renderNorthIndianSvg(chart, undefined, lagnaNum, 224)}
     </div>
 
     <table class="data-table">
@@ -1126,22 +1126,22 @@ ${tableRowsHtml}
 <section class="page">
   ${headerRail("PILLAR II: SOMATOTOPIC DOT THERAPY")}
   <div>
-    <h2 class="display-l" style="margin-bottom:6px;">Somatotopic Dot Therapy (बिंदु चिकित्सा)</h2>
-    <p class="body-text" style="margin-bottom:10px;">
+    <h2 class="display-l" style="margin-bottom:4px;">Somatotopic Dot Therapy (बिंदु चिकित्सा)</h2>
+    <p class="body-text" style="margin-bottom:6px;font-size:11.5px;">
       Under Kalapurusha Somatotopic anatomy, ${subjectName}'s ${lagnaRashi} body map aligns the 12 Zodiac rashis to targeted reflex points ruled by ${lagnaLord}.
     </p>
 
-    <div class="luxury-card" style="margin-bottom:10px;border:1.5px solid var(--border-gold-strong);">
-      <div class="card-title" style="color:var(--gold-bright);font-size:11.5px;font-family:'Cinzel',serif;">
+    <div class="luxury-card" style="margin-bottom:6px;padding:8px 12px;border:1.5px solid var(--border-gold-strong);">
+      <div class="card-title" style="color:var(--gold-bright);font-size:11px;font-family:'Cinzel',serif;">
         ✦ HOW BIOMETRIC DOT THERAPY DEFLECTS MALEFIC HIT ENERGIES
       </div>
-      <p class="body-text" style="font-size:11.8px;margin-top:4px;">
+      <p class="body-text" style="font-size:11px;margin-top:3px;line-height:1.4;">
         Where structural Vastu changes in a home are impractical, external 90°/180° strikes against ${lagnaRashi} or ${moonRashi} are buffered on skin reflex zones using ${lagnaLord}-compatible ghee, white sandalwood, or saffron to shift local bio-conductance.
       </p>
     </div>
 
     <!-- Kalapurusha Table -->
-    <table class="data-table" style="margin-bottom:10px;">
+    <table class="data-table" style="margin-bottom:6px;font-size:10px;line-height:1.25;">
       <thead>
         <tr>
           <th>Zodiac Sign</th>
@@ -1226,7 +1226,7 @@ ${tableRowsHtml}
       </tbody>
     </table>
 
-    <div class="luxury-card" style="background:var(--surface-elevated);font-size:11.2px;">
+    <div class="luxury-card" style="background:var(--surface-elevated);font-size:10.8px;padding:8px 12px;">
       <strong style="color:var(--gold-bright);">Lateralization Rule (${subjectName}):</strong> Apply somatotopic dots on the <strong>${latGender.side}</strong> (${latGender.sanskritTerm}) via ${latGender.channel}.
     </div>
   </div>
