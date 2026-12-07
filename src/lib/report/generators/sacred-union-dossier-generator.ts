@@ -1541,7 +1541,7 @@ body {
     <div class="luxury-card">
       <div class="card-title">✦ SACRED BEAD COMBINATION: ${sacredBeads}</div>
       <p class="body-text">
-        <strong>2-Mukhi (Ardhanareshwara):</strong> Harmonizes ${moonRashi} Moon emotions with ${seventhSign} partnership flow.<br/>
+        <strong>Primary Bead (${sacredBeads}):</strong> Harmonizes ${moonRashi} Moon emotions with ${seventhSign} (${seventhLord}) partnership flow.<br/>
         <strong>7-Mukhi (Mahalakshmi):</strong> Supports ${escapeHtml(subjectName)}'s domestic prosperity across ${activeDasha}-${activeAntar} Dasha.
       </p>
       <div class="kicker" style="margin-top:10px;color:var(--gold);">WEAR ON PURE YELLOW OR RED SILK THREAD POST GAYATRI PURIFICATION.</div>
@@ -1619,11 +1619,11 @@ body {
         </div>
         <div>
           <span class="kicker">PRIMARY BIO-WEARABLE</span>
-          <div style="color:var(--ivory);font-weight:600;">Natural Opal / White Sapphire (Silver)</div>
+          <div style="color:var(--ivory);font-weight:600;">${primaryGem.name} (${primaryGem.metal})</div>
         </div>
         <div>
           <span class="kicker">SACRED BEAD PAIRING</span>
-          <div style="color:var(--ivory);font-weight:600;">2-Mukhi & 7-Mukhi Rudraksha</div>
+          <div style="color:var(--ivory);font-weight:600;">${sacredBeads}</div>
         </div>
         <div>
           <span class="kicker">CORE TRANSIT CATALYST</span>
