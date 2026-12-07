@@ -735,6 +735,63 @@ export function generateSacredUnionDossierHTML(
     `;
   }).join("");
 
+  const signElementToneMap: Record<string, string> = {
+    Aries: "Passionate", Leo: "Passionate", Sagittarius: "Passionate",
+    Taurus: "Grounded", Virgo: "Grounded", Capricorn: "Grounded",
+    Gemini: "Intellectual", Libra: "Intellectual", Aquarius: "Intellectual",
+    Cancer: "Emotional", Scorpio: "Emotional", Pisces: "Emotional",
+  };
+  const relationshipTone = signElementToneMap[seventhSign] || "Harmonious";
+  const obstacleFactor = isMangalNeutralized ? "Dissolving" : "Manageable";
+
+  const bedroomColorMap: Record<string, string> = {
+    Passionate: "Peach, Warm Gold, Ivory",
+    Grounded: "Beige, Sage, Warm Cream",
+    Intellectual: "Lavender, Cream, Silver",
+    Emotional: "Ivory, Pearl, Soft Aqua",
+  };
+  const bedroomColors = bedroomColorMap[relationshipTone] || "Ivory, Rose, Peach";
+
+  const beejMantraMap: Record<string, { title: string; devanagari: string; iast: string; phonetics: string; day: string; dana: string }> = {
+    Sun: { title: "1. SURYA (SUN) BEEJ MANTRA · 108× SUNDAY DAWN", devanagari: "ॐ ह्रां ह्रीं ह्रौं सः सूर्याय नमः ॥", iast: "Oṁ Hrāṁ Hrīṁ Hrauṁ Saḥ Sūryāya Namaḥ ॥", phonetics: "Om Hram Hreem Hraum Sah Suryaya Namaha", day: "Sundays", dana: "Offer wheat or jaggery on Sunday mornings and honor elders" },
+    Moon: { title: "1. CHANDRA (MOON) BEEJ MANTRA · 108× MONDAY DAWN", devanagari: "ॐ श्रां श्रीं श्रौं सः चन्द्रमसे नमः ॥", iast: "Oṁ Śrāṁ Śrīṁ Śrauṁ Saḥ Candramase Namaḥ ॥", phonetics: "Om Shram Shreem Shraum Sah Chandramase Namaha", day: "Mondays", dana: "Offer white rice or milk on Monday mornings and practice calm reflection" },
+    Mars: { title: "1. MANGAL (MARS) BEEJ MANTRA · 108× TUESDAY DAWN", devanagari: "ॐ क्रां क्रीं क्रौं सः भौमाय नमः ॥", iast: "Oṁ Krāṁ Krīṁ Krauṁ Saḥ Bhaumāya Namaḥ ॥", phonetics: "Om Kram Kreem Kraum Sah Bhaumaya Namaha", day: "Tuesdays", dana: "Offer red lentils (masoor) on Tuesday mornings and channel vitality into discipline" },
+    Mercury: { title: "1. BUDHA (MERCURY) BEEJ MANTRA · 108× WEDNESDAY DAWN", devanagari: "ॐ ब्रां ब्रीं ब्रौं सः बुधाय नमः ॥", iast: "Oṁ Brāṁ Brīṁ Brauṁ Saḥ Budhāya Namaḥ ॥", phonetics: "Om Bram Breem Braum Sah Budhaya Namaha", day: "Wednesdays", dana: "Offer green moong or support students on Wednesday mornings" },
+    Jupiter: { title: "1. GURU (JUPITER) BEEJ MANTRA · 108× THURSDAY DAWN", devanagari: "ॐ ग्रां ग्रीं ग्रौं सः गुरवे नमः ॥", iast: "Oṁ Grāṁ Grīṁ Grauṁ Saḥ Gurave Namaḥ ॥", phonetics: "Om Gram Greem Graum Sah Gurave Namaha", day: "Thursdays", dana: "Offer yellow chana dal or turmeric on Thursday mornings and respect mentors" },
+    Venus: { title: "1. SHUKRA (VENUS) BEEJ MANTRA · 108× FRIDAY DAWN", devanagari: "ॐ शुं शुक्राय नमः ॥", iast: "Oṁ Śuṁ Śukrāya Namaḥ ॥", phonetics: "Om Shum Shukraya Namaha", day: "Fridays", dana: "Offer white grains on Friday mornings and support girls' education" },
+    Saturn: { title: "1. SHANI (SATURN) BEEJ MANTRA · 108× SATURDAY DAWN", devanagari: "ॐ प्रां प्रीं प्रौं सः शनैश्चराय नमः ॥", iast: "Oṁ Prāṁ Prīṁ Prauṁ Saḥ Śanaiścarāya Namaḥ ॥", phonetics: "Om Pram Preem Praum Sah Shanaishcharaya Namaha", day: "Saturdays", dana: "Offer black sesame or mustard oil on Saturday evenings and serve workers" },
+  };
+  const primaryBeej = beejMantraMap[seventhLord] || beejMantraMap.Venus;
+
+  const rahuHouseDescMap: Record<number, string> = {
+    1: "Rahu in the 1st bhava amplifies magnetic individuality and strong personal desires. In marriage, balance self-expression with attentive listening to your partner.",
+    2: "Rahu in the 2nd bhava creates high ambition regarding financial security, family reputation, and lineage wealth. In marriage, the soul lesson is transparent communication regarding shared resources and avoiding reactive speech.",
+    3: "Rahu in the 3rd bhava energizes bold communication and restless curiosity. In relationships, channel this into shared adventures rather than sharp debates.",
+    4: "Rahu in the 4th bhava stirs deep longing for domestic security and emotional comfort. Cultivate a calm home sanctuary free from external comparison.",
+    5: "Rahu in the 5th bhava brings intense romantic idealism and creative passion. Anchor romance in steady, practical commitment.",
+    6: "Rahu in the 6th bhava gives resilience in overcoming obstacles. Keep daily routines cooperative so minor household friction never escalates.",
+    7: "Rahu in the 7th bhava draws unconventional or cross-cultural partnerships. Practice radical transparency and mutual equality.",
+    8: "Rahu in the 8th bhava deepens fascination with shared transformation and joint finances. Build trust through open financial and emotional honesty.",
+    9: "Rahu in the 9th bhava expands philosophical and cultural horizons. Respect differing traditions and build shared spiritual values.",
+    10: "Rahu in the 10th bhava drives high career ambition. Protect dedicated quality time for your spouse amid professional milestones.",
+    11: "Rahu in the 11th bhava expands social networks and shared aspirations. Align mutual goals with trusted, grounded friends.",
+    12: "Rahu in the 12th bhava heightens subconscious sensitivity and private longing. Maintain healthy sleep, solitude, and clear emotional boundaries.",
+  };
+  const ketuHouseDescMap: Record<number, string> = {
+    1: "Ketu in the 1st bhava confers natural humility and spiritual depth. Stay emotionally present rather than retreating into quiet detachment.",
+    2: "Ketu in the 2nd bhava detaches from superficial materialism. Express warmth verbally so your partner feels cherished.",
+    3: "Ketu in the 3rd bhava brings intuitive, concise communication. Share your inner thoughts openly rather than assuming your partner already knows.",
+    4: "Ketu in the 4th bhava seeks inner peace over outward show. Invest consciously in nurturing domestic warmth.",
+    5: "Ketu in the 5th bhava brings discerning, soulful affection. Allow playful spontaneity into your relationship.",
+    6: "Ketu in the 6th bhava dissolves petty grudges quickly. Maintain steady daily habits and health routines together.",
+    7: "Ketu in the 7th bhava seeks a spiritually aligned, authentic companion. Guard against sudden emotional withdrawal when expectations arise.",
+    8: "Ketu in the 8th bhava signifies past-life mastery of transformative and intuitive energies. Trust your partner completely and release chronic control.",
+    9: "Ketu in the 9th bhava brings deep intuitive wisdom. Balance personal philosophy with practical day-to-day partnership.",
+    10: "Ketu in the 10th bhava values meaningful work over empty status. Share your inner purpose openly with your spouse.",
+    11: "Ketu in the 11th bhava prefers a few authentic confidants over large crowds. Celebrate shared milestones together.",
+    12: "Ketu in the 12th bhava grants deep meditative peace. Ground spiritual solitude with consistent affection for your partner.",
+  };
+
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -1060,9 +1117,9 @@ body {
 
     <div class="matrix-grid">
       <div class="matrix-item"><span class="kicker">7TH HOUSE PROMISE</span><div class="val">${overallAlignmentPct >= 85 ? "Assured" : "Active"}</div></div>
-      <div class="matrix-item"><span class="kicker">RELATIONSHIP TONE</span><div class="val">Intellectual</div></div>
+      <div class="matrix-item"><span class="kicker">RELATIONSHIP TONE</span><div class="val">${relationshipTone}</div></div>
       <div class="matrix-item"><span class="kicker">UNION MATURITY</span><div class="val">${typeof seekerAge === "number" && seekerAge >= 28 ? `Post Age ${seekerAge}` : "Post 28th Year"}</div></div>
-      <div class="matrix-item"><span class="kicker">OBSTACLE FACTOR</span><div class="val">Dissolving</div></div>
+      <div class="matrix-item"><span class="kicker">OBSTACLE FACTOR</span><div class="val">${obstacleFactor}</div></div>
     </div>
   </div>
   ${footerRail("Master Matrimonial Verdict", 3)}
@@ -1443,18 +1500,14 @@ ${radarPagesHtml}
     <div class="luxury-card" style="margin-bottom:14px;">
       <div class="card-title">✦ RAHU IN HOUSE ${rahuHouse} (${rahuRashi}): ${rahuThemeTitle}</div>
       <p class="body-text">
-        ${rahuHouse === 2
-          ? "Rahu in the 2nd bhava creates high ambition regarding financial security, family reputation, and lineage wealth. In marriage, the soul lesson is transparent communication regarding shared resources and avoiding harsh or reactive speech during domestic disagreements."
-          : `Rahu occupying House ${rahuHouse} drives passionate desire for expansion in this life area. In relationships, ensure that personal ambitions do not overshadow your companion's emotional needs.`}
+        ${rahuHouseDescMap[rahuHouse] || `Rahu occupying House ${rahuHouse} drives passionate desire for expansion in this life area.`}
       </p>
     </div>
 
     <div class="luxury-card" style="margin-bottom:14px;">
       <div class="card-title">✦ KETU IN HOUSE ${ketuHouse} (${ketuRashi}): ${ketuThemeTitle}</div>
       <p class="body-text">
-        ${ketuHouse === 8
-          ? "Ketu in the 8th bhava signifies past-life mastery of transformative, psychic, and occult energies. In this lifetime, Ketu dissolves unnecessary fear of psychological intimacy, guiding you to trust your partner completely and surrender chronic control."
-          : `Ketu occupying House ${ketuHouse} brings natural spiritual detachment. In marital life, guard against sudden emotional withdrawal, maintaining consistent presence for your partner.`}
+        ${ketuHouseDescMap[ketuHouse] || `Ketu occupying House ${ketuHouse} brings natural spiritual detachment.`}
       </p>
     </div>
 
@@ -1507,19 +1560,19 @@ ${radarPagesHtml}
     <h2 class="display-l" style="margin-bottom:6px;">Sacred Mantras, Dana & Daily Upayas</h2>
     <p class="body-text" style="margin-bottom:16px;">Non-commercial Upayas for ${escapeHtml(subjectName)} (${lagnaRashi} Lagna · ${nakshatra}) rooted in conscious Seva and Japa.</p>
 
-    <!-- 1. Shukra Beej Mantra -->
+    <!-- 1. 7th Lord Beej Mantra -->
     <div class="luxury-card" style="margin-bottom:12px;">
-      <div class="card-title">1. SHUKRA (VENUS) BEEJ MANTRA · 108× FRIDAY DAWN</div>
+      <div class="card-title">${primaryBeej.title}</div>
       <div class="devanagari-verse">
-        ॐ शुं शुक्राय नमः ॥
+        ${primaryBeej.devanagari}
       </div>
       <div class="iast-translit">
-        Oṁ Śuṁ Śukrāya Namaḥ ॥
+        ${primaryBeej.iast}
       </div>
       <div class="phonetic-english">
-        Om Shum Shukraya Namaha
+        ${primaryBeej.phonetics}
       </div>
-      <p class="body-text" style="font-size:12px;margin-top:8px;">Chanted facing East on Fridays during ${activeDasha} Dasha to harmonize ${venusRashi} Shukra in House ${venusHouse}.</p>
+      <p class="body-text" style="font-size:12px;margin-top:8px;">Chanted facing East on ${primaryBeej.day} during ${activeDasha} Dasha to harmonize ${seventhLord} (${seventhSign} 7th Lord).</p>
     </div>
 
     <!-- 2. Swayamvara Parvathi Mantra -->
@@ -1541,7 +1594,7 @@ ${radarPagesHtml}
     <div class="luxury-card">
       <div class="card-title">3. FREE DANA & NATURE SEVA (NO COST)</div>
       <p class="body-text" style="font-size:12.5px;">
-        Offer white grains on Friday mornings and support girls' education to purify ${venusRashi} Venus and ${d9Lagna} D-9 Navamsha blocks.
+        ${primaryBeej.dana} to purify ${seventhLord} and ${d9Lagna} D-9 Navamsha blocks.
       </p>
     </div>
   </div>
@@ -1598,7 +1651,7 @@ ${radarPagesHtml}
       <div class="card-title">✦ SACRED BEDROOM ARCHITECTURE RULES</div>
       <div class="matrix-grid">
         <div class="matrix-item"><span class="kicker">SLEEPING HEAD DIRECTION</span><div class="val" style="font-size:11px;">South or East</div></div>
-        <div class="matrix-item"><span class="kicker">HARMONIZING COLORS</span><div class="val" style="font-size:11px;">Ivory, Rose, Peach</div></div>
+        <div class="matrix-item"><span class="kicker">HARMONIZING COLORS</span><div class="val" style="font-size:11px;">${bedroomColors}</div></div>
         <div class="matrix-item"><span class="kicker">AVOID SHADES</span><div class="val" style="font-size:11px;">Jet Black / Harsh Red</div></div>
         <div class="matrix-item"><span class="kicker">MIRROR RULE</span><div class="val" style="font-size:11px;">No Mirror Facing Bed</div></div>
       </div>
