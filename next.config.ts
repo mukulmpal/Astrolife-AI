@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   compress: false,
-  serverExternalPackages: ["pdfkit"],
+  serverExternalPackages: ["pdfkit", "@sparticuz/chromium", "puppeteer-core"],
   outputFileTracingIncludes: {
     "/api/generate-pdf": ["./src/assets/fonts/**/*"],
     "/api/reports/generate-pdf": ["./src/assets/fonts/**/*"],
