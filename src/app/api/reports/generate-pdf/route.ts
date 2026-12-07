@@ -174,16 +174,14 @@ export async function POST(request: NextRequest) {
           await browser.close();
         }
       } catch (puppeteerErr) {
-        console.warn("[generate-pdf/route] Puppeteer masterwork fallback to PDFKit:", puppeteerErr);
-        const pdfResult = await generateUnifiedPdf({
-          kind: "dossier",
-          chart,
-          options: dossierOptions,
-        });
-        pdfBuffer = pdfResult.buffer;
-        pdfEngineUsed = pdfResult.engine;
-        resolvedPageCount = pdfResult.pageCount;
-        resolvedByteLength = pdfResult.byteLength;
+        console.error("[generate-pdf/route] Admin Puppeteer masterwork failed:", puppeteerErr);
+        return NextResponse.json(
+          {
+            error: "Admin Masterwork 24-page PDF generation failed",
+            detail: puppeteerErr instanceof Error ? puppeteerErr.message : String(puppeteerErr),
+          },
+          { status: 500 }
+        );
       }
     } else {
       // Unified serverless vector PDFKit pipeline (<1s, zero Chromium RAM overhead)
