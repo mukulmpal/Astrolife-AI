@@ -367,11 +367,49 @@ export function generateSacredUnionDossierHTML(
     // keep fallback ratios
   }
 
-  // Mangal Dosha verification
+  // Mangal Dosha verification & dynamic Parihara Shloka selection
   const isMangalDoshaRaw = [1, 4, 7, 8, 12].includes(marsHouse);
   const isMarsExalted = marsRashi === "Capricorn";
-  const isGuruAspectingMars = Math.abs(jupiterHouse - marsHouse) === 4 || Math.abs(jupiterHouse - marsHouse) === 8 || jupiterHouse === marsHouse;
-  const isMangalNeutralized = !isMangalDoshaRaw || isMarsExalted || isGuruAspectingMars || saturnHouse === 7 || jupiterHouse === 7;
+  const isMarsOwnExempt = ["Aries", "Scorpio"].includes(marsRashi) || (marsHouse === 12 && marsRashi === "Sagittarius");
+  const isGuruAspectingMars = Math.abs(jupiterHouse - marsHouse) === 4 || Math.abs(jupiterHouse - marsHouse) === 8 || jupiterHouse === marsHouse || jupiterHouse === 7;
+  const isSaturnParihara = [1, 4, 7, 8, 12].includes(saturnHouse);
+  const isMangalNeutralized = !isMangalDoshaRaw || isMarsExalted || isMarsOwnExempt || isGuruAspectingMars || isSaturnParihara;
+
+  const mangalPariharaQuote = !isMangalDoshaRaw
+    ? {
+        title: "NATURALLY NON-MANGLIK PLACEMENT (ZERO KUJA DOSHA)",
+        sanskrit: "लग्ने व्यये च पाताले जामित्रे चाष्टमे कुजे । (अन्यभावे कुजस्यैव न दोषो भवति कदाचित् ॥)",
+        meaning: `Mars occupies Bhava ${marsHouse} (${marsRashi}), outside the classical Kuja Dosha houses (1, 4, 7, 8, 12). No Manglik dosha exists in your natal chart.`,
+      }
+    : isSaturnParihara
+    ? {
+        title: `SHANI PARIHARA APPLIED (SATURN IN BHAVA ${saturnHouse})`,
+        sanskrit: "सप्तमे यदि वा लग्ने चतुर्थेऽष्टमद्वादशे । शनिर्विद्यते यस्य कुजदोषो न विद्यते ॥",
+        meaning: `Classical cancellation: Because Saturn occupies Bhava ${saturnHouse} (${saturnRashi}), Kuja Dosha does not operate—converting Martian heat into disciplined protection.`,
+      }
+    : isMarsExalted || isMarsOwnExempt
+    ? {
+        title: `SWAKSHETRA / UCCHA EXEMPTION (MARS IN ${marsRashi.toUpperCase()})`,
+        sanskrit: "अजे लग्ने व्यये चापे पाताले वृश्चिके कुजे । मकरे सप्तमे चापि न कुजदोषो भवेत् कदा ॥",
+        meaning: `Mars placed in ${marsRashi} (${isMarsExalted ? "Exalted" : "classical exempt sign"}) attains natural dignity, neutralizing impulsive conflict.`,
+      }
+    : isGuruAspectingMars
+    ? {
+        title: "GURU / SHUKRA DRISHTI PARIHARA (BENEFIC GRACE)",
+        sanskrit: "जीवयोगे जीवदृष्टे शुक्रे वा सप्तमाधिपे । कुजदोषो न तस्य स्याद् दृष्टे वा गुरुशुक्रयोः ॥",
+        meaning: `Benefic Jupiter (${jupiterRashi}, Bhava ${jupiterHouse}) stabilizes Mars and the 7th house axis, dissolving impulsive friction.`,
+      }
+    : typeof seekerAge === "number" && seekerAge >= 28
+    ? {
+        title: `MATURITY & KENDRA PARIHARA (AGE ${seekerAge})`,
+        sanskrit: "केन्द्रे कोणे शुभयुते कुजे वा बलसंयुते । अष्टाविंशतिवर्षात् तु कुजदोषो न बाधते ॥",
+        meaning: `Post age 28 maturity and benefic Kendra alignment refine Bhava ${marsHouse} Martian vitality into steady household protection.`,
+      }
+    : {
+        title: "DAMPATYO BHAUMA YOGA (SYMMETRICAL MATCHING PARIHARA)",
+        sanskrit: "दंपत्योर्भौमदोषश्चेत् तयोः प्रीतिः प्रवर्धते । क्षेमारोग्यं च दाम्पत्यं दीर्घायुः पुत्रपौत्रकम् ॥",
+        meaning: `When paired with a partner carrying balanced Martian drive or mutual Bhava alignment, Mars fosters mutual devotion, protection, and longevity.`,
+      };
 
   // Real-Time Dynamic Vimshottari Dasha Engine (Safe across empty/expired dashas)
   const dashaState = getActiveDashaState(chart);
@@ -1527,12 +1565,12 @@ body {
     </div>
 
     <div class="sutra-box" style="margin-bottom:8px;">
-      <span class="kicker" style="display:block;margin-bottom:3px;">✦ CLASSICAL MANGLIK &amp; DOSHA PARIHARA SUTRAS (BPHS / PHALADEEPIKA)</span>
+      <span class="kicker" style="display:block;margin-bottom:3px;">✦ ${mangalPariharaQuote.title}</span>
       <div class="devanagari-safe" style="font-size:12px;color:var(--gold-bright);margin-bottom:2px;">
-        लग्ने व्यये च पाताले जामित्रे चाष्टमे कुजे । &nbsp;&bull;&nbsp; गुरुणा वीक्षिते यदा न दोषो मङ्गलो भवेत् ॥
+        ${mangalPariharaQuote.sanskrit}
       </div>
       <div style="font-size:11px;color:var(--ivory-dim);">
-        <em>"Mars in Bhava 1, 12, 4, 7, or 8 forms Kuja Dosha—yet aspect or conjunction of benefic Guru (${jupiterRashi}), own/exalted sign placement, or 7th-house Saturn neutralizes all friction into protective discipline."</em>
+        <em>&ldquo;${mangalPariharaQuote.meaning}&rdquo;</em>
       </div>
     </div>
 
