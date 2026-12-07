@@ -393,6 +393,60 @@ export function generateSacredUnionDossierHTML(
     return Math.min(97, Math.max(58, base + houseBonus + chartOffset));
   };
 
+  const partnerDirectionMap: Record<string, string> = {
+    Aries: "East / North-East Cardinal Axis",
+    Leo: "East / South-East Solar Axis",
+    Sagittarius: "East / North-East Dharmic Axis",
+    Taurus: "South / South-West Grounded Axis",
+    Virgo: "South / South-East Analytical Axis",
+    Capricorn: "South / West Institutional Axis",
+    Gemini: "West / North-West Intellectual Axis",
+    Libra: "West / North-West Harmonious Axis",
+    Aquarius: "West / North-East Visionary Axis",
+    Cancer: "North / North-West Lunar Axis",
+    Scorpio: "North / North-East Deep Axis",
+    Pisces: "North / North-East Coastal Axis",
+  };
+  const partnerDirection = partnerDirectionMap[seventhSign] || "East / North-East Axis";
+
+  const gunaTargetMap: Record<string, string> = {
+    Aries: "Rohini, Mrigashira, Hasta, Swati, and Shravana",
+    Taurus: "Ashwini, Punarvasu, Uttara Phalguni, Chitra, and Anuradha",
+    Gemini: "Bharani, Pushya, Chitra, Vishakha, and Dhanishta",
+    Cancer: "Krittika, Ashlesha, Swati, Anuradha, and Revati",
+    Leo: "Anuradha, Pushya, Rohini, Hasta, and Uttara Bhadrapada",
+    Virgo: "Mrigashira, Magha, Vishakha, Mula, and Shatabhisha",
+    Libra: "Ardra, Purva Phalguni, Jyeshtha, Shravana, and Ashwini",
+    Scorpio: "Punarvasu, Uttara Phalguni, Mula, Dhanishta, and Bharani",
+    Sagittarius: "Anuradha, Pushya, Rohini, Hasta, and Uttara Bhadrapada",
+    Capricorn: "Ashlesha, Chitra, Purva Ashadha, Purva Bhadrapada, and Krittika",
+    Aquarius: "Magha, Swati, Uttara Ashadha, Uttara Bhadrapada, and Rohini",
+    Pisces: "Purva Phalguni, Vishakha, Shravana, Revati, and Mrigashira",
+  };
+  const gunaTargets = gunaTargetMap[moonRashi] || "Rohini, Pushya, Hasta, Anuradha, and Revati";
+
+  const gemstoneMap: Record<string, { name: string; metal: string; day: string }> = {
+    Sun: { name: "NATURAL BURMESE RUBY (MANIK)", metal: "Gold / Copper", day: "Sunday Sunrise" },
+    Moon: { name: "NATURAL SOUTH SEA PEARL (MOTI)", metal: "Pure Silver", day: "Monday Sunrise" },
+    Mars: { name: "NATURAL ITALIAN RED CORAL (MOONGA)", metal: "Gold / Copper", day: "Tuesday Sunrise" },
+    Mercury: { name: "NATURAL ZAMBIAN EMERALD (PANNA)", metal: "Gold / Silver", day: "Wednesday Sunrise" },
+    Jupiter: { name: "NATURAL CEYLON YELLOW SAPPHIRE (PUKHRAJ)", metal: "Pure Gold", day: "Thursday Sunrise" },
+    Venus: { name: "NATURAL AUSTRALIAN OPAL OR WHITE SAPPHIRE", metal: "Pure Silver / Platinum", day: "Friday Sunrise" },
+    Saturn: { name: "NATURAL AMETHYST OR BLUE SAPPHIRE (NEELAM)", metal: "Pure Silver / Panchdhatu", day: "Saturday Sunrise" },
+  };
+  const primaryGem = gemstoneMap[seventhLord] || gemstoneMap.Venus;
+
+  const rudrakshaMap: Record<string, string> = {
+    Sun: "1-MUKHI & 12-MUKHI RUDRAKSHA",
+    Moon: "2-MUKHI & GAU-SHANKAR RUDRAKSHA",
+    Mars: "2-MUKHI & 3-MUKHI RUDRAKSHA",
+    Mercury: "2-MUKHI & 4-MUKHI RUDRAKSHA",
+    Jupiter: "2-MUKHI & 5-MUKHI RUDRAKSHA",
+    Venus: "2-MUKHI & 6-MUKHI RUDRAKSHA",
+    Saturn: "2-MUKHI & 7-MUKHI RUDRAKSHA",
+  };
+  const sacredBeads = rudrakshaMap[seventhLord] || "2-MUKHI & 7-MUKHI RUDRAKSHA";
+
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -711,7 +765,7 @@ body {
       </div>
       <div class="luxury-card">
         <div class="card-title">✦ PARTNER ORIGIN & DIRECTION</div>
-        <div style="font-size:14px;font-weight:700;color:var(--ivory);margin-bottom:4px;">North-East / West Cardinal Axis</div>
+        <div style="font-size:14px;font-weight:700;color:var(--ivory);margin-bottom:4px;">${partnerDirection}</div>
         <p class="body-text" style="font-size:12.5px;">Calculated from the 7th house cusp rashi (${seventhSign}) and Darakaraka placement. Indicates an authentic partner from an adjacent region or cultured background.</p>
       </div>
     </div>
@@ -978,7 +1032,7 @@ body {
       <div class="card-title" style="font-size:12px;">✦ HIGH-GUNA HARMONY TARGETS (28–34 / 36 POINTS)</div>
       <p class="body-text" style="font-size:12px;">
         Seekers with Moon in <strong>${nakshatra}</strong> naturally generate peak Guna scores with companions born under:
-        <span style="color:var(--gold-bright);font-weight:600;">Anuradha, Pushya, Rohini, Hasta, and Uttara Bhadrapada</span>.
+        <span style="color:var(--gold-bright);font-weight:600;">${gunaTargets}</span>.
       </p>
     </div>
   </div>
@@ -1400,7 +1454,7 @@ body {
     <p class="body-text" style="margin-bottom:16px;">Bio-metallic &amp; Rudraksha prescriptions calibrated for ${escapeHtml(subjectName)}'s Venus in ${venusRashi} (House ${venusHouse}) and ${seventhSign} 7th lord ${seventhLord}.</p>
 
     <div class="luxury-card" style="margin-bottom:14px;">
-      <div class="card-title">✦ PRIMARY MARITAL GEMSTONE: NATURAL AUSTRALIAN OPAL OR WHITE SAPPHIRE</div>
+      <div class="card-title">✦ PRIMARY MARITAL GEMSTONE: ${primaryGem.name}</div>
       <p class="body-text" style="margin-bottom:8px;">
         Strengthens Venus in ${venusRashi} (House ${venusHouse}) for ${lagnaRashi} Ascendant—easing ${saturnRashi} Saturn relationship tension and inviting dignified alliances.
       </p>
@@ -1413,7 +1467,7 @@ body {
     </div>
 
     <div class="luxury-card">
-      <div class="card-title">✦ SACRED BEAD COMBINATION: 2-MUKHI & 7-MUKHI RUDRAKSHA</div>
+      <div class="card-title">✦ SACRED BEAD COMBINATION: ${sacredBeads}</div>
       <p class="body-text">
         <strong>2-Mukhi (Ardhanareshwara):</strong> Harmonizes ${moonRashi} Moon emotions with ${seventhSign} partnership flow.<br/>
         <strong>7-Mukhi (Mahalakshmi):</strong> Supports ${escapeHtml(subjectName)}'s domestic prosperity across ${activeDasha}-${activeAntar} Dasha.
