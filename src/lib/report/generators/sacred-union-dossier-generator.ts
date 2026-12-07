@@ -1526,9 +1526,14 @@ body {
       </div>
     </div>
 
-    <div class="sutra-box">
-      <span class="kicker" style="display:block;margin-bottom:3px;">✦ BPHS CHAPTER 21 CANCELLATION SUTRA</span>
-      "When benefic dispositors (${seventhLord}, ${jupiterRashi} Guru) or mature Saturn stabilize the 7th axis, raw Bhava ${marsHouse} Martian heat transforms into enduring household protection."
+    <div class="sutra-box" style="margin-bottom:8px;">
+      <span class="kicker" style="display:block;margin-bottom:3px;">✦ CLASSICAL MANGLIK &amp; DOSHA PARIHARA SUTRAS (BPHS / PHALADEEPIKA)</span>
+      <div class="devanagari-safe" style="font-size:12px;color:var(--gold-bright);margin-bottom:2px;">
+        लग्ने व्यये च पाताले जामित्रे चाष्टमे कुजे । &nbsp;&bull;&nbsp; गुरुणा वीक्षिते यदा न दोषो मङ्गलो भवेत् ॥
+      </div>
+      <div style="font-size:11px;color:var(--ivory-dim);">
+        <em>"Mars in Bhava 1, 12, 4, 7, or 8 forms Kuja Dosha—yet aspect or conjunction of benefic Guru (${jupiterRashi}), own/exalted sign placement, or 7th-house Saturn neutralizes all friction into protective discipline."</em>
+      </div>
     </div>
 
     ${renderBottomActionCard({
@@ -1544,17 +1549,28 @@ body {
 <!-- PAGE 10: ASHTAKOOTA 36-GUNA PERSONALIZED BLUEPRINT -->
 <section class="page">
   ${headerRail("CHAPTER 7: ASHTAKOOTA 36-GUNA BLUEPRINT")}
-  <div>
-    <h2 class="display-l" style="margin-bottom:6px;">Ashtakoota 36-Guna: Seeker Compatibility Blueprint</h2>
-    <p class="body-text" style="margin-bottom:14px;">Classical 8-pillar matching evaluated under Brihat Parashara Hora Shastra Chapter 21, mapped specifically to your natal Moon in <strong>${nakshatra} (${moonRashi})</strong>.</p>
+  <div class="page-content">
+    <h2 class="display-l" style="margin-bottom:4px;">Ashtakoota 36-Guna: Seeker Compatibility Blueprint</h2>
+    <p class="body-text" style="margin-bottom:8px;font-size:12px;">The 36-Guna system measures Moon-to-Moon resonance across genetic vitality (Nadi 8), emotional flow (Bhakoot 7), temperament (Gana 6), and mental harmony (Graha Maitri 5) for <strong>${nakshatra} (${moonRashi})</strong>.</p>
+
+    ${renderTopSutraStrip({
+      sanskrit: "नाडीकूटं भकूटं च गणं मैत्री तथा च यत् । वर्णादि-अष्टकूटं तु दाम्पत्ये शुभदं स्मृतम् ॥",
+      quote: "The eight lunar Kootas gauge mental, biological, and temperamental harmony between two companions.",
+      source: "Muhurta Chintamani · Vivaha Prakarana",
+      anchors: [
+        { label: "NATAL MOON", value: `${moonRashi} (${moonRuler.split(" ")[0]})` },
+        { label: "NAKSHATRA", value: `${nakshatra} · P${pada}` },
+        { label: "36-GUNA STANDARD", value: "18+ Min · 28+ Peak" },
+      ],
+    })}
 
     <!-- Seeker's Nakshatra Bio-Card -->
-    <div class="luxury-card" style="margin-bottom:14px;background:var(--surface-elevated);">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-        <span class="card-title" style="font-size:13px;">YOUR NATAL MOON ANCHOR</span>
+    <div class="luxury-card" style="margin-bottom:8px;padding:10px 14px;background:var(--surface-elevated);">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
+        <span class="card-title" style="font-size:12px;margin-bottom:0;">YOUR NATAL MOON ANCHOR</span>
         <span class="badge-tag badge-golden">${nakshatra} · PADA ${pada}</span>
       </div>
-      <div style="display:grid;grid-template-columns:repeat(4, 1fr);gap:8px;font-size:11.5px;">
+      <div style="display:grid;grid-template-columns:repeat(4, 1fr);gap:8px;font-size:11px;">
         <div><span class="kicker">GANA</span><div style="color:var(--ivory);font-weight:600;">${seekerGana}</div></div>
         <div><span class="kicker">NADI</span><div style="color:var(--gold-bright);font-weight:600;">${nadiDoshaLabel}</div></div>
         <div><span class="kicker">YONI</span><div style="color:var(--ivory);font-weight:600;">${seekerYoni}</div></div>
@@ -1562,33 +1578,39 @@ body {
       </div>
     </div>
 
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">
-      <div class="luxury-card" style="padding:10px 12px;">
-        <div style="display:flex;justify-content:space-between;"><span class="card-title" style="font-size:11.5px;">1. NADI KOOTA (8 Pts)</span><span class="kicker">Bio-Genetic</span></div>
-        <p class="body-text" style="font-size:11.5px;">Anchored to your ${nakshatra} (Pada ${pada}) Nadi profile; same-Nadi cancels when partner spans a distinct Pada or friendly Rashi lord.</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+      <div class="luxury-card" style="padding:8px 11px;">
+        <div style="display:flex;justify-content:space-between;"><span class="card-title" style="font-size:11px;margin-bottom:2px;">1. NADI KOOTA (8 Pts)</span><span class="kicker">Bio-Genetic</span></div>
+        <p class="body-text" style="font-size:10.8px;line-height:1.4;">Anchored to ${nakshatra} (Pada ${pada}); governs hereditary &amp; physiological vitality.</p>
       </div>
-      <div class="luxury-card" style="padding:10px 12px;">
-        <div style="display:flex;justify-content:space-between;"><span class="card-title" style="font-size:11.5px;">2. BHAKOOT KOOTA (7 Pts)</span><span class="kicker">Emotional</span></div>
-        <p class="body-text" style="font-size:11.5px;">Measured from ${moonRashi} Moon: 1-7, 3-11, and 4-10 dispositor axes yield lasting devotion for ${escapeHtml(subjectName)}.</p>
+      <div class="luxury-card" style="padding:8px 11px;">
+        <div style="display:flex;justify-content:space-between;"><span class="card-title" style="font-size:11px;margin-bottom:2px;">2. BHAKOOT KOOTA (7 Pts)</span><span class="kicker">Emotional</span></div>
+        <p class="body-text" style="font-size:10.8px;line-height:1.4;">From ${moonRashi} Moon: 1-7, 3-11, and 4-10 axes nurture lasting devotion.</p>
       </div>
-      <div class="luxury-card" style="padding:10px 12px;">
-        <div style="display:flex;justify-content:space-between;"><span class="card-title" style="font-size:11.5px;">3. GANA KOOTA (6 Pts)</span><span class="kicker">Temperament</span></div>
-        <p class="body-text" style="font-size:11.5px;">${ganaPairNote}</p>
+      <div class="luxury-card" style="padding:8px 11px;">
+        <div style="display:flex;justify-content:space-between;"><span class="card-title" style="font-size:11px;margin-bottom:2px;">3. GANA KOOTA (6 Pts)</span><span class="kicker">Temperament</span></div>
+        <p class="body-text" style="font-size:10.8px;line-height:1.4;">${ganaPairNote}</p>
       </div>
-      <div class="luxury-card" style="padding:10px 12px;">
-        <div style="display:flex;justify-content:space-between;"><span class="card-title" style="font-size:11.5px;">4. GRAHA MAITRI (5 Pts)</span><span class="kicker">Intellectual</span></div>
-        <p class="body-text" style="font-size:11.5px;">${moonLordName}-ruled Moon seeks partners with Moon in ${friendlyMoonSigns} for natural mental rapport.</p>
+      <div class="luxury-card" style="padding:8px 11px;">
+        <div style="display:flex;justify-content:space-between;"><span class="card-title" style="font-size:11px;margin-bottom:2px;">4. GRAHA MAITRI (5 Pts)</span><span class="kicker">Intellectual</span></div>
+        <p class="body-text" style="font-size:10.8px;line-height:1.4;">${moonLordName}-ruled Moon pairs harmoniously with ${friendlyMoonSigns}.</p>
       </div>
     </div>
 
-    <!-- High Compatibility Match Targets -->
-    <div class="luxury-card" style="border-left:4px solid var(--emerald);">
-      <div class="card-title" style="font-size:12px;">✦ HIGH-GUNA HARMONY TARGETS (28–34 / 36 POINTS)</div>
-      <p class="body-text" style="font-size:12px;">
-        Seekers with Moon in <strong>${nakshatra}</strong> naturally generate peak Guna scores with companions born under:
-        <span style="color:var(--gold-bright);font-weight:600;">${gunaTargets}</span>.
+    <!-- High Compatibility Match Targets + Professional Advisory -->
+    <div class="luxury-card" style="border-left:4px solid var(--emerald);padding:9px 12px;margin-bottom:6px;">
+      <div class="card-title" style="font-size:11px;margin-bottom:2px;">✦ HIGH-GUNA HARMONY TARGETS (28–34 / 36 POINTS)</div>
+      <p class="body-text" style="font-size:11px;line-height:1.4;">
+        Moon in <strong>${nakshatra}</strong> yields strong Guna resonance with: <span style="color:var(--gold-bright);font-weight:600;">${gunaTargets}</span>.
       </p>
     </div>
+
+    ${renderBottomActionCard({
+      doItem: `Cross-verify BOTH charts' 7th House Rashi, 7th Lord (${seventhLord}), D-9 Navamsha, and Dasha timing.`,
+      avoidItem: `Relying 100% on Ashtakoota 36-Guna scores alone—Guna Milan checks only Moon Nakshatra, not marriage stability.`,
+      nextMove: `Use Guna score as an initial filter, then match 7th house, Venus/Jupiter dignity, and Lagna synastry.`,
+      authorityLine: `PROFESSIONAL SHASTRA ADVISORY: ASHTAKOOTA IS SUPPLEMENTAL · FULL BHAVA & 7TH-LORD SYNASTRY MANDATORY`,
+    })}
   </div>
   ${footerRail("Ashtakoota 36-Guna Blueprint", 10)}
 </section>
