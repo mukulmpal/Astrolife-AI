@@ -384,12 +384,12 @@ export function generateSacredUnionDossierHTML(
     </div>
   `;
 
-  const shadbalaAvg = (Number(venusShadbala || 5.0) + Number(jupiterShadbala || 5.5)) / 2;
+  const shadbalaAvg = (Number(sbMap.Venus || 5.0) + Number(sbMap.Jupiter || 5.5)) / 2;
   const overallAlignmentPct = Math.min(96, Math.max(74, Math.round(78 + (shadbalaAvg - 4.5) * 4 + (lagnaNum % 5) + (activeAntar === "Jupiter" || activeAntar === "Venus" ? 3 : 0))));
   const monthProb = (base: number, transitSign: string, mIdx: number): number => {
     const h = getHouseFromLagna(transitSign, lagnaNum);
     const houseBonus = [1, 5, 7, 9, 11].includes(h) ? 4 : [2, 4, 10].includes(h) ? 2 : [6, 8, 12].includes(h) ? -5 : 0;
-    const chartOffset = ((lagnaNum * 3 + mIdx * 2 + Math.round(Number(venusShadbala || 5) * 2)) % 7) - 3;
+    const chartOffset = ((lagnaNum * 3 + mIdx * 2 + Math.round(Number(sbMap.Venus || 5) * 2)) % 7) - 3;
     return Math.min(97, Math.max(58, base + houseBonus + chartOffset));
   };
 
