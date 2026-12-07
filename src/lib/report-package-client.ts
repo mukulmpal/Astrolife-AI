@@ -115,12 +115,33 @@ export async function downloadPackageDossierPDF(
         ...(resolvedGender ? { gender: resolvedGender } : {}),
       },
       isSample: false,
+      format: "html",
     }),
   });
 
   if (!response.ok) {
     const err = await response.json().catch(() => ({}));
     throw new Error((err as { error?: string; detail?: string }).error || (err as { detail?: string }).detail || "Package dossier generation failed on server");
+  }
+
+  const contentType = response.headers.get("content-type") || "";
+  if (contentType.includes("text/html")) {
+    const html = await response.text();
+    const printWin = window.open("", "_blank");
+    if (printWin) {
+      printWin.document.open();
+      printWin.document.write(html);
+      printWin.document.close();
+      setTimeout(() => {
+        try { printWin.print(); } catch {}
+      }, 600);
+    } else {
+      const htmlBlob = new Blob([html], { type: "text/html;charset=utf-8" });
+      const htmlUrl = URL.createObjectURL(htmlBlob);
+      window.open(htmlUrl, "_blank");
+      setTimeout(() => URL.revokeObjectURL(htmlUrl), 30_000);
+    }
+    return;
   }
 
   const blob = await response.blob();
