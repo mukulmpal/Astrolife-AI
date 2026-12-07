@@ -224,7 +224,7 @@ function renderNorthIndianSvg(
   }).join("");
 
   return `
-    <svg width="${size}" height="${size}" viewBox="0 0 360 360" class="kundli-svg" style="background:#0F0E0C;border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,0.5);">
+    <svg width="${size}" height="${size}" viewBox="0 0 360 360" class="kundli-svg" style="display:block;background:#0F0E0C;border-radius:10px;border:1px solid rgba(201,169,97,0.35);">
       <g stroke="#C9A961" stroke-width="1.3" fill="none" opacity="0.85">
         <rect x="8" y="8" width="344" height="344" rx="2"/>
         <polygon points="180,8 352,180 180,352 8,180"/>
@@ -636,6 +636,23 @@ export function generateSacredUnionDossierHTML(
   };
   const moonLordName = SIGN_LORDS[moonRashi] || "Moon";
   const friendlyMoonSigns = friendlyMoonSignsMap[moonLordName] || "harmonious trine signs";
+
+  const vashyaMap: Record<string, string> = {
+    Aries: "Chatushpada (Quadruped)", Taurus: "Chatushpada (Quadruped)",
+    Gemini: "Manava (Human)", Virgo: "Manava (Human)", Libra: "Manava (Human)", Aquarius: "Manava (Human)",
+    Cancer: "Jalachara (Aquatic)", Pisces: "Jalachara (Aquatic)",
+    Leo: "Vanachara (Leonine)", Scorpio: "Keeta (Resilient)",
+    Sagittarius: "Manava-Chatushpada (Dual)", Capricorn: "Chatushpada-Jalachara (Dual)",
+  };
+  const seekerVashya = vashyaMap[moonRashi] || "Manava (Human)";
+
+  const varnaMap: Record<string, string> = {
+    Cancer: "Brahmin (Wisdom / Intuitive)", Scorpio: "Brahmin (Depth / Insight)", Pisces: "Brahmin (Spiritual / Empathy)",
+    Aries: "Kshatriya (Drive / Courage)", Leo: "Kshatriya (Leadership / Honor)", Sagittarius: "Kshatriya (Idealism / Dharma)",
+    Taurus: "Vaishya (Builder / Stability)", Virgo: "Vaishya (Analysis / Precision)", Capricorn: "Vaishya (Execution / Commerce)",
+    Gemini: "Shudra (Dialogue / Service)", Libra: "Shudra (Balance / Artistry)", Aquarius: "Shudra (Systems / Reform)",
+  };
+  const seekerVarna = varnaMap[moonRashi] || "Kshatriya (Action & Purpose)";
 
   const rahuHouseThemeMap: Record<number, string> = {
     1: "MASTERING SELF-IDENTITY & AUTONOMY", 2: "MASTERING FAMILY SPEECH & SHARED ASSETS",
@@ -1474,42 +1491,60 @@ body {
 <section class="page">
   ${headerRail("CHAPTER 5: IN-LAWS & FAMILY LINEAGE (D-7)")}
   <div class="page-content">
-    <h2 class="display-l" style="margin-bottom:6px;">In-Law Dynamics & Generational Lineage</h2>
-    <p class="body-text" style="margin-bottom:12px;">Audit of the 2nd house from Upapada and D-7 Saptamsha for ${escapeHtml(subjectName)}'s ${seventhSign} (${seventhLord}) alliance.</p>
+    <h2 class="display-l" style="margin-bottom:4px;">In-Law Dynamics &amp; Generational Lineage</h2>
+    <p class="body-text" style="margin-bottom:10px;font-size:12px;">Audit of the 2nd house family continuity and D-7 Saptamsha for ${escapeHtml(subjectName)}'s ${seventhSign} (${seventhLord}) alliance.</p>
 
-    <div class="matrix-grid" style="grid-template-columns:repeat(2, 1fr);gap:12px;margin-bottom:16px;">
-      <div class="luxury-card">
-        <div class="card-title">✦ IN-LAW STATUS & REPUTATION</div>
-        <p class="body-text" style="font-size:13px;">
+    ${renderTopSutraStrip({
+      sanskrit: "सप्तमांशे सुखं पश्येत् पुत्राणां कुलवृद्धये । पञ्चमेशे शुभैर्युक्ते वंशकीर्तिः प्रजायते ॥",
+      quote: "Through Saptamsha (D-7) and a fortified 5th house lord, lineage prosperity, harmony with elders, and worthy progeny blossom.",
+      source: "Brihat Parashara Hora Shastra · Saptamsha Phala",
+      anchors: [
+        { label: "D-7 ASCENDANT", value: `${d7Lagna}` },
+        { label: "5TH BHAVA (D-1)", value: `${fifthSign} (${fifthLord})` },
+        { label: "7TH ALLIANCE", value: `${seventhSign} (${seventhLord})` },
+      ],
+    })}
+
+    <div class="matrix-grid" style="grid-template-columns:repeat(2, 1fr);gap:10px;margin-bottom:12px;">
+      <div class="luxury-card" style="padding:12px 14px;">
+        <div class="card-title" style="margin-bottom:4px;">✦ IN-LAW STATUS &amp; REPUTATION</div>
+        <p class="body-text" style="font-size:12px;line-height:1.5;">
           Evaluated through ${d9Lagna} D-9 Navamsha and ${jupiterRashi} Guru (House ${jupiterHouse}), in-law ties grow steady and respectful over the opening years of union.
         </p>
       </div>
-      <div class="luxury-card">
-        <div class="card-title">✦ FINANCIAL REPUTATION & STABILITY</div>
-        <p class="body-text" style="font-size:13px;">
+      <div class="luxury-card" style="padding:12px 14px;">
+        <div class="card-title" style="margin-bottom:4px;">✦ FINANCIAL REPUTATION &amp; STABILITY</div>
+        <p class="body-text" style="font-size:12px;line-height:1.5;">
           Reflects your ${saturnRashi} Saturn (House ${saturnHouse}) and ${seventhLord} dispositor stability, favoring steady real-estate and institutional wealth.
         </p>
       </div>
     </div>
 
-    <div class="luxury-card">
-      <div class="card-title">✦ SAPTAMSHA (D-7) KUNDLI & PROGENY PROMISE</div>
-      <div style="display:flex;gap:16px;align-items:center;margin-top:8px;">
-        <div style="flex-shrink:0;">
-          ${renderNorthIndianSvg(chart, d7CustomPlanets, d7LagnaNum, 215)}
+    <div class="luxury-card" style="padding:14px 16px;margin-bottom:12px;">
+      <div class="card-title" style="margin-bottom:10px;">✦ SAPTAMSHA (D-7) KUNDLI &amp; PROGENY PROMISE</div>
+      <div style="display:grid;grid-template-columns:208px 1fr;gap:16px;align-items:center;">
+        <div style="width:208px;display:flex;align-items:center;justify-content:center;">
+          ${renderNorthIndianSvg(chart, d7CustomPlanets, d7LagnaNum, 206)}
         </div>
-        <div style="flex:1;">
-          <p class="body-text" style="margin-bottom:10px;font-size:12.5px;">
-            The 5th house (${fifthSign}, ruled by ${fifthLord}) receives benefic ray transmissions in D-7 (${d7Lagna} Lagna). This confirms smooth conception, healthy progeny, and children who bring great societal honor and intellectual pride to the family lineage.
+        <div>
+          <p class="body-text" style="margin-bottom:10px;font-size:12px;line-height:1.52;">
+            Your 5th house (${fifthSign}, ruled by ${fifthLord}) transmits clear creative vitality into D-7 (${d7Lagna} Lagna). Combined with Jupiter in ${jupiterRashi} (House ${jupiterHouse}), this supports balanced parenting, continuity of family values, and proud intergenerational milestones.
           </p>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
             <div class="matrix-item"><span class="kicker">5TH BHAVA (D1)</span><div class="val">${fifthSign}</div></div>
             <div class="matrix-item"><span class="kicker">5TH LORD</span><div class="val">${fifthLord}</div></div>
             <div class="matrix-item"><span class="kicker">D-7 LAGNA</span><div class="val">${d7Lagna}</div></div>
-            <div class="matrix-item"><span class="kicker">LINEAGE BLESSING</span><div class="val">Fortified</div></div>
+            <div class="matrix-item"><span class="kicker">LINEAGE BLESSING</span><div class="val" style="color:var(--gold-bright);">Fortified</div></div>
           </div>
         </div>
       </div>
+    </div>
+
+    <div class="luxury-card" style="padding:11px 14px;background:var(--surface-elevated);margin-bottom:10px;">
+      <div class="card-title" style="font-size:11px;margin-bottom:4px;">✦ ELDER INTEGRATION &amp; HOUSEHOLD BOUNDARY GUIDE</div>
+      <p class="body-text" style="font-size:11.8px;line-height:1.48;">
+        With D-7 governed by ${d7Lagna} and natal Moon in ${moonRashi}, warm courtesy with parents works best alongside clear couple autonomy on day-to-day budgeting and living rhythm.
+      </p>
     </div>
 
     ${renderBottomActionCard({
@@ -1588,66 +1623,84 @@ body {
 <section class="page">
   ${headerRail("CHAPTER 7: ASHTAKOOTA 36-GUNA BLUEPRINT")}
   <div class="page-content">
-    <h2 class="display-l" style="margin-bottom:4px;">Ashtakoota 36-Guna: Seeker Compatibility Blueprint</h2>
-    <p class="body-text" style="margin-bottom:8px;font-size:12px;">The 36-Guna system measures Moon-to-Moon resonance across genetic vitality (Nadi 8), emotional flow (Bhakoot 7), temperament (Gana 6), and mental harmony (Graha Maitri 5) for <strong>${nakshatra} (${moonRashi})</strong>.</p>
+    <h2 class="display-l" style="margin-bottom:4px;">Ashtakoota 36-Guna: Full 8-Fold Compatibility Matrix</h2>
+    <p class="body-text" style="margin-bottom:8px;font-size:11.6px;">Complete 36-point Vedic resonance blueprint (<strong>8+7+6+5+4+3+2+1 = 36 Gunas</strong>) calibrated for your natal <strong>${nakshatra} (Pada ${pada}) &middot; ${moonRashi} Moon</strong>.</p>
 
     ${renderTopSutraStrip({
-      sanskrit: "नाडीकूटं भकूटं च गणं मैत्री तथा च यत् । वर्णादि-अष्टकूटं तु दाम्पत्ये शुभदं स्मृतम् ॥",
-      quote: "The eight lunar Kootas gauge mental, biological, and temperamental harmony between two companions.",
+      sanskrit: "नाडीकूटं भकूटं च गणं मैत्री तथा च यत् । योनिस्तारा वश्यं वर्णा अष्टकूटं प्रकीर्तितम् ॥",
+      quote: "The eight lunar Kootas gauge vitality, emotional flow, temperament, intellect, intimacy, luck, pull, and ego balance.",
       source: "Muhurta Chintamani · Vivaha Prakarana",
       anchors: [
         { label: "NATAL MOON", value: `${moonRashi} (${moonRuler.split(" ")[0]})` },
         { label: "NAKSHATRA", value: `${nakshatra} · P${pada}` },
-        { label: "36-GUNA STANDARD", value: "18+ Min · 28+ Peak" },
+        { label: "TOTAL SCALE", value: "8 Kootas = 36 Pts" },
       ],
     })}
 
     <!-- Seeker's Nakshatra Bio-Card -->
-    <div class="luxury-card" style="margin-bottom:8px;padding:10px 14px;background:var(--surface-elevated);">
+    <div class="luxury-card" style="margin-bottom:8px;padding:9px 12px;background:var(--surface-elevated);">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
-        <span class="card-title" style="font-size:12px;margin-bottom:0;">YOUR NATAL MOON ANCHOR</span>
-        <span class="badge-tag badge-golden">${nakshatra} · PADA ${pada}</span>
+        <span class="card-title" style="font-size:11.5px;margin-bottom:0;">YOUR NATAL ASHTAKOOTA PROFILE</span>
+        <span class="badge-tag badge-golden">${nakshatra} · PADA ${pada} · ${moonRashi.toUpperCase()}</span>
       </div>
-      <div style="display:grid;grid-template-columns:repeat(4, 1fr);gap:8px;font-size:11px;">
-        <div><span class="kicker">GANA</span><div style="color:var(--ivory);font-weight:600;">${seekerGana}</div></div>
+      <div style="display:grid;grid-template-columns:repeat(5, 1fr);gap:6px;font-size:10.2px;">
         <div><span class="kicker">NADI</span><div style="color:var(--gold-bright);font-weight:600;">${nadiDoshaLabel}</div></div>
+        <div><span class="kicker">GANA</span><div style="color:var(--ivory);font-weight:600;">${seekerGana}</div></div>
         <div><span class="kicker">YONI</span><div style="color:var(--ivory);font-weight:600;">${seekerYoni}</div></div>
-        <div><span class="kicker">MOON RULER</span><div style="color:var(--ivory);font-weight:600;">${moonRuler}</div></div>
+        <div><span class="kicker">VASHYA</span><div style="color:var(--ivory);font-weight:600;">${seekerVashya.split(" ")[0]}</div></div>
+        <div><span class="kicker">VARNA</span><div style="color:var(--ivory);font-weight:600;">${seekerVarna.split(" ")[0]}</div></div>
       </div>
     </div>
 
+    <!-- All 8 Kootas totaling exact 36 Gunas -->
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
       <div class="luxury-card" style="padding:8px 11px;">
-        <div style="display:flex;justify-content:space-between;"><span class="card-title" style="font-size:11px;margin-bottom:2px;">1. NADI KOOTA (8 Pts)</span><span class="kicker">Bio-Genetic</span></div>
-        <p class="body-text" style="font-size:10.8px;line-height:1.4;">Anchored to ${nakshatra} (Pada ${pada}); governs hereditary &amp; physiological vitality.</p>
+        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:6px;margin-bottom:3px;"><span class="card-title" style="font-size:10.5px;margin-bottom:0;white-space:nowrap;">1. NADI (8/36 Pts)</span><span class="kicker" style="white-space:nowrap;">Bio-Genetic · 22%</span></div>
+        <p class="body-text" style="font-size:10.3px;line-height:1.38;">Your <strong>${nadiDoshaLabel}</strong> Nadi guards hereditary vitality and physiological stamina; marrying across differing Nadis grants full 8/8 points.</p>
       </div>
       <div class="luxury-card" style="padding:8px 11px;">
-        <div style="display:flex;justify-content:space-between;"><span class="card-title" style="font-size:11px;margin-bottom:2px;">2. BHAKOOT KOOTA (7 Pts)</span><span class="kicker">Emotional</span></div>
-        <p class="body-text" style="font-size:10.8px;line-height:1.4;">From ${moonRashi} Moon: 1-7, 3-11, and 4-10 axes nurture lasting devotion.</p>
+        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:6px;margin-bottom:3px;"><span class="card-title" style="font-size:10.5px;margin-bottom:0;white-space:nowrap;">2. BHAKOOT (7/36 Pts)</span><span class="kicker" style="white-space:nowrap;">Emotional · 19%</span></div>
+        <p class="body-text" style="font-size:10.3px;line-height:1.38;">Measures Moon-sign axis from ${moonRashi}. Mutual 1-7, 3-11, and 4-10 Moons unlock prosperity; 6-8 or 2-12 needs Graha Maitri relief.</p>
       </div>
       <div class="luxury-card" style="padding:8px 11px;">
-        <div style="display:flex;justify-content:space-between;"><span class="card-title" style="font-size:11px;margin-bottom:2px;">3. GANA KOOTA (6 Pts)</span><span class="kicker">Temperament</span></div>
-        <p class="body-text" style="font-size:10.8px;line-height:1.4;">${ganaPairNote}</p>
+        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:6px;margin-bottom:3px;"><span class="card-title" style="font-size:10.5px;margin-bottom:0;white-space:nowrap;">3. GANA (6/36 Pts)</span><span class="kicker" style="white-space:nowrap;">Temperament · 17%</span></div>
+        <p class="body-text" style="font-size:10.3px;line-height:1.38;"><strong>${seekerGana}:</strong> ${ganaPairNote}</p>
       </div>
       <div class="luxury-card" style="padding:8px 11px;">
-        <div style="display:flex;justify-content:space-between;"><span class="card-title" style="font-size:11px;margin-bottom:2px;">4. GRAHA MAITRI (5 Pts)</span><span class="kicker">Intellectual</span></div>
-        <p class="body-text" style="font-size:10.8px;line-height:1.4;">${moonLordName}-ruled Moon pairs harmoniously with ${friendlyMoonSigns}.</p>
+        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:6px;margin-bottom:3px;"><span class="card-title" style="font-size:10.5px;margin-bottom:0;white-space:nowrap;">4. GRAHA MAITRI (5/36 Pts)</span><span class="kicker" style="white-space:nowrap;">Mental Bond · 14%</span></div>
+        <p class="body-text" style="font-size:10.3px;line-height:1.38;">${moonLordName}-ruled Moon creates natural intellectual ease with <strong>${friendlyMoonSigns}</strong>, neutralizing even Bhakoot friction.</p>
+      </div>
+      <div class="luxury-card" style="padding:8px 11px;">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:6px;margin-bottom:3px;"><span class="card-title" style="font-size:10.5px;margin-bottom:0;white-space:nowrap;">5. YONI (4/36 Pts)</span><span class="kicker" style="white-space:nowrap;">Intimacy · 11%</span></div>
+        <p class="body-text" style="font-size:10.3px;line-height:1.38;">Your <strong>${seekerYoni}</strong> instinct governs physical tenderness, affectionate rhythm, and bodily comfort inside private life.</p>
+      </div>
+      <div class="luxury-card" style="padding:8px 11px;">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:6px;margin-bottom:3px;"><span class="card-title" style="font-size:10.5px;margin-bottom:0;white-space:nowrap;">6. TARA (3/36 Pts)</span><span class="kicker" style="white-space:nowrap;">Destiny · 8%</span></div>
+        <p class="body-text" style="font-size:10.3px;line-height:1.38;">Counts 9-fold Navtara cycle from <strong>${nakshatra}</strong>; protects mutual luck, crisis resilience, and shared lifespan rhythm.</p>
+      </div>
+      <div class="luxury-card" style="padding:8px 11px;">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:6px;margin-bottom:3px;"><span class="card-title" style="font-size:10.5px;margin-bottom:0;white-space:nowrap;">7. VASHYA (2/36 Pts)</span><span class="kicker" style="white-space:nowrap;">Attraction · 6%</span></div>
+        <p class="body-text" style="font-size:10.3px;line-height:1.38;"><strong>${seekerVashya}</strong> polarity shows natural mutual attraction, influence balance, and everyday willingness to adapt.</p>
+      </div>
+      <div class="luxury-card" style="padding:8px 11px;">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:6px;margin-bottom:3px;"><span class="card-title" style="font-size:10.5px;margin-bottom:0;white-space:nowrap;">8. VARNA (1/36 Pt)</span><span class="kicker" style="white-space:nowrap;">Dharma &amp; Ego · 3%</span></div>
+        <p class="body-text" style="font-size:10.3px;line-height:1.38;"><strong>${seekerVarna}</strong> baseline aligns work ethic, shared life purpose, and core dignity under domestic stress.</p>
       </div>
     </div>
 
     <!-- High Compatibility Match Targets + Professional Advisory -->
-    <div class="luxury-card" style="border-left:4px solid var(--emerald);padding:9px 12px;margin-bottom:6px;">
-      <div class="card-title" style="font-size:11px;margin-bottom:2px;">✦ HIGH-GUNA HARMONY TARGETS (28–34 / 36 POINTS)</div>
-      <p class="body-text" style="font-size:11px;line-height:1.4;">
-        Moon in <strong>${nakshatra}</strong> yields strong Guna resonance with: <span style="color:var(--gold-bright);font-weight:600;">${gunaTargets}</span>.
+    <div class="luxury-card" style="border-left:4px solid var(--emerald);padding:8px 12px;margin-bottom:6px;">
+      <div class="card-title" style="font-size:10.8px;margin-bottom:2px;">✦ HIGH-GUNA HARMONY TARGETS &amp; SHASTRIC AUTHENTICITY RULE</div>
+      <p class="body-text" style="font-size:10.5px;line-height:1.38;">
+        Moon in <strong>${nakshatra}</strong> aligns strongly (25–34/36) with: <span style="color:var(--gold-bright);font-weight:600;">${gunaTargets}</span>. <strong>Clinical Note:</strong> Ashtakoota alone is never 100% conclusive—always audit both partners' <strong>7th House Rashi, ${seventhLord} (7th Lord), Venus/Jupiter dignity, and D-9 Navamsha</strong> before finalizing.
       </p>
     </div>
 
     ${renderBottomActionCard({
       doItem: `Cross-verify BOTH charts' 7th House Rashi, 7th Lord (${seventhLord}), D-9 Navamsha, and Dasha timing.`,
       avoidItem: `Relying 100% on Ashtakoota 36-Guna scores alone—Guna Milan checks only Moon Nakshatra, not marriage stability.`,
-      nextMove: `Use Guna score as an initial filter, then match 7th house, Venus/Jupiter dignity, and Lagna synastry.`,
-      authorityLine: `PROFESSIONAL SHASTRA ADVISORY: ASHTAKOOTA IS SUPPLEMENTAL · FULL BHAVA & 7TH-LORD SYNASTRY MANDATORY`,
+      nextMove: `Use 18–36 Guna score as an initial filter, then verify 7th bhava strength and Lagna synastry.`,
+      authorityLine: `PROFESSIONAL SHASTRA ADVISORY: 36-GUNA IS SUPPLEMENTAL · FULL BHAVA & 7TH-LORD SYNASTRY MANDATORY`,
     })}
   </div>
   ${footerRail("Ashtakoota 36-Guna Blueprint", 10)}
