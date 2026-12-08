@@ -733,7 +733,7 @@ h1, h2, h3 { font-family: 'Cormorant Garamond', serif; font-weight: 700; color: 
       <div class="matrix-item">
         <span class="kicker">VITALITY SCORE</span>
         <span class="val" style="font-size:22px; color:var(--jade);">${currentScore}%</span>
-        <span class="body-s">Solid Expansion</span>
+        <span class="body-s">${currentScore >= 75 ? "Peak Expansion" : currentScore >= 60 ? "Steady Expansion" : currentScore >= 45 ? "Balanced Consolidation" : "Defensive Phase"}</span>
       </div>
       <div class="matrix-item">
         <span class="kicker">ACTIVE MAHADASHA</span>

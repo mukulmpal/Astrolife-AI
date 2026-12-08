@@ -26,7 +26,7 @@ import type { ChartData } from "../../astro-engine/calculations";
 import { calculateSarvatobhadraGrid } from "../../astro-engine/sarvatobhadra-grid";
 import { calculateAshtakavarga } from "../../astro-engine/ashtakavarga";
 import type { PackageDossierOptions } from "../package-dossier-html-generator";
-import { getActiveDashaState, getPlanetLon, getSeekerAge, resolveGender } from "../dossier-shared-helpers";
+import { buildDynamicGocharSnapshot, getActiveDashaState, getPlanetLon, getSeekerAge, resolveGender } from "../dossier-shared-helpers";
 import {
   getSignLord,
   houseFromLagna,
@@ -241,8 +241,12 @@ export function generateStockTradingDossierHTML(
 
   const tenthSign = signFromHouse(lagnaRashi, 10);
   const tenthLord = getSignLord(tenthSign);
-  const cancerJupH = houseFromLagna("Cancer", lagnaRashi);
-  const leoJupH = houseFromLagna("Leo", lagnaRashi);
+  const gocharSnap = buildDynamicGocharSnapshot(lagnaNum, Number(chart?.tz ?? 5.5));
+  const cancerJupH = gocharSnap.current.jupiter.house;
+  const curJupTradSign = gocharSnap.current.jupiter.sign;
+  const curJupTradDig = gocharSnap.current.jupiter.dignityTag;
+  const leoJupH = gocharSnap.yearAhead.jupiter.house;
+  const nextJupTradSign = gocharSnap.yearAhead.jupiter.sign;
   const bestSavHouseIdx = savHouses.reduce((bestIdx, hObj, i) => ((hObj?.score || 0) > (savHouses[bestIdx]?.score || 0) ? i : bestIdx), 0);
   const bestSavSign = signFromHouse(lagnaRashi, bestSavHouseIdx + 1);
   const bestSavScore = savHouses[bestSavHouseIdx]?.score || 30;
@@ -394,11 +398,11 @@ export function generateStockTradingDossierHTML(
   const radarHumanCard = renderHumanImpactCardHtml({
     tier: isCancerPeak ? "TIER_HIGH" : "TIER_MID",
     badge: isCancerPeak ? "Your Natural Edge" : "Steady Engine (Needs Structure)",
-    title: `2026–2027 Market Timing Window (Jupiter in ${ordinal(cancerJupH)})`,
-    plainWords: `Exalted Jupiter in Cancer activates your ${ordinal(cancerJupH)} house through July 2027. ${isCancerPeak ? "This supports steady wealth harvesting and high-conviction long-term positioning." : "Use this cycle for hedged accumulation, debt reduction, and disciplined risk control."}`,
+    title: `${gocharSnap.nowYear}–${gocharSnap.nowYear + 1} Market Timing Window (Jupiter in ${ordinal(cancerJupH)})`,
+    plainWords: `Jupiter (${curJupTradDig}) activates your ${ordinal(cancerJupH)} house across ${gocharSnap.nearWindowLabel}. ${isCancerPeak ? "This supports steady wealth harvesting and high-conviction long-term positioning." : "Use this cycle for hedged accumulation, debt reduction, and disciplined risk control."}`,
     watchOutFor: `Assuming every rally continues indefinitely without profit-taking rules.`,
     nextMove: `Mark your calendar for ${bestSavSign} Solar transit (${bestSavScore} Bindus) as your top review window.`,
-    shastricProof: `Jupiter Cancer: H${cancerJupH} · Best SAV Sign: ${bestSavSign} (${bestSavScore} Bindus)`
+    shastricProof: `Jupiter ${curJupTradSign}: H${cancerJupH} · Best SAV Sign: ${bestSavSign} (${bestSavScore} Bindus)`
   }, { customStyle: "margin-top:8px;margin-bottom:0;padding:8px 10px;" });
 
   const headerRail = (kicker: string) => `
@@ -1660,12 +1664,12 @@ body {
       <div class="luxury-card" style="border-left:3px solid var(--emerald-bright);">
         <div style="display:flex;justify-content:space-between;align-items:center;">
           <span style="font-family:'Cinzel',serif;font-size:11.5px;font-weight:700;color:var(--gold-bright);">
-            WINDOW 1: DEC 2026 &ndash; JUL 2027 (JUPITER EXALTED IN ${ordinal(cancerJupH).toUpperCase()} HOUSE CANCER)
+            WINDOW 1: ${gocharSnap.nearWindowLabel.toUpperCase()} (JUPITER ${curJupTradDig.toUpperCase()} &middot; ${ordinal(cancerJupH).toUpperCase()} HOUSE)
           </span>
           <span class="tag-badge ${isCancerPeak ? "tag-emerald" : "tag-gold"}">${isCancerPeak ? "HARVEST ZENITH" : "HEDGED ACCUMULATION"}</span>
         </div>
         <p class="body-text" style="font-size:10.8px;margin-top:3px;">
-          Jupiter transits through its Exalted Sign Cancer in your ${ordinal(cancerJupH)} house (stationing direct in May 2027). ${isCancerPeak ? "High-conviction cycle for realizing portfolio gains and compounding wealth." : "Focus on debt-liquidation, risk audits, and hedged long-term accumulation."}
+          Jupiter transits ${curJupTradSign} (${curJupTradDig}) in your ${ordinal(cancerJupH)} house across ${gocharSnap.nearWindowLabel}. ${isCancerPeak ? "High-conviction cycle for realizing portfolio gains and compounding wealth." : "Focus on debt-liquidation, risk audits, and hedged long-term accumulation."}
         </p>
       </div>
 
@@ -1696,12 +1700,12 @@ body {
       <div class="luxury-card" style="border-left:3px solid var(--sapphire);">
         <div style="display:flex;justify-content:space-between;align-items:center;">
           <span style="font-family:'Cinzel',serif;font-size:11.5px;font-weight:700;color:var(--gold-bright);">
-            WINDOW 3: LATE 2027 (JUPITER IN LEO &middot; ${ordinal(leoJupH).toUpperCase()} HOUSE)
+            WINDOW 3: ${gocharSnap.lateWindowLabel.toUpperCase()} (JUPITER IN ${nextJupTradSign.toUpperCase()} &middot; ${ordinal(leoJupH).toUpperCase()} HOUSE)
           </span>
           <span class="tag-badge tag-sapphire">STRATEGIC SCALE</span>
         </div>
         <p class="body-text" style="font-size:10.8px;margin-top:3px;">
-          Jupiter transitions into Leo in your ${ordinal(leoJupH)} house, activating long-term strategic positioning and international diversification.
+          Jupiter transitions into ${nextJupTradSign} in your ${ordinal(leoJupH)} house, activating long-term strategic positioning and international diversification.
         </p>
       </div>
     </div>
@@ -1859,7 +1863,7 @@ body {
         </div>
         <div>
           <span class="kicker">${isCancerPeak ? "PEAK WEALTH GATE" : "HEDGED ACCUMULATION GATE"}</span>
-          <div style="color:var(--gold-bright);font-weight:700;">Dec 2026 &ndash; Jul 2027 (Jupiter Exalted in ${ordinal(cancerJupH)} House)</div>
+          <div style="color:var(--gold-bright);font-weight:700;">${gocharSnap.nearWindowLabel} (Jupiter ${curJupTradSign} &middot; ${ordinal(cancerJupH)} H)</div>
         </div>
       </div>
     </div>

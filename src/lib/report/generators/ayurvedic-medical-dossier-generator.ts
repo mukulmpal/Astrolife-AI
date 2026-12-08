@@ -23,7 +23,7 @@
 
 import type { ChartData } from "../../astro-engine/calculations";
 import type { PackageDossierOptions } from "../package-dossier-html-generator";
-import { getActiveDashaState, getPlanetLon, getSeekerAge, resolveGender, PLANET_WEEKDAYS } from "../dossier-shared-helpers";
+import { buildDynamicGocharSnapshot, getActiveDashaState, getPlanetLon, getSeekerAge, resolveGender, PLANET_WEEKDAYS } from "../dossier-shared-helpers";
 import { calculateMedical, type MedicalResult } from "../../astro-engine/medical";
 import {
   getPlanetaryDignity,
@@ -330,20 +330,21 @@ export function generateAyurvedicMedicalDossierHTML(
     shastricProof: `Active MD: ${activeDasha} · Lagnesh: ${lagnaLord} (H${lagneshData?.house || 1}) · Ojas: ${ojasScore}/100`
   }, { customStyle: "margin-top:8px;margin-bottom:0;padding:8px 10px;" });
 
-  const piscesSaturnH = houseFromLagna("Pisces", lagnaRashi);
-  const cancerJupH = houseFromLagna("Cancer", lagnaRashi);
-  const leoJupH = houseFromLagna("Leo", lagnaRashi);
-  const ariesSaturnH = houseFromLagna("Aries", lagnaRashi);
-  const capricornRahuH = houseFromLagna("Capricorn", lagnaRashi);
+  const medGochar = buildDynamicGocharSnapshot(lagnaIndex, Number(chart?.tz ?? 5.5));
+  const piscesSaturnH = medGochar.current.saturn.house;
+  const cancerJupH = medGochar.current.jupiter.house;
+  const curSatMedSign = medGochar.current.saturn.sign;
+  const curJupMedSign = medGochar.current.jupiter.sign;
+  const curJupMedDig = medGochar.current.jupiter.dignityTag;
 
   const transitHumanCard = renderHumanImpactCardHtml({
     tier: cancerJupH === 6 || cancerJupH === 8 || cancerJupH === 12 ? "TIER_MID" : "TIER_HIGH",
     badge: cancerJupH === 6 || cancerJupH === 8 || cancerJupH === 12 ? "Steady Engine (Needs Structure)" : "Your Natural Edge",
-    title: `2026–2027 Transit Outlook (Jupiter in ${ordinal(cancerJupH)} House)`,
-    plainWords: `Exalted Jupiter in Cancer activates your ${ordinal(cancerJupH)} house, while Saturn in Pisces tests discipline in your ${ordinal(piscesSaturnH)} house. Together, they reward structured preventive care and steady posture.`,
+    title: `${medGochar.nowYear}–${medGochar.nowYear + 1} Transit Outlook (Jupiter in ${ordinal(cancerJupH)} House)`,
+    plainWords: `Jupiter (${curJupMedDig}) activates your ${ordinal(cancerJupH)} house, while Saturn in ${curSatMedSign} tests discipline in your ${ordinal(piscesSaturnH)} house. Together, they reward structured preventive care and steady posture.`,
     watchOutFor: `Skipping mobility or hydration across ${lagnaRashi} sprints during Saturn's ${ordinal(piscesSaturnH)} transit.`,
     nextMove: `Add 10 minutes of gentle posture decompression tomorrow to support ${lagnaLord}.`,
-    shastricProof: `Saturn Pisces: H${piscesSaturnH} · Jupiter Cancer: H${cancerJupH} · Saturn Aries (2028): H${ariesSaturnH}`
+    shastricProof: `Saturn ${curSatMedSign}: H${piscesSaturnH} · Jupiter ${curJupMedSign}: H${cancerJupH} · Next Yr Jup: ${medGochar.yearAhead.jupiter.sign} (H${medGochar.yearAhead.jupiter.house})`
   }, { customStyle: "margin-top:8px;margin-bottom:0;padding:8px 10px;" });
 
   const headerRail = (sectionTitle: string) => `
@@ -1177,7 +1178,7 @@ body {
           <span class="tag-badge tag-emerald">GOVERNORS: MERCURY / MARS &middot; ROBUST</span>
         </div>
         <p class="body-text" style="font-size:10.8px;margin-top:2px;">
-          Majja fills the bone cavities and constitutes the central and peripheral nervous system, neural firing, and intuition (<em>Poorana</em>). With Mercury in ${mercuryPlanet?.sign || 'its sign'} (House ${mercuryPlanet?.house || 1}), your neural processing speed is formidable, with high cognitive stamina for strategic analysis and abstract problem-solving. <em>Protocol: Brahmi tea to soothe neural synapses after intense problem-solving.</em>
+          Majja fills the bone cavities and constitutes the central and peripheral nervous system, neural firing, and intuition (<em>Poorana</em>). With Mercury in ${mercuryPlanet?.sign || 'its sign'} (House ${mercuryPlanet?.house || 1}), your neural processing speed is formidable, with high cognitive stamina for strategic analysis and abstract problem-solving. <em>Protocol: ${powerHerb} infusion to soothe neural synapses after intense problem-solving.</em>
         </p>
       </div>
 
@@ -1729,43 +1730,33 @@ body {
         </tr>
       </thead>
       <tbody>
+        ${medGochar.fiveYearRows.map((row, idx) => {
+          const isSatHighlight = idx % 2 === 0;
+          const leadPlanet = isSatHighlight ? "Saturn" : idx === 1 ? "Jupiter" : "Rahu";
+          const target = isSatHighlight ? row.saturn : idx === 1 ? row.jupiter : row.rahu;
+          const occ = occupantsInHouse(target.house);
+          const col = ["var(--amber)", "var(--emerald-bright)", "var(--purple-bright)", "var(--ruby-bright)", "var(--teal-bright)"][idx % 5];
+          const organ = (RASHI_ANATOMY[target.sign]?.organ) || "Systemic Vitality & Cellular Balance";
+          const proto = isSatHighlight
+            ? "Daily mobility stretching; warm sesame oil grounding; avoid cold draft exposure"
+            : idx === 1
+            ? "Strong Ojas recovery window; ideal for preventive checkups and rejuvenation"
+            : "Favor balanced warm meals; practice breathwork mindfulness during high-output periods";
+          return `
         <tr>
-          <td><strong style="color:var(--amber);">${medNowYear - 1} &ndash; Mid ${medNowYear}</strong></td>
-          <td>Saturn in Pisces &middot; ${ordinal(piscesSaturnH)} House${occupantsInHouse(piscesSaturnH).length ? ` (over ${occupantsInHouse(piscesSaturnH).join(", ")})` : ""}</td>
-          <td>${RASHI_ANATOMY["Pisces"].organ}</td>
-          <td>Daily stretching; warm sesame oil massage; avoid cold drafty winds</td>
-        </tr>
-        <tr>
-          <td><strong style="color:var(--emerald-bright);">Mid ${medNowYear} &ndash; Mid ${medNowYear + 1}</strong></td>
-          <td>Jupiter Exalted in Cancer &middot; ${ordinal(cancerJupH)} House${occupantsInHouse(cancerJupH).length ? ` (over ${occupantsInHouse(cancerJupH).join(", ")})` : ""}</td>
-          <td>Ojas surge, cellular immunity, hepatic rejuvenation</td>
-          <td>Strong recovery window; ideal for preventive checkups and rejuvenation</td>
-        </tr>
-        <tr>
-          <td><strong style="color:var(--purple-bright);">Mid ${medNowYear + 1} &ndash; ${medNowYear + 2}</strong></td>
-          <td>Jupiter in Leo &middot; ${ordinal(leoJupH)} House${occupantsInHouse(leoJupH).length ? ` (over ${occupantsInHouse(leoJupH).join(", ")})` : ""}</td>
-          <td>${RASHI_ANATOMY["Leo"].organ}</td>
-          <td>Schedule regular nature retreats; practice steady hydration; support liver</td>
-        </tr>
-        <tr>
-          <td><strong style="color:var(--ruby-bright);">2028 &ndash; 2029</strong></td>
-          <td>Saturn enters Aries &middot; ${ordinal(ariesSaturnH)} House (Debilitated Transit)</td>
-          <td>${RASHI_ANATOMY["Aries"].organ}</td>
-          <td>Maintain routine blood work; avoid dehydration and hurried movement</td>
-        </tr>
-        <tr>
-          <td><strong style="color:var(--teal-bright);">2029 &ndash; 2030</strong></td>
-          <td>Rahu enters Capricorn &middot; ${ordinal(capricornRahuH)} House${occupantsInHouse(capricornRahuH).length ? ` (over ${occupantsInHouse(capricornRahuH).join(", ")})` : ""}</td>
-          <td>${RASHI_ANATOMY["Capricorn"].organ}</td>
-          <td>Favor balanced warm meals; practice mindfulness during high-output periods</td>
-        </tr>
+          <td><strong style="color:${col};">${row.windowLabel}</strong></td>
+          <td>${leadPlanet} ${target.dignityTag} &middot; ${ordinal(target.house)} House${occ.length ? ` (over ${occ.join(", ")})` : ""}</td>
+          <td>${organ}</td>
+          <td>${proto}</td>
+        </tr>`;
+        }).join("")}
       </tbody>
     </table>
 
     <!-- Critical Caution Box -->
     <div class="luxury-card" style="border:1.5px solid var(--amber);background:var(--surface);">
       <div class="card-title" style="color:var(--amber);font-size:11.5px;margin-bottom:3px;">
-        ✦ STRATEGIC HEALTH FOCUS FOR ${medNowYear - 1}&ndash;${medNowYear} (SATURN IN ${ordinal(piscesSaturnH).toUpperCase()} HOUSE)
+        ✦ STRATEGIC HEALTH FOCUS FOR ${medGochar.nowYear}&ndash;${medGochar.nowYear + 1} (SATURN IN ${curSatMedSign.toUpperCase()} &middot; ${ordinal(piscesSaturnH).toUpperCase()} HOUSE)
       </div>
       <p class="body-text" style="font-size:10.8px;">
         In classical Jyotish, Saturn transiting your ${ordinal(piscesSaturnH)} house enforces physical discipline: if you have been ignoring postural ergonomics, hydration, or sleep, Saturn manifests temporary stiffness or fatigue to prompt rest. Embracing daily stretching turns this transit into steady resilience.
@@ -2302,7 +2293,7 @@ body {
           </tr>
           <tr>
             <td><strong>08:30 &ndash; 09:00 AM</strong></td>
-            <td>Warm nourishing breakfast: basmati porridge or stewed apples; Brahmi tea</td>
+            <td>Warm nourishing breakfast: basmati porridge or stewed apples; ${powerHerb} infusion</td>
             <td>Jupiter &middot; Ojas Synthesis</td>
           </tr>
           <tr>

@@ -26,7 +26,7 @@ import type { ChartData } from "../../astro-engine/calculations";
 import { calculateAshtakavarga } from "../../astro-engine/ashtakavarga";
 import { calculateKunda } from "../../astro-engine/birth-rectification-engine";
 import type { PackageDossierOptions } from "../package-dossier-html-generator";
-import { getAkvHouseSav, getActiveDashaState, getGenderLateralizationSafe, getPlanetLon, getSeekerAge, resolveGender } from "../dossier-shared-helpers";
+import { buildDynamicGocharSnapshot, getAkvHouseSav, getActiveDashaState, getGenderLateralizationSafe, getPlanetLon, getSeekerAge, resolveGender } from "../dossier-shared-helpers";
 import {
   ALL_NAKSHATRAS,
   getPlanetaryDignity,
@@ -210,7 +210,9 @@ export function generateSpaceDestinyDossierHTML(
 
   const lateral = getGenderLateralizationSafe(resolvedGender);
 
-  const satPiscesHouse = ((11 - lagnaNum + 12) % 12) + 1;
+  const gocharSnap = buildDynamicGocharSnapshot(lagnaNum, Number(chart?.tz ?? 5.5));
+  const curSatSign = gocharSnap.current.saturn.sign;
+  const satPiscesHouse = gocharSnap.current.saturn.house;
   let savPiscesBindus = 28;
   try {
     const av = calculateAshtakavarga(chart.planets, chart.lagnaNum);
@@ -220,11 +222,18 @@ export function generateSpaceDestinyDossierHTML(
     savPiscesBindus = 28;
   }
 
-  const jupCancerHouse = ((3 - lagnaNum + 12) % 12) + 1;
+  const jupCancerHouse = gocharSnap.current.jupiter.house;
+  const curJupSign = gocharSnap.current.jupiter.sign;
+  const curJupDig = gocharSnap.current.jupiter.dignityTag;
+  const nextJupSign = gocharSnap.yearAhead.jupiter.sign;
+  const nextJupHouse = gocharSnap.yearAhead.jupiter.house;
   const moonSignIdx = moonPlanet?.sign ? SIGN_NAMES.indexOf(moonPlanet.sign) : 4;
-  const satFromMoon = ((11 - moonSignIdx + 12) % 12) + 1;
-  const rahuAquariusHouse = ((10 - lagnaNum + 12) % 12) + 1;
-  const ketuLeoHouse = ((4 - lagnaNum + 12) % 12) + 1;
+  const curSatIdx = SIGN_NAMES.indexOf(curSatSign);
+  const satFromMoon = (((curSatIdx >= 0 ? curSatIdx : 11) - moonSignIdx + 12) % 12) + 1;
+  const rahuAquariusHouse = gocharSnap.current.rahu.house;
+  const curRahuSign = gocharSnap.current.rahu.sign;
+  const ketuLeoHouse = gocharSnap.current.ketu.house;
+  const curKetuSign = gocharSnap.current.ketu.sign;
 
   const dashaState = getActiveDashaState(chart);
   const activeDasha = dashaState.activeDasha || "Unavailable";
@@ -692,7 +701,7 @@ body {
           <strong style="color:var(--emerald-bright);">MODULE II (Pages 9&ndash;11): Non-Destructive Space Harmonization</strong> &mdash; Zero demolition, 5-element color resonance, metal strips, plant alchemy, and bio-acoustic sound clearing.
         </div>
         <div style="background:var(--surface-elevated);padding:6px 10px;border-radius:4px;border-left:3px solid var(--gold);">
-          <strong style="color:var(--gold-bright);">MODULE III (Pages 12&ndash;15): Samudrika Palmistry Synchronicity</strong> &mdash; Earth-Air hand morphology, 4 vital lines, 7 planetary mounts, and the mystical cross.
+          <strong style="color:var(--gold-bright);">MODULE III (Pages 12&ndash;15): Samudrika Palmistry Synchronicity</strong> &mdash; ${palmMorph.cat.replace(" Category", "")} hand morphology, 4 vital lines, 7 planetary mounts, and the mystical cross.
         </div>
         <div style="background:var(--surface-elevated);padding:6px 10px;border-radius:4px;border-left:3px solid var(--ruby);">
           <strong style="color:var(--ruby-bright);">MODULE IV (Pages 16&ndash;18): Mathematical Birth Time Rectification (BTR)</strong> &mdash; Kunda Shastra (Lagna &times; 81 mod 360), Tattva balance, and KP sub-lord 0.01-minute verification.
@@ -1461,15 +1470,15 @@ body {
     <!-- Jupiter Gochar -->
     <div class="luxury-card" style="border:1.5px solid var(--emerald);margin-bottom:12px;">
       <div class="card-title" style="color:var(--emerald-bright);font-size:12px;font-family:'Cinzel',serif;">
-        ✦ JUPITER TRANSIT (GURU GOCHAR): EXALTED ${ordinal(jupCancerHouse).toUpperCase()} HOUSE OF ${[6, 8, 12].includes(jupCancerHouse) ? "COMPETITIVE VICTORY & SERVICE" : "REALIZED GAINS"}
+        ✦ JUPITER TRANSIT (GURU GOCHAR): ${curJupDig.toUpperCase()} &middot; ${ordinal(jupCancerHouse).toUpperCase()} HOUSE OF ${[6, 8, 12].includes(jupCancerHouse) ? "COMPETITIVE VICTORY & SERVICE" : "REALIZED GAINS"}
       </div>
       <p class="body-text" style="font-size:11.8px;margin-top:4px;">
-        Transit Jupiter enters its <strong>Exalted Sign Cancer (${ordinal(jupCancerHouse)} House from Lagna)</strong> from December 2026 through October 2027 (stationing direct in May 2027), before transitioning into Leo (${ordinal((jupCancerHouse % 12) + 1)} House) in November 2027.
+        Transit Jupiter moves through <strong>${curJupSign} (${curJupDig}, ${ordinal(jupCancerHouse)} House from Lagna)</strong> across ${gocharSnap.nearWindowLabel}, before progressing into ${nextJupSign} (${ordinal(nextJupHouse)} House) in ${gocharSnap.lateWindowLabel}.
       </p>
       <div style="background:var(--surface-elevated);padding:8px 10px;border-radius:4px;margin-top:6px;font-size:11.5px;">
         <strong style="color:var(--gold-bright);">Strategic Harvest Opportunity:</strong>
         <p style="color:var(--ivory-dim);margin-top:2px;">
-          This Exalted ${ordinal(jupCancerHouse)} House progression marks a key ${[6, 8, 12].includes(jupCancerHouse) ? "debt-clearance, audit, and disciplined scaling" : "commercial expansion"} era.
+          This ${curJupSign} (${ordinal(jupCancerHouse)} House) progression marks a key ${[6, 8, 12].includes(jupCancerHouse) ? "debt-clearance, audit, and disciplined scaling" : "commercial expansion"} era.
         </p>
       </div>
     </div>
@@ -1477,10 +1486,10 @@ body {
     <!-- Saturn Gochar -->
     <div class="luxury-card" style="border:1.5px solid var(--sapphire);">
       <div class="card-title" style="color:var(--sapphire-bright);font-size:12px;font-family:'Cinzel',serif;">
-        ✦ SATURN TRANSIT (SHANI GOCHAR): ${ordinal(satPiscesHouse).toUpperCase()} HOUSE PISCES TRANSIT
+        ✦ SATURN TRANSIT (SHANI GOCHAR): ${ordinal(satPiscesHouse).toUpperCase()} HOUSE ${curSatSign.toUpperCase()} TRANSIT
       </div>
       <p class="body-text" style="font-size:11.8px;margin-top:4px;">
-        Saturn transits through <strong>Pisces at 00° &ndash; 05° (${ordinal(satPiscesHouse)} House from Lagna, ${ordinal(satFromMoon)} from natal Moon)</strong>.
+        Saturn transits through <strong>${curSatSign} (${ordinal(satPiscesHouse)} House from Lagna, ${ordinal(satFromMoon)} from natal Moon)</strong>.
       </p>
       <div style="background:var(--surface-elevated);padding:8px 10px;border-radius:4px;margin-top:6px;font-size:11.5px;">
         <strong style="color:var(--gold-bright);">Institutional Milestone:</strong>
@@ -1514,11 +1523,11 @@ body {
         </div>
         <div>
           <span class="kicker">Saturn Current Transit:</span>
-          <div style="color:var(--sapphire-bright);font-weight:600;">Pisces (${ordinal(satFromMoon)} from natal Moon)</div>
+          <div style="color:var(--sapphire-bright);font-weight:600;">${curSatSign} (${ordinal(satFromMoon)} from natal Moon)</div>
         </div>
         <div>
           <span class="kicker">Ashtakavarga Strength:</span>
-          <div style="color:var(--emerald-bright);font-weight:700;">${savPiscesBindus} Bindus in Pisces (Baseline)</div>
+          <div style="color:var(--emerald-bright);font-weight:700;">${savPiscesBindus} Bindus in ${curSatSign} (Baseline)</div>
         </div>
         <div>
           <span class="kicker">Functional Status:</span>
@@ -1556,26 +1565,26 @@ body {
       The lunar nodes represent karmic velocity. Their ongoing transit across the chart activates key axes of service, competition, and international scale.
     </p>
 
-    <!-- Rahu in Aquarius -->
+    <!-- Rahu Transit -->
     <div class="luxury-card" style="border:1.5px solid var(--emerald);margin-bottom:12px;">
       <div class="card-title" style="color:var(--emerald-bright);font-size:12px;font-family:'Cinzel',serif;">
-        ✦ RAHU TRANSITING AQUARIUS (${ordinal(rahuAquariusHouse).toUpperCase()} HOUSE OF STRATEGIC MOMENTUM)
+        ✦ RAHU TRANSITING ${curRahuSign.toUpperCase()} (${ordinal(rahuAquariusHouse).toUpperCase()} HOUSE OF STRATEGIC MOMENTUM)
       </div>
       <p class="body-text" style="font-size:11.8px;margin-top:4px;">
-        In classical Vedic astrology, Rahu in strategic houses acts with concentrated intensity. Rahu overcomes obstacles, resolves outstanding bottlenecks, and grants decisive advantage in strategic initiatives.
+        In classical Vedic astrology, Rahu in ${curRahuSign} (${ordinal(rahuAquariusHouse)} house) acts with concentrated intensity. Rahu overcomes obstacles, resolves outstanding bottlenecks, and grants decisive advantage in strategic initiatives.
       </p>
       <div style="font-size:11px;color:var(--gold);margin-top:6px;">
         ✦ Key Window: Aggressively pitch for high-stakes enterprise projects; move with deliberate technical speed.
       </div>
     </div>
 
-    <!-- Ketu in Leo -->
+    <!-- Ketu Transit -->
     <div class="luxury-card" style="border:1.5px solid var(--gold);margin-bottom:10px;">
       <div class="card-title" style="color:var(--gold-bright);font-size:12px;font-family:'Cinzel',serif;">
-        ✦ KETU TRANSITING LEO (${ordinal(ketuLeoHouse).toUpperCase()} HOUSE OF DEEP R&amp;D &amp; EXPANSION)
+        ✦ KETU TRANSITING ${curKetuSign.toUpperCase()} (${ordinal(ketuLeoHouse).toUpperCase()} HOUSE OF DEEP R&amp;D &amp; EXPANSION)
       </div>
       <p class="body-text" style="font-size:11.8px;margin-top:4px;">
-        Ketu moves through Leo (${ordinal(ketuLeoHouse)} house from Lagna). This stimulates intense spiritual breakthroughs, interest in deep architecture, and scaling into foreign or abstract frontiers.
+        Ketu moves through ${curKetuSign} (${ordinal(ketuLeoHouse)} house from Lagna). This stimulates intense spiritual breakthroughs, interest in deep architecture, and scaling into foreign or abstract frontiers.
       </p>
       <div style="font-size:11px;color:var(--gold);margin-top:6px;">
         ✦ Balance Protocol: Daily 2-inch navel cow ghee seal to keep the nervous system grounded during deep work sprints.
@@ -1598,14 +1607,14 @@ body {
     <div class="luxury-card" style="margin-bottom:8px;border-left:3px solid var(--emerald-bright);">
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <span style="font-family:'Cinzel',serif;font-size:11.5px;font-weight:700;color:var(--gold-bright);">
-          GATE 1: DECEMBER 2026 &ndash; JULY 2027 (JUPITER EXALTED IN CANCER &middot; ${ordinal(jupCancerHouse).toUpperCase()} HOUSE)
+          GATE 1: ${gocharSnap.nearWindowLabel.toUpperCase()} (JUPITER ${curJupDig.toUpperCase()} &middot; ${ordinal(jupCancerHouse).toUpperCase()} HOUSE)
         </span>
         <span class="tag-badge ${[6, 8, 12].includes(jupCancerHouse) ? "tag-gold" : "tag-emerald"}">${[6, 8, 12].includes(jupCancerHouse) ? "COMPETITIVE VICTORY &amp; SERVICE" : "HARVEST ZENITH"}</span>
       </div>
       <p class="body-text" style="font-size:11.2px;margin-top:4px;">
         ${[6, 8, 12].includes(jupCancerHouse)
-          ? `Exalted Jupiter in Cancer activates your ${ordinal(jupCancerHouse)} house (stationing direct in May 2027). Frame this as a cycle of competitive victory, debt clearance, and disciplined service scaling.`
-          : `Exalted Jupiter in Cancer activates your ${ordinal(jupCancerHouse)} house of sovereign growth (stationing direct in May 2027). Prime commercial monetization window. Launch premium offerings, close high-value partnerships, and harvest capital surplus.`}
+          ? `Jupiter (${curJupDig}) activates your ${ordinal(jupCancerHouse)} house (${gocharSnap.nearWindowLabel}). Frame this as a cycle of competitive victory, debt clearance, and disciplined service scaling.`
+          : `Jupiter (${curJupDig}) activates your ${ordinal(jupCancerHouse)} house of sovereign growth (${gocharSnap.nearWindowLabel}). Prime commercial monetization window. Launch premium offerings, close high-value partnerships, and harvest capital surplus.`}
       </p>
     </div>
 
@@ -1687,11 +1696,11 @@ body {
         </div>
         <div>
           <span class="kicker">SHANI GOCHAR REALITY</span>
-          <div style="color:var(--emerald-bright);font-weight:700;">Saturn in Pisces = Institutional Discipline</div>
+          <div style="color:var(--emerald-bright);font-weight:700;">Saturn in ${curSatSign} (H${satPiscesHouse}) = Discipline</div>
         </div>
         <div>
           <span class="kicker">PEAK WEALTH GATE</span>
-          <div style="color:var(--gold-bright);font-weight:700;">Dec 2026 &ndash; Jul 2027 (Jupiter in Cancer &middot; ${ordinal(jupCancerHouse)} H)</div>
+          <div style="color:var(--gold-bright);font-weight:700;">${gocharSnap.nearWindowLabel} (Jupiter ${curJupSign} &middot; ${ordinal(jupCancerHouse)} H)</div>
         </div>
       </div>
     </div>

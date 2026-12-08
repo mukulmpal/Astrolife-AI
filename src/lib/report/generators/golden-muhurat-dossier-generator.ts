@@ -200,7 +200,19 @@ export function generateGoldenMuhuratDossierHTML(
     houseFromLagna("Pisces", lagnaRashi),
   ];
 
-  // Native age calculation
+  // Native age & timezone-aware eclipse formatter
+  const tzNum = typeof chart?.tz === "number" && Number.isFinite(chart.tz) ? chart.tz : 5.5;
+  const tzLabel = Math.abs(tzNum - 5.5) < 0.01 ? "IST" : `UTC${tzNum >= 0 ? "+" : ""}${tzNum}`;
+  const fmtFromIstMin = (istMinutes: number) => {
+    const shifted = Math.round(istMinutes + (tzNum - 5.5) * 60);
+    const wrapped = ((shifted % 1440) + 1440) % 1440;
+    const h24 = Math.floor(wrapped / 60);
+    const mm = wrapped % 60;
+    const ap = h24 >= 12 ? "PM" : "AM";
+    const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+    return `${h12.toString().padStart(2, "0")}:${mm.toString().padStart(2, "0")} ${ap}`;
+  };
+  const fmtIstWindow = (sMin: number, eMin: number) => `${fmtFromIstMin(sMin)} &ndash; ${fmtFromIstMin(eMin)} (${tzLabel})`;
   const nativeAge = typeof seekerAge === "number" ? seekerAge : (new Date().getFullYear() - (parseInt(String(birthDate).slice(0, 4), 10) || 1995));
   const isMatureNative = nativeAge >= 38;
 
@@ -1765,7 +1777,7 @@ export function generateGoldenMuhuratDossierHTML(
         <tr>
           <th>Celestial Event</th>
           <th>Date of Event</th>
-          <th>Blackout Hours (IST)</th>
+          <th>Blackout Hours (${tzLabel})</th>
           <th>Mandatory Inaction Protocol</th>
         </tr>
       </thead>
@@ -1773,25 +1785,25 @@ export function generateGoldenMuhuratDossierHTML(
         <tr>
           <td><strong style="color:var(--ruby-bright);">Annular Solar Eclipse</strong></td>
           <td><strong>06 Feb 2027</strong></td>
-          <td>02:30 PM &ndash; 08:30 PM (IST)</td>
+          <td>${fmtIstWindow(14 * 60 + 30, 20 * 60 + 30)}</td>
           <td>Major Solar Eclipse: Zero commercial contracts; pause algorithmic trading engines; spiritual silence.</td>
         </tr>
         <tr>
           <td><strong style="color:var(--teal-bright);">Penumbral Lunar Eclipse</strong></td>
           <td><strong>21 Feb 2027</strong></td>
-          <td>08:00 PM &ndash; 11:30 PM (IST)</td>
+          <td>${fmtIstWindow(20 * 60, 23 * 60 + 30)}</td>
           <td>Upachhaya Grahan (NASA Catalog): Traditional Shastric Sutak is exempt; subtle meditative quietude advised.</td>
         </tr>
         <tr>
           <td><strong style="color:var(--ruby-bright);">Total Solar Eclipse</strong></td>
           <td><strong>02 Aug 2027</strong></td>
-          <td>01:00 PM &ndash; 07:00 PM (IST)</td>
+          <td>${fmtIstWindow(13 * 60, 19 * 60)}</td>
           <td>Major Solar Eclipse: Complete digital detox; chant Surya Gayatri; avoid financial asset disbursements.</td>
         </tr>
         <tr>
           <td><strong style="color:var(--teal-bright);">Penumbral Lunar Eclipse</strong></td>
           <td><strong>17 Aug 2027</strong></td>
-          <td>10:00 PM &ndash; 01:30 AM (IST)</td>
+          <td>${fmtIstWindow(22 * 60, 25 * 60 + 30)}</td>
           <td>Upachhaya Grahan: Traditional Shastric Sutak is exempt; standard constructive activities permitted with peaceful mind.</td>
         </tr>
       </tbody>

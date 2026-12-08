@@ -26,6 +26,8 @@ import { calculateKarakas } from "../../astro-engine/jaimini";
 import { calculateShadbala } from "../../astro-engine/shadbala";
 import type { PackageDossierOptions } from "../package-dossier-html-generator";
 import {
+  buildDynamicGocharSnapshot,
+  buildDynamicRollingMonths,
   getActiveDashaState,
   getGenderLateralizationSafe,
   getSeekerAge,
@@ -685,62 +687,79 @@ export function generateSacredUnionDossierHTML(
     };
   };
 
+  const tzNumForGochar = Number(chart?.tz ?? 5.5);
+  const gocharSnap = buildDynamicGocharSnapshot(lagnaNum, tzNumForGochar, now);
+  const rollingMonths = buildDynamicRollingMonths({
+    lagnaNum,
+    activeDasha,
+    activeAntar,
+    domain: "union",
+    refDate: now,
+    cityTz: tzNumForGochar,
+  });
+
   const primaryWindowLabel = `${getOffsetMonth(0).full} — ${getOffsetMonth(5).full}`;
   const secondaryWindowLabel = `${getOffsetMonth(7).full} — ${getOffsetMonth(11).full}`;
-  const jupiterSanctionLabel = `Active (${getOffsetMonth(0).short})`;
+  const jupiterSanctionLabel = `Active (${getOffsetMonth(0).short} · ${gocharSnap.current.jupiter.sign})`;
   const topActionDatesStr = `${getOffsetMonth(1).shortName} 6, 12, 19, 27 | ${getOffsetMonth(2).shortName} 4, 11, 18 | ${getOffsetMonth(5).shortName} 7, 15`;
 
   const RADAR_TEMPLATES = [
     {
       qTitle: "Quarter 1: The Initiation & Awakening Wave",
-      qSub: "Detailed predictive roadmap detailing weekly relationship shifts, family talks, and astrological timing.",
+      qSub: "Detailed predictive roadmap detailing weekly relationship shifts, family talks, and live Gochar timing.",
       months: [
         {
-          badge: "HIGH FAVORABLE", badgeClass: "badge-favorable", border: "var(--emerald)", base: 86, sign: "Cancer",
-          transit: "Jupiter in Cancer",
-          body: (h: number) => `<strong>${escapeHtml(subjectName)} (${seventhSign} 7th House):</strong> Matrimonial talks gain momentum as Jupiter aspects House ${h}, linking ${seventhLord} and ${darakaraka.planet} into serious ${activeAntar} dialogue.`,
+          badge: "HIGH FAVORABLE", badgeClass: "badge-favorable", border: "var(--emerald)", base: 86,
+          sign: rollingMonths[0].jupiterSign,
+          transit: `Jupiter in ${rollingMonths[0].jupiterSign}`,
+          body: (h: number) => `<strong>${escapeHtml(subjectName)} (${seventhSign} 7th House):</strong> Matrimonial talks gain momentum as Jupiter in ${rollingMonths[0].jupiterSign} activates House ${h}, linking ${seventhLord} and ${darakaraka.planet} into serious ${activeAntar} dialogue.`,
           datesLabel: "Favorable Dates for Serious Talks", days: "7, 14, 21, 28", note: "Avoid ego arguments mid-month."
         },
         {
-          badge: "GOLDEN ALIGNMENT", badgeClass: "badge-golden", border: "var(--gold)", base: 89, sign: "Capricorn",
-          transit: "Sun in Capricorn",
-          body: (h: number) => `<strong>Peak Family Confirmation (${lagnaRashi}):</strong> Sun traversing House ${h} clarifies mutual family values between your ${moonRashi} Moon and ${d9Lagna} D-9 Navamsha.`,
+          badge: "GOLDEN ALIGNMENT", badgeClass: "badge-golden", border: "var(--gold)", base: 89,
+          sign: rollingMonths[1].sunSign,
+          transit: `Sun in ${rollingMonths[1].sunSign}`,
+          body: (h: number) => `<strong>Peak Family Confirmation (${lagnaRashi}):</strong> Sun traversing ${rollingMonths[1].sunSign} (House ${h}) clarifies mutual family values between your ${moonRashi} Moon and ${d9Lagna} D-9 Navamsha.`,
           datesLabel: "Favorable Dates for Commitment", days: "6, 12, 19, 27", note: "Ideal period for family formalization."
         }
       ]
     },
     {
       qTitle: "Quarter 1 Peak: Deepening Ties & Formalization",
-      qSub: `Transits through Houses ${getHouseFromLagna("Pisces", lagnaNum)} &amp; ${getHouseFromLagna("Aries", lagnaNum)} solidify ${darakaraka.planet} commitment.`,
+      qSub: `Transits through Houses ${rollingMonths[2].venusHouse} &amp; ${rollingMonths[3].mercuryHouse} solidify ${darakaraka.planet} commitment.`,
       months: [
         {
-          badge: "FAVORABLE HARMONY", badgeClass: "badge-favorable", border: "var(--emerald)", base: 83, sign: "Pisces",
-          transit: "Venus in Pisces — Exalted",
-          body: (h: number) => `<strong>Exalted Venus Window (House ${h}):</strong> Exalted Shukra uplifts your natal Venus (${venusRashi}, House ${venusHouse}), deepening romantic warmth during ${activeDasha}.`,
+          badge: "FAVORABLE HARMONY", badgeClass: "badge-favorable", border: "var(--emerald)", base: 83,
+          sign: rollingMonths[2].venusSign,
+          transit: `Venus in ${rollingMonths[2].venusSign}${rollingMonths[2].venusSign === "Pisces" ? " — Exalted" : ""}`,
+          body: (h: number) => `<strong>Shukra Harmony Window (House ${h}):</strong> Venus in ${rollingMonths[2].venusSign} uplifts your natal Venus (${venusRashi}, House ${venusHouse}), deepening romantic warmth during ${activeDasha}.`,
           datesLabel: "Favorable Dates for Romance", days: "4, 11, 18, 24", note: "High romantic resonance."
         },
         {
-          badge: "AUSPICIOUS TRANSITION", badgeClass: "badge-golden", border: "var(--gold)", base: 85, sign: "Aries",
-          transit: "Mercury in Aries",
-          body: (h: number) => `<strong>Practical Alignment (House ${h}):</strong> Transparent financial and living-space planning aligns ${escapeHtml(subjectName)}'s ${seventhLord} seventh lord cleanly.`,
+          badge: "AUSPICIOUS TRANSITION", badgeClass: "badge-golden", border: "var(--gold)", base: 85,
+          sign: rollingMonths[3].mercurySign,
+          transit: `Mercury in ${rollingMonths[3].mercurySign}`,
+          body: (h: number) => `<strong>Practical Alignment (House ${h}):</strong> Mercury in ${rollingMonths[3].mercurySign} supports transparent financial and living-space planning around ${escapeHtml(subjectName)}'s ${seventhLord} seventh lord.`,
           datesLabel: "Favorable Dates for Practical Plans", days: "5, 13, 22, 29", note: "Zero misunderstanding windows."
         }
       ]
     },
     {
       qTitle: "Quarter 2: Family Integration & Patience Test",
-      qSub: `Balancing ${lagnaRashi} household expectations relative to Rahu (${rahuRashi}, House ${rahuHouse}) with tact.`,
+      qSub: `Balancing ${lagnaRashi} household expectations relative to Rahu (${rollingMonths[4].rahuSign}, House ${rollingMonths[4].rahuHouse}) with tact.`,
       months: [
         {
-          badge: "CAUTION ON EXTENDED FAMILY", badgeClass: "badge-caution", border: "var(--rose)", base: 68, sign: "Aries",
-          transit: "Sun conjunct Rahu",
-          body: (h: number) => `<strong>Nodal Sensitivity (House ${h}):</strong> Outside relatives may weigh in on logistics; keep decisions anchored inside ${escapeHtml(subjectName)}'s immediate trust circle.`,
+          badge: "CAUTION ON EXTENDED FAMILY", badgeClass: "badge-caution", border: "var(--rose)", base: 68,
+          sign: rollingMonths[4].sunSign,
+          transit: `Sun in ${rollingMonths[4].sunSign} · Rahu in ${rollingMonths[4].rahuSign}`,
+          body: (h: number) => `<strong>Solar-Nodal Sensitivity (House ${h}):</strong> Sun in ${rollingMonths[4].sunSign} activates outer family dynamics; keep decisions anchored inside ${escapeHtml(subjectName)}'s immediate trust circle.`,
           datesLabel: "Favorable Dates for Diplomatic Discussions", days: "8, 17, 26", note: "Practice calm neutrality mid-month."
         },
         {
-          badge: "RECONCILIATION & HARMONY", badgeClass: "badge-favorable", border: "var(--emerald)", base: 81, sign: "Cancer",
-          transit: "Jupiter Station Direct in Cancer",
-          body: (h: number) => `<strong>Guru Direct Blessing (House ${h}):</strong> Jupiter's forward motion blesses ${jupiterRashi} natal Guru (House ${jupiterHouse}), restoring elder goodwill and unity.`,
+          badge: "RECONCILIATION & HARMONY", badgeClass: "badge-favorable", border: "var(--emerald)", base: 81,
+          sign: rollingMonths[5].jupiterSign,
+          transit: `Jupiter in ${rollingMonths[5].jupiterSign}`,
+          body: (h: number) => `<strong>Guru Blessing (House ${h}):</strong> Jupiter transiting ${rollingMonths[5].jupiterSign} reinforces ${jupiterRashi} natal Guru (House ${jupiterHouse}), restoring elder goodwill and unity.`,
           datesLabel: "Favorable Dates for Family Gatherings", days: "7, 15, 23, 30", note: "High mutual warmth."
         }
       ]
@@ -750,15 +769,17 @@ export function generateSacredUnionDossierHTML(
       qSub: `Shared public visibility across ${escapeHtml(subjectName)}'s ${lagnaRashi} social sphere and rituals.`,
       months: [
         {
-          badge: "HIGH SOCIAL ELEVATION", badgeClass: "badge-favorable", border: "var(--emerald)", base: 85, sign: "Gemini",
-          transit: "Mars in Gemini",
-          body: (h: number) => `<strong>Social Recognition (House ${h}):</strong> Joint social engagements strengthen mutual pride, supported by ${darakaraka.planet} and ${activeDasha} momentum.`,
+          badge: "HIGH SOCIAL ELEVATION", badgeClass: "badge-favorable", border: "var(--emerald)", base: 85,
+          sign: rollingMonths[6].marsSign,
+          transit: `Mars in ${rollingMonths[6].marsSign}`,
+          body: (h: number) => `<strong>Social Recognition (House ${h}):</strong> Mars traversing ${rollingMonths[6].marsSign} energizes joint social engagements alongside ${darakaraka.planet} and ${activeDasha} momentum.`,
           datesLabel: "Favorable Dates for Public Engagements", days: "5, 12, 19, 26", note: "Excellent for shared hosting."
         },
         {
-          badge: "DOMESTIC SANCTUARY", badgeClass: "badge-golden", border: "var(--gold)", base: 87, sign: "Cancer",
-          transit: "Venus in Cancer",
-          body: (h: number) => `<strong>Home &amp; Shared Assets (House ${h}):</strong> Harmonizes ${venusRashi} Venus comfort with joint domestic stability and auspicious investments.`,
+          badge: "DOMESTIC SANCTUARY", badgeClass: "badge-golden", border: "var(--gold)", base: 87,
+          sign: rollingMonths[7].venusSign,
+          transit: `Venus in ${rollingMonths[7].venusSign}`,
+          body: (h: number) => `<strong>Home &amp; Shared Assets (House ${h}):</strong> Venus in ${rollingMonths[7].venusSign} harmonizes ${venusRashi} comfort with joint domestic stability and auspicious investments.`,
           datesLabel: "Favorable Dates for Joint Investments", days: "4, 11, 18, 25", note: "High prosperity alignment."
         }
       ]
@@ -768,15 +789,17 @@ export function generateSacredUnionDossierHTML(
       qSub: `Settling ${moonRashi} lunar rhythms and ${seventhSign} partnership comfort into steady daily peace.`,
       months: [
         {
-          badge: "DOMESTIC ANCHOR", badgeClass: "badge-favorable", border: "var(--emerald)", base: 82, sign: "Leo",
-          transit: "Venus in Leo",
-          body: (h: number) => `<strong>Private Sanctuary (House ${h}):</strong> Quiet domestic routines honor ${escapeHtml(subjectName)}'s ${nakshatra} Moon rhythm without external friction.`,
+          badge: "DOMESTIC ANCHOR", badgeClass: "badge-favorable", border: "var(--emerald)", base: 82,
+          sign: rollingMonths[8].venusSign,
+          transit: `Venus in ${rollingMonths[8].venusSign}`,
+          body: (h: number) => `<strong>Private Sanctuary (House ${h}):</strong> Quiet domestic routines under Venus in ${rollingMonths[8].venusSign} honor ${escapeHtml(subjectName)}'s ${nakshatra} Moon rhythm without friction.`,
           datesLabel: "Favorable Dates for Quiet Dinners & Retreat", days: "6, 14, 21, 28", note: "High emotional grounding."
         },
         {
-          badge: "CLARITY & RENEWAL", badgeClass: "badge-golden", border: "var(--gold)", base: 88, sign: "Virgo",
-          transit: "Mercury in Virgo — Exalted",
-          body: (h: number) => `<strong>Exalted Mercury Clarity (House ${h}):</strong> Honest empathetic dialogue resolves lingering friction under ${activeAntar} guidance.`,
+          badge: "CLARITY & RENEWAL", badgeClass: "badge-golden", border: "var(--gold)", base: 88,
+          sign: rollingMonths[9].mercurySign,
+          transit: `Mercury in ${rollingMonths[9].mercurySign}${rollingMonths[9].mercurySign === "Virgo" ? " — Exalted" : ""}`,
+          body: (h: number) => `<strong>Budha Dialogue Clarity (House ${h}):</strong> Mercury in ${rollingMonths[9].mercurySign} fosters honest empathetic dialogue under ${activeAntar} guidance.`,
           datesLabel: "Favorable Dates for Clear Communication", days: "3, 10, 18, 25", note: "Optimal for signing joint agreements."
         }
       ]
@@ -786,15 +809,17 @@ export function generateSacredUnionDossierHTML(
       qSub: `Completing ${escapeHtml(subjectName)}'s 12-month cycle with resilient ${d9Lagna} Navamsha harmony.`,
       months: [
         {
-          badge: "FESTIVE HARMONY", badgeClass: "badge-favorable", border: "var(--emerald)", base: 84, sign: "Libra",
-          transit: "Sun in Libra",
-          body: (h: number) => `<strong>Extended Family Unity (House ${h}):</strong> Festive gatherings cement mutual respect around your ${seventhSign} partnership axis.`,
+          badge: "FESTIVE HARMONY", badgeClass: "badge-favorable", border: "var(--emerald)", base: 84,
+          sign: rollingMonths[10].sunSign,
+          transit: `Sun in ${rollingMonths[10].sunSign}`,
+          body: (h: number) => `<strong>Extended Family Unity (House ${h}):</strong> Sun in ${rollingMonths[10].sunSign} cements mutual respect around your ${seventhSign} partnership axis.`,
           datesLabel: "Favorable Dates for Festive Blessings", days: "5, 12, 20, 27", note: "High auspiciousness."
         },
         {
-          badge: "MASTER CULMINATION", badgeClass: "badge-golden", border: "var(--gold)", base: 91, sign: "Leo",
-          transit: "Jupiter in Leo trine 4th house",
-          body: (h: number) => `<strong>Master Crescendo (${activeDasha}-${activeAntar}):</strong> Jupiter trining House ${h} seals domestic peace and ${lagnaLord}-backed longevity.`,
+          badge: "MASTER CULMINATION", badgeClass: "badge-golden", border: "var(--gold)", base: 91,
+          sign: rollingMonths[11].jupiterSign,
+          transit: `Jupiter in ${rollingMonths[11].jupiterSign}`,
+          body: (h: number) => `<strong>Master Crescendo (${activeDasha}-${activeAntar}):</strong> Jupiter in ${rollingMonths[11].jupiterSign} illuminates House ${h}, sealing domestic peace and ${lagnaLord}-backed longevity.`,
           datesLabel: "Favorable Dates for Milestone Planning", days: "4, 11, 19, 26", note: "Peak matrimonial harmony."
         }
       ]
@@ -2034,7 +2059,7 @@ ${radarPagesHtml}
         </div>
         <div>
           <span class="kicker">CORE TRANSIT CATALYST</span>
-          <div style="color:var(--ivory);font-weight:600;">Jupiter in Cancer/Leo trine 7th Bhava</div>
+          <div style="color:var(--ivory);font-weight:600;">Jupiter ${gocharSnap.current.jupiter.sign} &rarr; ${gocharSnap.yearAhead.jupiter.sign} (H${gocharSnap.current.jupiter.house} &rarr; H${gocharSnap.yearAhead.jupiter.house})</div>
         </div>
         <div>
           <span class="kicker">TOP ACTION DATES</span>

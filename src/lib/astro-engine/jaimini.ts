@@ -1596,8 +1596,14 @@ export function evaluateAkAmkAnalysis(
   const DUAL_SIGNS = [2, 5, 8, 11];
   const isAkInDual = DUAL_SIGNS.includes(ak.signNum);
   const isAmkInDual = DUAL_SIGNS.includes(amk.signNum);
-  const isAkRetro = Boolean(chart.planets[ak.planet]?.retrograde);
-  const isAmkRetro = Boolean(chart.planets[amk.planet]?.retrograde);
+  const isAkRetro = Boolean(
+    chart.planets[ak.planet]?.retrograde ??
+      (chart.planets[ak.planet] as { isRetrograde?: boolean } | undefined)?.isRetrograde
+  );
+  const isAmkRetro = Boolean(
+    chart.planets[amk.planet]?.retrograde ??
+      (chart.planets[amk.planet] as { isRetrograde?: boolean } | undefined)?.isRetrograde
+  );
   const isSupremeTeacherYoga = isAkInDual && isAmkInDual && isAkRetro && isAmkRetro && !isGkAspectingRajayoga;
 
   const isRajayoga = (isConjunct || isMutualAspect) && isAuspiciousHouse;
@@ -1662,7 +1668,10 @@ export function evaluateRetrogrades(chart: ChartData): RetrogradePlanetInfo[] {
 
   for (const p of GRAHA) {
     const data = chart.planets[p];
-    if (data?.retrograde) {
+    const isRetro = Boolean(
+      data?.retrograde ?? (data as { isRetrograde?: boolean } | undefined)?.isRetrograde
+    );
+    if (isRetro) {
       const pSignNum = Math.floor(md(data.lon, 360) / 30);
       const pHouse = md(pSignNum - lagnaNum, 12) + 1;
       results.push({

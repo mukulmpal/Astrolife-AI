@@ -6,7 +6,7 @@
 //             Future Transit Window Scanning, Medical Safe Tone
 // ============================================================
 
-import { type ChartData, computePlanets, getJD } from "./calculations";
+import { type ChartData, computePlanets, getJD, parseLocalDateToUtcMs } from "./calculations";
 import { getCurrentDashaHierarchy5Levels, getNakshatraFromLongitude, NAVTARA, resolveActiveDashaPeriods } from "./dasha";
 
 export type FamilyMemberKey =
@@ -202,7 +202,7 @@ export function scanFamilyMemberHealth(
   let pdPlanet: string | undefined = undefined;
 
   try {
-    const birthDate = new Date(`${chart.dob}T${chart.tob}`);
+    const birthDate = new Date(parseLocalDateToUtcMs(chart.dob, chart.tob || "12:00", chart.tz ?? 5.5));
     const moonNak = getNakshatraFromLongitude(chart.planets.Moon.lon);
     const dHierarchy = getCurrentDashaHierarchy5Levels(birthDate, moonNak, targetDate);
     mdPlanet = dHierarchy.mahadasha.lord;

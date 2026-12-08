@@ -20,7 +20,7 @@
  */
 
 import type { KPPlanet } from "./kp";
-import type { ChartData } from "./calculations";
+import { type ChartData, parseLocalDateToUtcMs } from "./calculations";
 import type {
   KPPredictiveEvidence,
   SignificationGrade,
@@ -294,7 +294,7 @@ export function buildCurrentDashaHierarchyEvidence(
 ): KPDashaHierarchyEvidence {
   const moonSidereal = chart?.planets?.Moon?.lon ?? 0;
   const nak = getNakshatraFromLongitude(moonSidereal);
-  const birthDate = new Date(`${chart.dob}T${chart.tob}`);
+  const birthDate = new Date(parseLocalDateToUtcMs(chart.dob, chart.tob || "12:00", chart.tz ?? 5.5));
 
   // Retrieve exact 5 levels from existing dasha.ts engine
   const hierarchy5 = getCurrentDashaHierarchy5Levels(birthDate, nak, asOfDate);

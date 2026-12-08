@@ -804,10 +804,18 @@ export interface DynamicRadarMonth {
   label: string;
   sunSign: string;
   sunHouse: number;
+  marsSign: string;
+  marsHouse: number;
+  mercurySign: string;
+  mercuryHouse: number;
+  venusSign: string;
+  venusHouse: number;
   jupiterSign: string;
   jupiterHouse: number;
   saturnSign: string;
   saturnHouse: number;
+  rahuSign: string;
+  rahuHouse: number;
   primaryTransitText: string;
   headline: string;
   probability: number;
@@ -815,6 +823,119 @@ export interface DynamicRadarMonth {
   badgeLabel: string;
   narrative: string;
   favorableDates: string[];
+}
+
+export interface GocharPlanetState {
+  sign: string;
+  house: number;
+  dignityTag: string;
+}
+
+export interface DynamicGocharSnapshot {
+  nowYear: number;
+  nearWindowLabel: string;
+  lateWindowLabel: string;
+  next12RangeLabel: string;
+  current: {
+    jupiter: GocharPlanetState;
+    saturn: GocharPlanetState;
+    rahu: GocharPlanetState;
+    ketu: GocharPlanetState;
+  };
+  halfYearAhead: {
+    jupiter: GocharPlanetState;
+    saturn: GocharPlanetState;
+    rahu: GocharPlanetState;
+  };
+  yearAhead: {
+    jupiter: GocharPlanetState;
+    saturn: GocharPlanetState;
+    rahu: GocharPlanetState;
+  };
+  fiveYearRows: Array<{
+    windowLabel: string;
+    jupiter: GocharPlanetState;
+    saturn: GocharPlanetState;
+    rahu: GocharPlanetState;
+  }>;
+}
+
+function planetGocharState(
+  planet: string,
+  lon: number,
+  cleanLagna: number
+): GocharPlanetState {
+  const idx = Math.floor((((lon % 360) + 360) % 360) / 30);
+  const sign = SIGN_NAMES[idx];
+  const house = getHouseFromLagna(sign, cleanLagna);
+  const dig = computeClassicalDignity(planet, sign, lon);
+  const dignityTag = dig.includes("Exalt") || dig.includes("Uchcha")
+    ? `Exalted in ${sign}`
+    : dig.includes("Own") || dig.includes("Swa")
+    ? `Own Sign ${sign}`
+    : dig.includes("Debilitat") || dig.includes("Neecha")
+    ? `Debilitated in ${sign}`
+    : `in ${sign}`;
+  return { sign, house, dignityTag };
+}
+
+export function buildDynamicGocharSnapshot(
+  lagnaNum: number,
+  cityTz = 5.5,
+  refDate: Date = new Date()
+): DynamicGocharSnapshot {
+  const cleanLagna = Number.isFinite(lagnaNum)
+    ? ((Math.trunc(lagnaNum) % 12) + 12) % 12
+    : 0;
+  const fmtYmd = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+      Math.min(28, d.getDate())
+    ).padStart(2, "0")}`;
+  const fmtShort = (d: Date) =>
+    `${MONTH_NAMES[d.getMonth()].slice(0, 3)} ${d.getFullYear()}`;
+
+  const sampleAt = (d: Date) => {
+    const tp = computePlanets(getJD(fmtYmd(d), "12:00", cityTz));
+    return {
+      jupiter: planetGocharState("Jupiter", tp.Jupiter, cleanLagna),
+      saturn: planetGocharState("Saturn", tp.Saturn, cleanLagna),
+      rahu: planetGocharState("Rahu", tp.Rahu, cleanLagna),
+      ketu: planetGocharState("Ketu", tp.Ketu, cleanLagna),
+    };
+  };
+
+  const d0 = new Date(refDate.getFullYear(), refDate.getMonth(), 15);
+  const d6 = new Date(refDate.getFullYear(), refDate.getMonth() + 6, 15);
+  const d7 = new Date(refDate.getFullYear(), refDate.getMonth() + 7, 15);
+  const d8 = new Date(refDate.getFullYear(), refDate.getMonth() + 8, 15);
+  const d11 = new Date(refDate.getFullYear(), refDate.getMonth() + 11, 15);
+  const d12 = new Date(refDate.getFullYear(), refDate.getMonth() + 12, 15);
+
+  const current = sampleAt(d0);
+  const halfYearAhead = sampleAt(d6);
+  const yearAhead = sampleAt(d12);
+
+  const fiveYearRows = [0, 1, 2, 3, 4].map((offset) => {
+    const dt = new Date(refDate.getFullYear() + offset, refDate.getMonth(), 15);
+    const snap = sampleAt(dt);
+    return {
+      windowLabel: offset === 0 ? `${dt.getFullYear()} (Active)` : `${dt.getFullYear()} – ${dt.getFullYear() + 1}`,
+      jupiter: snap.jupiter,
+      saturn: snap.saturn,
+      rahu: snap.rahu,
+    };
+  });
+
+  return {
+    nowYear: refDate.getFullYear(),
+    nearWindowLabel: `${fmtShort(d0)} &ndash; ${fmtShort(d7)}`,
+    lateWindowLabel: `${fmtShort(d8)} &ndash; ${fmtShort(d11)}`,
+    next12RangeLabel: `${fmtShort(d0)} &ndash; ${fmtShort(d11)}`,
+    current,
+    halfYearAhead: { jupiter: halfYearAhead.jupiter, saturn: halfYearAhead.saturn, rahu: halfYearAhead.rahu },
+    yearAhead: { jupiter: yearAhead.jupiter, saturn: yearAhead.saturn, rahu: yearAhead.rahu },
+    fiveYearRows,
+  };
 }
 
 export interface DynamicRollingRadarParams {
@@ -887,16 +1008,28 @@ export function buildDynamicRollingMonths(
     const transitPlanets = computePlanets(jd);
 
     const sunSignIdx = Math.floor((((transitPlanets.Sun % 360) + 360) % 360) / 30);
+    const marsSignIdx = Math.floor((((transitPlanets.Mars % 360) + 360) % 360) / 30);
+    const mercSignIdx = Math.floor((((transitPlanets.Mercury % 360) + 360) % 360) / 30);
+    const venSignIdx = Math.floor((((transitPlanets.Venus % 360) + 360) % 360) / 30);
     const jupSignIdx = Math.floor((((transitPlanets.Jupiter % 360) + 360) % 360) / 30);
     const satSignIdx = Math.floor((((transitPlanets.Saturn % 360) + 360) % 360) / 30);
+    const rahuSignIdx = Math.floor((((transitPlanets.Rahu % 360) + 360) % 360) / 30);
 
     const sunSign = SIGN_NAMES[sunSignIdx];
+    const marsSign = SIGN_NAMES[marsSignIdx];
+    const mercurySign = SIGN_NAMES[mercSignIdx];
+    const venusSign = SIGN_NAMES[venSignIdx];
     const jupiterSign = SIGN_NAMES[jupSignIdx];
     const saturnSign = SIGN_NAMES[satSignIdx];
+    const rahuSign = SIGN_NAMES[rahuSignIdx];
 
     const sunHouse = getHouseFromLagna(sunSign, cleanLagna);
+    const marsHouse = getHouseFromLagna(marsSign, cleanLagna);
+    const mercuryHouse = getHouseFromLagna(mercurySign, cleanLagna);
+    const venusHouse = getHouseFromLagna(venusSign, cleanLagna);
     const jupiterHouse = getHouseFromLagna(jupiterSign, cleanLagna);
     const saturnHouse = getHouseFromLagna(saturnSign, cleanLagna);
+    const rahuHouse = getHouseFromLagna(rahuSign, cleanLagna);
 
     const savBindus =
       Array.isArray(akvHouseSav) && akvHouseSav.length === 12
@@ -954,10 +1087,18 @@ export function buildDynamicRollingMonths(
       label: `${monthName} ${year}`,
       sunSign,
       sunHouse,
+      marsSign,
+      marsHouse,
+      mercurySign,
+      mercuryHouse,
+      venusSign,
+      venusHouse,
       jupiterSign,
       jupiterHouse,
       saturnSign,
       saturnHouse,
+      rahuSign,
+      rahuHouse,
       primaryTransitText,
       headline,
       probability,
@@ -1254,16 +1395,16 @@ const DOMAIN_QUOTE_BANK: Record<DossierQuoteDomain, DomainQuoteItem[]> = {
       sanskrit: "होराबलविचारेण बुधसूर्यबलात् तथा । वाणिज्ये लाभसिद्धिः स्याद् धैर्येण च रक्षेद् धनम् ॥",
       quote: "Evaluating planetary Hora, Mercury precision, and patient risk discipline secures lasting commercial gains.",
       source: "Hora Shastra · Vanijya",
-      doFn: (c) => `Execute high-conviction entries only when Ashtakavarga bindus and ${c.eleventhLord} align.`,
-      avoidFn: (c) => `Overtrading in low-bindu Ashtakavarga periods or choppy lunar days.`,
-      nextFn: (c) => `Log every entry rationale against planetary timing in your trader journal this week.`,
+      doFn: (c) => `Execute high-conviction entries only when Ashtakavarga bindus and ${c.eleventhLord} align for ${c.lagna}.`,
+      avoidFn: (c) => `Overtrading in low-bindu periods or choppy ${c.moon} Moon transits.`,
+      nextFn: (c) => `Log every ${c.dasha}–${c.antar} entry rationale against planetary timing this week.`,
     },
     {
       sanskrit: "व्ययाष्टमगते पापे साहसं परिवर्जयेत् । विवेकेन तु रक्षेत सञ्चितं धनमात्मनः ॥",
       quote: "When 8th or 12th house triggers dominate, avoid reckless leverage and safeguard accumulated capital.",
       source: "Chanakya Artha & Jyotish",
-      doFn: (c) => `Keep strict 20% speculation caps and favor hedged multi-quarter compounding.`,
-      avoidFn: (c) => `Uncapped F&O leverage or doubling down on losing positions.`,
+      doFn: (c) => `Keep strict 20% speculation caps for ${c.lagna} Lagna and favor hedged multi-quarter compounding.`,
+      avoidFn: (c) => `Uncapped F&O leverage or doubling down during adverse ${c.antar} antardasha swings.`,
       nextFn: (c) => `Audit portfolio beta and trim speculative exposure in weak ${c.antar} sectors.`,
     },
     {
@@ -1271,8 +1412,8 @@ const DOMAIN_QUOTE_BANK: Record<DossierQuoteDomain, DomainQuoteItem[]> = {
       quote: "A calm, Sattvic mind free from greed and haste makes every market decision sharper and more profitable.",
       source: "Artha Shastra · Trading Mindset",
       doFn: (c) => `Pair ${c.lagnaLord} analytical discipline with pre-planned exit targets before entering.`,
-      avoidFn: (c) => `Checking intraday noise compulsively when no directional transit edge exists.`,
-      nextFn: (c) => `Commit to pre-market checklist validation on every single allocation this week.`,
+      avoidFn: (c) => `Checking intraday noise compulsively when your ${c.moon} Moon lacks directional transit edge.`,
+      nextFn: (c) => `Commit to ${c.lagna}-calibrated pre-market checklist validation on every ${c.dasha} allocation.`,
     },
   ],
 };
@@ -1342,7 +1483,7 @@ export function applyLuxuryPageFillAndSutras(
         <div style="border-left:3px solid var(--gold-bright, #E5C985);background:var(--surface-elevated, rgba(201,169,97,0.06));padding:6px 10px;border-radius:0 6px 6px 0;margin-bottom:7px;">
           <div class="devanagari-safe" style="font-size:11.5px;color:var(--gold-bright, #E5C985);margin-bottom:2px;letter-spacing:0 !important;">${escapeHtml(q.sanskrit)}</div>
           <div style="font-family:'Cormorant Garamond',serif;font-style:italic;font-size:11.5px;color:var(--ivory-dim, #D4CEBF);line-height:1.35;">
-            &ldquo;${escapeHtml(q.quote)}&rdquo; <span style="font-style:normal;font-size:9px;color:var(--gold, #C9A961);">&mdash; ${escapeHtml(q.source)}</span>
+            &ldquo;${escapeHtml(q.quote)}&rdquo; <span style="font-style:normal;font-size:9px;color:var(--gold, #C9A961);">&mdash; ${escapeHtml(q.source)} &middot; ${escapeHtml(lagna)} (${escapeHtml(dashaState.activeDasha)})</span>
           </div>
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:6px;">

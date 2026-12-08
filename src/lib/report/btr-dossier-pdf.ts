@@ -7,6 +7,7 @@
  * ============================================================================
  */
 
+import { createHash } from "crypto";
 import PDFDocument from "pdfkit";
 import type { BTRCandidate, BTRInput } from "../astro-engine/birth-rectification-engine";
 import { buildPdfSecurityOptions, registerAstroLifeFonts } from "./pdf-font-registry";
@@ -439,8 +440,13 @@ function renderPage3TimelineAndAudit(doc: InstanceType<typeof PDFDocument>, c: B
 
   // Official Seal Signature Area
   const sealY = bibTop + 65;
+  const certDigest = createHash("sha256")
+    .update(`${c.date}|${c.time}|${c.lagnaRashi}|${c.lagnaSubLord}|${c.moonNakshatra}|${c.confidence}`)
+    .digest("hex")
+    .slice(0, 14)
+    .toUpperCase();
   doc.fontSize(8).fillColor("#8C6508").text("CERTIFICATION AUTHORITY", 45, sealY);
-  doc.fontSize(7.5).fillColor("#4A4238").text("AstroLife Algorithmic Governance Committee\nHash: " + Math.random().toString(36).substring(2, 15).toUpperCase(), 45, sealY + 12);
+  doc.fontSize(7.5).fillColor("#4A4238").text("AstroLife Algorithmic Governance Committee\nHash: " + certDigest, 45, sealY + 12);
 
   doc.fontSize(8).fillColor("#8C6508").text("VERIFICATION STATUS", 380, sealY);
   doc.fontSize(7.5).fillColor("#15803D").text("✓ MATHEMATICALLY SEALED & VERIFIED\nReady for High-Precision Dasha & Kundli Predictions", 380, sealY + 12);
