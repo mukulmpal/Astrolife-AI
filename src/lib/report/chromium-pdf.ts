@@ -112,16 +112,21 @@ export async function renderHtmlToPdfBuffer(html: string): Promise<ChromiumPdfRe
 
     const page = await browser.newPage();
     await page.setViewport({ width: 794, height: 1123, deviceScaleFactor: 1 });
-    await page.setContent(html, { waitUntil: "domcontentloaded", timeout: 25_000 });
+    try {
+      await page.setContent(html, { waitUntil: "load", timeout: 12_000 });
+      await page.waitForNetworkIdle({ idleTime: 250, timeout: 6_000 }).catch(() => {});
+    } catch {
+      // Proceed cleanly even if an external font CDN stalls past 12s
+    }
     // Ensure @media print strips any interactive toolbar if included
     await page.addStyleTag({
       content: "@media print { .astrolife-print-bar { display: none !important; } }",
     });
-    // Bounded wait for remote Google Fonts (Devanagari/Cinzel/Cormorant) so PDF never hangs
+    // Bounded wait for loaded Google Fonts (Devanagari/Cinzel/Cormorant/Symbols)
     await page.evaluate(
       () => Promise.race([document.fonts.ready, new Promise((resolve) => setTimeout(resolve, 4000))])
     );
-    await new Promise((resolve) => setTimeout(resolve, 150));
+    await new Promise((resolve) => setTimeout(resolve, 200));
 
     const uint8 = await page.pdf({
       format: "A4",
