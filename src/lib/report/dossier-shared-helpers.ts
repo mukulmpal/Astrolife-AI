@@ -1562,3 +1562,27 @@ export function injectDossierPrintToolbar(
 </body>`;
   return html.replace(/<\/body>/i, toolbarHtml);
 }
+
+const STAR_SVG_ICON =
+  `<svg viewBox="0 0 16 16" fill="currentColor" style="display:inline-block;vertical-align:-0.08em;width:0.78em;height:0.78em;flex-shrink:0;" aria-hidden="true"><path d="M8 0L9.9 6.1L16 8L9.9 9.9L8 16L6.1 9.9L0 8L6.1 6.1Z"/></svg>`;
+
+/**
+ * Ensures decorative symbols (especially U+2726 ✦ and checklist/status glyphs) render cleanly on
+ * headless Linux/Sparticuz Chromium PDF containers where system symbol fonts are minimal.
+ */
+export function normalizeDossierSymbolsForPdf(html: string): string {
+  const symbolsFontHead =
+    `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Symbols+2&display=swap"/>` +
+    `<style>.astrolife-sym{font-family:'Noto Sans Symbols 2','Noto Sans','Apple Symbols',sans-serif !important;}</style>` +
+    `</head>`;
+  let out = html.replace(/<\/head>/i, symbolsFontHead);
+
+  const bodyIdx = out.search(/<body\b/i);
+  if (bodyIdx === -1) return out;
+  const headPart = out.slice(0, bodyIdx);
+  const bodyPart = out
+    .slice(bodyIdx)
+    .replace(/✦/g, STAR_SVG_ICON)
+    .replace(/([✓✕★⚠])/g, '<span class="astrolife-sym">$1</span>');
+  return headPart + bodyPart;
+}

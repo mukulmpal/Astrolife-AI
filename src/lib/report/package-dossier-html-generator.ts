@@ -57,6 +57,7 @@ import {
   renderNorthIndianSvg,
   buildDynamicRollingMonths,
   injectDossierPrintToolbar,
+  normalizeDossierSymbolsForPdf,
 } from "./dossier-shared-helpers";
 
 export interface PackageDossierOptions {
@@ -118,13 +119,14 @@ export function generatePackageDossierHTML(
   options: PackageDossierOptions = {}
 ): string {
   const html = generatePackageDossierHTMLCore(chart, options);
-  return options.includePrintToolbar
+  const withToolbar = options.includePrintToolbar
     ? injectDossierPrintToolbar(
         html,
         options.reportTitle || "AstroLife 24-Page Sacred Dossier",
         Boolean(options.isSample)
       )
     : html;
+  return normalizeDossierSymbolsForPdf(withToolbar);
 }
 
 function generatePackageDossierHTMLCore(
