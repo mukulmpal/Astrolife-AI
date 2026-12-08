@@ -928,9 +928,9 @@ export function buildDynamicGocharSnapshot(
 
   return {
     nowYear: refDate.getFullYear(),
-    nearWindowLabel: `${fmtShort(d0)} &ndash; ${fmtShort(d7)}`,
-    lateWindowLabel: `${fmtShort(d8)} &ndash; ${fmtShort(d11)}`,
-    next12RangeLabel: `${fmtShort(d0)} &ndash; ${fmtShort(d11)}`,
+    nearWindowLabel: `${fmtShort(d0)} \u2013 ${fmtShort(d7)}`,
+    lateWindowLabel: `${fmtShort(d8)} \u2013 ${fmtShort(d11)}`,
+    next12RangeLabel: `${fmtShort(d0)} \u2013 ${fmtShort(d11)}`,
     current,
     halfYearAhead: { jupiter: halfYearAhead.jupiter, saturn: halfYearAhead.saturn, rahu: halfYearAhead.rahu },
     yearAhead: { jupiter: yearAhead.jupiter, saturn: yearAhead.saturn, rahu: yearAhead.rahu },
