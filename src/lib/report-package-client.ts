@@ -171,6 +171,65 @@ export async function downloadPackageDossierPDF(
   setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
 
+export async function openPackageDossierPrintView(params: {
+  reportId: string;
+  reportTitle: string;
+  chart?: ChartData | null;
+  birth?: Record<string, unknown>;
+  customer?: Record<string, unknown>;
+  orderId?: string;
+  paymentId?: string;
+  signature?: string;
+  gender?: string;
+  isSample?: boolean;
+}): Promise<void> {
+  const printWin = window.open("", "_blank");
+  if (printWin) {
+    printWin.document.write(
+      `<!doctype html><html><body style="background:#0c0b09;color:#e5c985;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;"><div style="text-align:center;"><div style="font-size:20px;margin-bottom:8px;">✦ Preparing Your 24-Page Luxury Dossier...</div><div style="font-size:13px;color:#b8b0a0;">Rendering A4 Vedic pages and Sanskrit typography</div></div></body></html>`
+    );
+  }
+
+  try {
+    const response = await fetch("/api/reports/generate-pdf", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        reportId: params.reportId,
+        reportTitle: params.reportTitle,
+        chart: params.chart || undefined,
+        birth: params.birth,
+        gender: params.gender,
+        customer: params.customer || { name: params.chart?.name || "Sacred Seeker" },
+        orderId: params.orderId,
+        paymentId: params.paymentId,
+        signature: params.signature,
+        isSample: Boolean(params.isSample),
+        format: "html",
+      }),
+    });
+
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+
+    const html = await response.text();
+    if (printWin) {
+      printWin.document.open();
+      printWin.document.write(html);
+      printWin.document.close();
+    } else {
+      const htmlBlob = new Blob([html], { type: "text/html;charset=utf-8" });
+      const htmlUrl = URL.createObjectURL(htmlBlob);
+      window.open(htmlUrl, "_blank");
+      setTimeout(() => URL.revokeObjectURL(htmlUrl), 60_000);
+    }
+  } catch (err) {
+    if (printWin) printWin.close();
+    throw err;
+  }
+}
+
 export async function previewPackageDossierPDF(
   chart: ChartData,
   packageId: string,

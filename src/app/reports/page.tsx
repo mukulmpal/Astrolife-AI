@@ -8,6 +8,7 @@ import { calculateChart, type ChartData } from "@/lib/astro-engine/calculations"
 import { calculateDivisional } from "@/lib/astro-engine/divisional";
 import { getActiveDashaState, getPlanetLon } from "@/lib/report/dossier-shared-helpers";
 import { savePurchasedReport, triggerDossierDownload } from "@/lib/user-reports";
+import { openPackageDossierPrintView } from "@/lib/report-package-client";
 import { listSavedCharts, loadSavedChart, type SavedChartSummary } from "@/lib/user-chart";
 
 interface ReportItem {
@@ -432,6 +433,47 @@ export default function ReportsStorePage() {
       alert("Could not load sample preview. Please try again.");
     } finally {
       setSampleLoadingId(null);
+    }
+  };
+
+  const handleOpenHtmlPrintPreview = async (
+    report: { id: string; title: string; order_id?: string; payment_id?: string; signature?: string },
+    isSample = false
+  ) => {
+    try {
+      setDownloading(true);
+      const resolvedGender =
+        effectiveGender ||
+        (activeNatalChart as (ChartData & { gender?: string }) | null)?.gender ||
+        undefined;
+      await openPackageDossierPrintView({
+        reportId: report.id,
+        reportTitle: report.title,
+        chart: activeNatalChart,
+        gender: resolvedGender,
+        birth: {
+          name: customerName || activeNatalChart?.name || "Sacred Seeker",
+          dob: customerDob || activeNatalChart?.dob || "2000-01-01",
+          tob: customerTob || activeNatalChart?.tob || "12:00",
+          city: customerCity || activeNatalChart?.city || "New Delhi",
+          ...(resolvedGender ? { gender: resolvedGender } : {}),
+        },
+        customer: {
+          name: customerName || activeNatalChart?.name || "Sacred Seeker",
+          email: customerEmail,
+          phone: customerPhone,
+          ...(resolvedGender ? { gender: resolvedGender } : {}),
+        },
+        orderId: report.order_id,
+        paymentId: report.payment_id,
+        signature: report.signature,
+        isSample,
+      });
+    } catch (err) {
+      console.error("HTML Print Preview error:", err);
+      alert("Could not open 24-page print preview. Please allow popups and try again.");
+    } finally {
+      setDownloading(false);
     }
   };
 
@@ -1450,6 +1492,14 @@ export default function ReportsStorePage() {
                   </>
                 )}
               </button>
+              <button
+                type="button"
+                onClick={() => handleOpenHtmlPrintPreview(purchasedReport, false)}
+                disabled={downloading}
+                className="py-2.5 px-4 text-center rounded-xl bg-white border border-[#c8a030]/60 text-[#8B6B16] font-semibold text-xs transition-colors hover:bg-[#FAF7F2] disabled:opacity-60"
+              >
+                ✦ View 24-Page Luxury Preview &amp; Print PDF
+              </button>
               <Link
                 href="/dashboard"
                 className="py-2.5 px-4 text-center rounded-xl bg-white border border-[#16a34a]/40 text-[#16a34a] font-semibold text-xs transition-colors hover:bg-slate-50"
@@ -2040,6 +2090,16 @@ export default function ReportsStorePage() {
                 )}
               </button>
 
+              <button
+                type="button"
+                disabled={downloading}
+                onClick={() => handleOpenHtmlPrintPreview(purchasedReport, false)}
+                className="w-full py-2.5 px-4 rounded-xl border border-[#c8a030]/60 text-[#8B6B16] bg-white hover:bg-[#FAF7F2] text-xs font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
+              >
+                <span>✦</span>
+                <span>Open 24-Page Luxury Preview &amp; Save as PDF (Print)</span>
+              </button>
+
               {/* Viral WhatsApp Share Action */}
               <a
                 href={`https://api.whatsapp.com/send?text=${encodeURIComponent(
@@ -2396,6 +2456,16 @@ export default function ReportsStorePage() {
                       <span>Download Full Personalized Sample PDF (Watermarked Free)</span>
                     </>
                   )}
+                </button>
+
+                <button
+                  type="button"
+                  disabled={downloading}
+                  onClick={() => handleOpenHtmlPrintPreview(previewModalReport, true)}
+                  className="w-full py-2 px-4 rounded-xl border border-[#1A1A1A]/15 text-[#4A4238] bg-[#FAF7F2] hover:bg-[#F3ECE0] text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
+                >
+                  <span>✦</span>
+                  <span>Preview 24-Page Interactive Dossier &amp; Print PDF</span>
                 </button>
               </div>
 

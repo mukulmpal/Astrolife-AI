@@ -1508,3 +1508,57 @@ export function applyLuxuryPageFillAndSutras(
   }
   return parts.join("");
 }
+
+/**
+ * Injects a floating, non-printing toolbar into 24-page HTML dossiers so users can inspect
+ * all A4 pages cleanly in-browser and save via native window.print() ("Save as PDF").
+ */
+export function injectDossierPrintToolbar(
+  html: string,
+  title = "AstroLife 24-Page Sacred Dossier",
+  isSample = false
+): string {
+  if (html.includes("astrolife-print-bar")) return html;
+  const safeTitle = escapeHtml(title);
+  const toolbarHtml = `
+<style>
+  @media screen {
+    body { padding-top: 58px !important; background: #070605 !important; }
+    .page { margin: 18px auto !important; box-shadow: 0 20px 60px rgba(0,0,0,0.75) !important; }
+  }
+  @media print {
+    .astrolife-print-bar { display: none !important; }
+    body { padding-top: 0 !important; }
+    .page { margin: 0 !important; box-shadow: none !important; }
+  }
+  .astrolife-print-bar {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 99999;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 10px 20px;
+    background: rgba(12, 11, 9, 0.96);
+    border-bottom: 1px solid rgba(201, 169, 97, 0.45);
+    backdrop-filter: blur(10px);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: #F7F3E9;
+  }
+</style>
+<div class="astrolife-print-bar">
+  <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+    <span style="color:#E5C985;font-size:15px;">✦</span>
+    <div style="min-width:0;">
+      <div style="font-size:13px;font-weight:700;color:#F7F3E9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${safeTitle}${isSample ? " (Sample Preview)" : ""}</div>
+      <div style="font-size:11px;color:#B8B0A0;">Print Tip: Destination = <strong>Save as PDF</strong> &middot; Paper = <strong>A4</strong> &middot; Enable <strong>Background graphics</strong></div>
+    </div>
+  </div>
+  <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+    <button type="button" onclick="window.print()" style="cursor:pointer;background:linear-gradient(135deg,#C9A961,#9E7D34);color:#0C0B09;border:none;border-radius:8px;padding:8px 16px;font-size:12.5px;font-weight:700;">
+      Save as 24-Page A4 PDF
+    </button>
+    <button type="button" onclick="window.close()" style="cursor:pointer;background:rgba(255,255,255,0.08);color:#D4CEBF;border:1px solid rgba(255,255,255,0.18);border-radius:8px;padding:8px 12px;font-size:12px;">
+      Close
+    </button>
+  </div>
+</div>
+</body>`;
+  return html.replace(/<\/body>/i, toolbarHtml);
+}

@@ -56,6 +56,7 @@ import {
   getNakshatraMetadata,
   renderNorthIndianSvg,
   buildDynamicRollingMonths,
+  injectDossierPrintToolbar,
 } from "./dossier-shared-helpers";
 
 export interface PackageDossierOptions {
@@ -72,6 +73,7 @@ export interface PackageDossierOptions {
   gender?: "male" | "female" | string;
   language?: "en" | "hi" | "hinglish";
   pdfPassword?: string;
+  includePrintToolbar?: boolean;
 }
 
 const PANCHANG_TITHIS = [
@@ -112,6 +114,20 @@ const PLANET_RESONANCE_META: Readonly<Record<string, { hue: string; avoid: strin
 };
 
 export function generatePackageDossierHTML(
+  chart: ChartData,
+  options: PackageDossierOptions = {}
+): string {
+  const html = generatePackageDossierHTMLCore(chart, options);
+  return options.includePrintToolbar
+    ? injectDossierPrintToolbar(
+        html,
+        options.reportTitle || "AstroLife 24-Page Sacred Dossier",
+        Boolean(options.isSample)
+      )
+    : html;
+}
+
+function generatePackageDossierHTMLCore(
   chart: ChartData,
   options: PackageDossierOptions = {}
 ): string {

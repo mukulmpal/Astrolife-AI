@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { generateUnifiedPdf } from "@/lib/report/unified-pdf-service";
+import { renderHtmlToPdfBuffer } from "@/lib/report/chromium-pdf";
 import { generatePackageDossierHTML } from "@/lib/report/package-dossier-html-generator";
 import { resolveGender } from "@/lib/report/dossier-shared-helpers";
 import { resolveDossierChart } from "@/lib/report/dossier-birth-chart";
@@ -132,10 +133,13 @@ export async function POST(request: NextRequest) {
       pdfPassword: !isSample && typeof pdfPassword === "string" ? pdfPassword.trim().slice(0, 64) : undefined,
     };
 
-    const isAdminOnly = Boolean(authUser?.email && isAdminUser(authUser.email));
+    const canRenderHtmlPreview = isEliteOrAdmin || hasVerifiedPayment || isSample;
 
-    if (isAdminOnly && body.format === "html") {
-      const html = generatePackageDossierHTML(chart, dossierOptions);
+    if (canRenderHtmlPreview && body.format === "html") {
+      const html = generatePackageDossierHTML(chart, {
+        ...dossierOptions,
+        includePrintToolbar: true,
+      });
       await trackReportGeneration({
         reportCode,
         reportType: String(reportId),
@@ -143,7 +147,7 @@ export async function POST(request: NextRequest) {
         pageCount: "24 pages",
         userId: authUser?.id ?? null,
         userEmail: authUser?.email || customer?.email || "Anonymous",
-        isAdminGenerated: true,
+        isAdminGenerated: isEliteOrAdmin,
         isSample,
         nativeName: chart.name || customer?.name || "Subject",
         nativeDob: chart.dob,
@@ -168,22 +172,53 @@ export async function POST(request: NextRequest) {
           "Cache-Control": "no-store, no-cache, must-revalidate",
           "X-AstroLife-Report-Code": reportCode,
           "X-AstroLife-Report-ID": String(reportId),
+          "X-AstroLife-Sample-Mode": isSample ? "true" : "false",
           "X-AstroLife-Template-Tier": "elite-dossier-v1",
           "X-AstroLife-PDF-Engine": "html-masterwork-24p",
         },
       });
     }
 
-    // Unified serverless vector PDFKit pipeline (<1s, zero Chromium RAM overhead)
-    const pdfResult = await generateUnifiedPdf({
-      kind: "dossier",
-      chart,
-      options: dossierOptions,
-    });
-    const pdfBuffer = pdfResult.buffer;
-    const pdfEngineUsed = pdfResult.engine;
-    const resolvedPageCount = pdfResult.pageCount;
-    const resolvedByteLength = pdfResult.byteLength;
+    // Server-side 24-page HTML-to-PDF via Chromium / Gotenberg (with vector PDFKit safety fallback)
+    let pdfBuffer: Buffer;
+    let pdfEngineUsed: string;
+    let resolvedPageCount: number | undefined;
+    let resolvedByteLength: number;
+
+    if (!dossierOptions.pdfPassword) {
+      try {
+        const html = generatePackageDossierHTML(chart, {
+          ...dossierOptions,
+          includePrintToolbar: false,
+        });
+        const chromiumResult = await renderHtmlToPdfBuffer(html);
+        pdfBuffer = chromiumResult.buffer;
+        pdfEngineUsed = chromiumResult.engine;
+        resolvedPageCount = 24;
+        resolvedByteLength = chromiumResult.byteLength;
+      } catch (chromiumErr) {
+        console.warn("[reports/generate-pdf] Chromium 24p failed, falling back to pdfkit-unified:", chromiumErr);
+        const pdfResult = await generateUnifiedPdf({
+          kind: "dossier",
+          chart,
+          options: dossierOptions,
+        });
+        pdfBuffer = pdfResult.buffer;
+        pdfEngineUsed = pdfResult.engine;
+        resolvedPageCount = pdfResult.pageCount;
+        resolvedByteLength = pdfResult.byteLength;
+      }
+    } else {
+      const pdfResult = await generateUnifiedPdf({
+        kind: "dossier",
+        chart,
+        options: dossierOptions,
+      });
+      pdfBuffer = pdfResult.buffer;
+      pdfEngineUsed = pdfResult.engine;
+      resolvedPageCount = pdfResult.pageCount;
+      resolvedByteLength = pdfResult.byteLength;
+    }
 
     const safeTitle = (reportTitle || "Report")
       .replace(/[^a-zA-Z0-9 ]/g, "")

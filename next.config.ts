@@ -5,12 +5,24 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["pdfkit", "@sparticuz/chromium", "puppeteer-core"],
   outputFileTracingIncludes: {
     "/api/generate-pdf": ["./src/assets/fonts/**/*"],
-    "/api/reports/generate-pdf": ["./src/assets/fonts/**/*"],
+    "/api/reports/generate-pdf": [
+      "./src/assets/fonts/**/*",
+      "./node_modules/@sparticuz/chromium/**/*",
+      "./node_modules/puppeteer-core/**/*",
+    ],
     "/api/reports/send-email": ["./src/assets/fonts/**/*"],
     "/api/astro/rectify/pdf": ["./src/assets/fonts/**/*"],
   },
   outputFileTracingExcludes: {
-    "/api/**": [
+    "/api/generate-pdf": [
+      "./node_modules/@sparticuz/**",
+      "./node_modules/puppeteer-core/**",
+    ],
+    "/api/reports/send-email": [
+      "./node_modules/@sparticuz/**",
+      "./node_modules/puppeteer-core/**",
+    ],
+    "/api/astro/**": [
       "./node_modules/@sparticuz/**",
       "./node_modules/puppeteer-core/**",
     ],
