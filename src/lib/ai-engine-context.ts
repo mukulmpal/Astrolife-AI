@@ -19,6 +19,7 @@ import { calculateShadbala } from "@/lib/astro-engine/shadbala";
 import { calculateSpecialLagnas } from "@/lib/astro-engine/special-lagnas";
 import { calculateTransitReport } from "@/lib/astro-engine/transits";
 import { calculateVastu } from "@/lib/astro-engine/vastu";
+import { buildYoginiDashaSystem } from "@/lib/astro-engine/yogini-dasha";
 
 type LineBuilder = () => string | string[] | null | undefined;
 
@@ -95,6 +96,16 @@ export function buildAiEngineContext(chart: ChartData): string {
     const strongest = [...d.areas].sort((a, b) => b.score - a.score)[0];
     const weakest = [...d.areas].sort((a, b) => a.score - b.score)[0];
     return `Current score ${d.currentScore}/100 in ${d.currentDasha} MD. Strongest area ${strongest?.name ?? "n/a"} ${strongest?.score ?? ""}. Weakest area ${weakest?.name ?? "n/a"} ${weakest?.score ?? ""}. ${d.summary}`;
+  }));
+
+  lines.push(...safeLines("Yogini Dasha", () => {
+    const y = buildYoginiDashaSystem(chart);
+    const a = y.currentAnalysis;
+    return [
+      `Active Yogini: ${y.current.mahadasha.yogini} MD (${a.lord}, Occ #${a.occurrenceNumber}, ${a.cycleNakshatra} star / ${a.cycleNakshatraLord}) -> ${y.current.antardasha.yogini} AD (${y.current.antardasha.lord}). Score ${a.score}/95 (${a.tone}, ${a.functionalRole}).`,
+      `Progress Lagna: ${a.dashaLagnaSegments.map((s) => `${s.sign} ${s.proportionPercent}%`).join(" -> ")}. Promise AD: ${a.vpGoelFormula.promiseFulfillingSubLord.note}. ${a.liveGochar.summary}`,
+      `Human Guidance: ${a.humanStory.practicalGuidance} Ritual: #${a.remedies.cycleNakshatraUpachara.upacharaNumber} ${a.remedies.cycleNakshatraUpachara.upacharaName}.`,
+    ];
   }));
 
   lines.push(...safeLines("Divisional", () => {

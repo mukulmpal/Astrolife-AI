@@ -195,6 +195,33 @@ export function YoginiDashaExplorer({ chart }: { chart: ChartData }) {
         </div>
       </section>
 
+      {/* Paragraph-Driven Human Story (Plain Language For Seekers) */}
+      <section className="rounded-2xl border border-[rgba(184,134,11,0.3)] bg-[#FFFCF6] p-5 sm:p-6 shadow-sm space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="text-[11px] uppercase tracking-widest text-[#B8860B] font-bold">
+              ✦ Your Personal Yogini Story (Human-Tone Reading)
+            </p>
+            <h3 className="text-lg sm:text-xl font-bold text-[#1A1A1A] mt-0.5">
+              {analysis.humanStory.headline}
+            </h3>
+          </div>
+          <span className={`px-3 py-1 rounded-full text-xs font-extrabold border ${ts.badge}`}>
+            {selectedMD.yogini} · {analysis.score}%
+          </span>
+        </div>
+
+        <div className="space-y-3 text-sm text-[#3A332C] leading-relaxed">
+          <p>{analysis.humanStory.openingChapter}</p>
+          <p>{analysis.humanStory.innerShiftAndTiming}</p>
+          <p>{analysis.humanStory.practicalGuidance}</p>
+          <p className="rounded-xl bg-[#FAF5E8] border border-amber-900/15 p-3 text-[13px] text-[#2B241D]">
+            <strong className="text-[#8A6400]">Simple Ritual &amp; Reset: </strong>
+            {analysis.humanStory.remedyStory}
+          </p>
+        </div>
+      </section>
+
       {/* 3-Pillar Per-Chart Deep Analysis */}
       <section className="rounded-2xl border border-[rgba(184,134,11,0.28)] bg-white p-5 sm:p-6 shadow-sm space-y-5">
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-amber-900/10 pb-4">
@@ -369,6 +396,18 @@ export function YoginiDashaExplorer({ chart }: { chart: ChartData }) {
               <strong>Birth Lagna ↔ 11th Cross:</strong>{" "}
               {analysis.vpGoelFormula.eleventhAndBirthLagnaCross.highlightNote}
             </p>
+            <div className="mt-2 pt-2 border-t border-amber-900/10">
+              <p className="text-[11px] font-bold text-[#0369a1]">
+                ✦ {analysis.liveGochar.summary}
+              </p>
+              {analysis.liveGochar.alerts.length > 0 && (
+                <ul className="list-disc pl-4 mt-1 space-y-0.5 text-[11px] text-[#334155]">
+                  {analysis.liveGochar.alerts.map((al, i) => (
+                    <li key={i}>{al}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </div>
         </div>
 
@@ -390,14 +429,26 @@ export function YoginiDashaExplorer({ chart }: { chart: ChartData }) {
             <p className="text-xs uppercase tracking-wider text-[#B8860B] font-bold">
               5. Shastric Mantras &amp; 27-Nakshatra Upachara
             </p>
-            <p className="text-xs text-[#1A1A1A]">
-              <strong>Cycle Star Upachara:</strong> #{analysis.remedies.cycleNakshatraUpachara.upacharaNumber}{" "}
-              {analysis.remedies.cycleNakshatraUpachara.upacharaName} ({analysis.remedies.cycleNakshatraUpachara.hindiTitle})
-            </p>
-            <p className="text-xs text-[#1A1A1A]">
-              <strong>Lord Star Upachara:</strong> #{analysis.remedies.natalLordNakshatraUpachara.upacharaNumber}{" "}
-              {analysis.remedies.natalLordNakshatraUpachara.upacharaName} — {analysis.remedies.ishtaDeityAdaptation}
-            </p>
+            <div className="rounded-lg bg-white border border-amber-900/10 p-2.5 space-y-1 text-xs text-[#1A1A1A]">
+              <p>
+                <strong>Primary Upachara ({analysis.cycleNakshatra}):</strong> #
+                {analysis.remedies.cycleNakshatraUpachara.upacharaNumber}{" "}
+                {analysis.remedies.cycleNakshatraUpachara.upacharaName} —{" "}
+                {analysis.remedies.cycleNakshatraUpachara.hindiTitle}
+              </p>
+              <p className="text-[11px] text-[#4A4238]">
+                <strong>Samagri:</strong> {analysis.remedies.cycleNakshatraUpachara.itemOrOffering}
+              </p>
+              <p className="text-[11px] text-[#4A4238]">
+                {analysis.remedies.cycleNakshatraUpachara.procedureNarrativeHinglish}
+              </p>
+              <p className="text-[11px] text-[#6B635B] pt-1 border-t border-amber-900/10">
+                <strong>Lord Star Upachara ({analysis.lord}):</strong> #
+                {analysis.remedies.natalLordNakshatraUpachara.upacharaNumber}{" "}
+                {analysis.remedies.natalLordNakshatraUpachara.upacharaName} (
+                {analysis.remedies.natalLordNakshatraUpachara.itemOrOffering})
+              </p>
+            </div>
             <ul className="list-disc pl-4 space-y-1 text-xs text-[#1A1A1A]">
               {analysis.remedies.specificMantras.map((m, idx) => (
                 <li key={idx}>{m}</li>
@@ -421,26 +472,44 @@ export function YoginiDashaExplorer({ chart }: { chart: ChartData }) {
               Antardashas in {selectedMD.yogini}
             </p>
             <div className="space-y-1">
-              {activeADList.map((ad) => (
-                <button
-                  key={`${ad.yogini}-${ad.startDate.getTime()}`}
-                  onClick={() => {
-                    setSelectedAD(ad);
-                    const pds = getYoginiPratyantardashas(ad);
-                    setSelectedPD(pds[0]);
-                  }}
-                  className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs flex justify-between items-center border ${
-                    effectiveAD.yogini === ad.yogini
-                      ? "bg-white border-[#B8860B] font-bold text-[#1A1A1A]"
-                      : "bg-white/60 border-transparent text-[#4A4238] hover:bg-white"
-                  }`}
-                >
-                  <span>
-                    {ad.yogini} ({ad.lord})
-                  </span>
-                  <span className="text-[10px] text-[#6B635B]">{fmtDur(ad.durationYears)}</span>
-                </button>
-              ))}
+              {activeADList.map((ad) => {
+                const isPromise = ad.yogini === analysis.vpGoelFormula.promiseFulfillingSubLord.matchingYoginiAD;
+                const isActiveAdMatch =
+                  ad.yogini === system.current.antardasha.yogini &&
+                  selectedMD.startDate.getTime() === system.current.mahadasha.startDate.getTime();
+                return (
+                  <button
+                    key={`${ad.yogini}-${ad.startDate.getTime()}`}
+                    onClick={() => {
+                      setSelectedAD(ad);
+                      const pds = getYoginiPratyantardashas(ad);
+                      setSelectedPD(pds[0]);
+                    }}
+                    className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs flex justify-between items-center border ${
+                      effectiveAD.yogini === ad.yogini
+                        ? "bg-white border-[#B8860B] font-bold text-[#1A1A1A]"
+                        : "bg-white/60 border-transparent text-[#4A4238] hover:bg-white"
+                    }`}
+                  >
+                    <span className="flex items-center gap-1.5 flex-wrap">
+                      <span>
+                        {ad.yogini} ({ad.lord})
+                      </span>
+                      {isPromise && (
+                        <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-100 text-[#8A6400] font-extrabold">
+                          ★ Promise
+                        </span>
+                      )}
+                      {isActiveAdMatch && (
+                        <span className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-extrabold">
+                          NOW
+                        </span>
+                      )}
+                    </span>
+                    <span className="text-[10px] text-[#6B635B]">{fmtDur(ad.durationYears)}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 

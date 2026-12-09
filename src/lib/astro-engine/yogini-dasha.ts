@@ -22,6 +22,7 @@
 
 import {
   RASHIS,
+  computePlanets,
   parseLocalDateToUtcMs,
   type ChartData,
   type PlanetData,
@@ -360,6 +361,27 @@ export interface VPGoelFormulaInsight {
   };
 }
 
+export interface LiveGocharOverlay {
+  saturnSign: string;
+  saturnNakshatra: Nakshatra;
+  saturnHouseInProgress: number;
+  jupiterSign: string;
+  jupiterNakshatra: Nakshatra;
+  jupiterHouseInProgress: number;
+  rahuSign: string;
+  rahuHouseInProgress: number;
+  alerts: string[];
+  summary: string;
+}
+
+export interface YoginiHumanStory {
+  headline: string;
+  openingChapter: string;
+  innerShiftAndTiming: string;
+  practicalGuidance: string;
+  remedyStory: string;
+}
+
 export interface RotatedPlanetView {
   planet: string;
   natalSign: string;
@@ -474,6 +496,8 @@ export interface YoginiPeriodAnalysis {
   };
   scoreDrivers: string[];
   chartNarrative: string;
+  liveGochar: LiveGocharOverlay;
+  humanStory: YoginiHumanStory;
 }
 
 export interface YoginiDashaSystemResult {
@@ -1380,6 +1404,126 @@ export function analyzeYoginiPeriod(
 
   const divSummary = `D9: ${d9P ? `H${d9P.house} ${d9P.sign} (${d9P.dignity})` : "N/A"} · D10: ${d10P ? `H${d10P.house} ${d10P.sign} (${d10P.dignity})` : "N/A"}${isVargottama ? " · Vargottama" : ""}`;
 
+  // ── Live Gochar Trigger Overlay (Transcript #2 Q&A Rule) ──
+  const asOfJd = asOf.getTime() / 86400000 + 2440587.5;
+  const transitLons = computePlanets(asOfJd);
+  const satLon = mod(transitLons.Saturn ?? 330, 360);
+  const jupLon = mod(transitLons.Jupiter ?? 60, 360);
+  const rahLon = mod(transitLons.Rahu ?? 300, 360);
+  const satSignNum = Math.floor(satLon / 30);
+  const jupSignNum = Math.floor(jupLon / 30);
+  const rahSignNum = Math.floor(rahLon / 30);
+  const satNak = getNakshatraFromLongitude(satLon).name;
+  const jupNak = getNakshatraFromLongitude(jupLon).name;
+  const satHInProg = getHouseFromRef(satSignNum, progSignNum);
+  const jupHInProg = getHouseFromRef(jupSignNum, progSignNum);
+  const rahHInProg = getHouseFromRef(rahSignNum, progSignNum);
+
+  const gocharAlerts: string[] = [];
+  if (satNak === cycleNak) {
+    gocharAlerts.push(`Transit Saturn is currently passing directly over your running Cycle Star (${cycleNak}) — demands disciplined execution.`);
+  }
+  if (jupNak === cycleNak) {
+    gocharAlerts.push(`Transit Jupiter blesses your running Cycle Star (${cycleNak}) — accelerates breakthrough & wisdom.`);
+  }
+  if ([1, 4, 8, 10, 12].includes(satHInProg)) {
+    gocharAlerts.push(
+      `Saturn transits H${satHInProg} (${RASHIS[satSignNum]} · ${satNak}) from your ${primarySeg?.sign} Progress Lagna — ` +
+      (satHInProg === 12
+        ? "watch foreign/overseas commitments, sleep, and hidden expenses closely."
+        : satHInProg === 8
+        ? "avoid sudden unhedged risks; slow structural mastery pays off."
+        : "heavy responsibility on self/home/work brings lasting results when paced calmly.")
+    );
+  }
+  if ([1, 5, 9, 10, 11].includes(jupHInProg)) {
+    gocharAlerts.push(`Jupiter transits auspicious H${jupHInProg} (${RASHIS[jupSignNum]} · ${jupNak}) from Progress Lagna — opens protective guidance and growth.`);
+  }
+  if (rahSignNum === progSignNum || rahSignNum === lordData.signNum) {
+    gocharAlerts.push(`Transit Rahu activates your ${rahSignNum === progSignNum ? "Progress Lagna" : `${lord} Paaka Rasi`} — expect unconventional pivots; double-check facts.`);
+  }
+
+  const liveGochar: LiveGocharOverlay = {
+    saturnSign: RASHIS[satSignNum],
+    saturnNakshatra: satNak,
+    saturnHouseInProgress: satHInProg,
+    jupiterSign: RASHIS[jupSignNum],
+    jupiterNakshatra: jupNak,
+    jupiterHouseInProgress: jupHInProg,
+    rahuSign: RASHIS[rahSignNum],
+    rahuHouseInProgress: rahHInProg,
+    alerts: gocharAlerts,
+    summary: `Live Gochar over ${primarySeg?.sign} Progress Lagna: Saturn in H${satHInProg} (${RASHIS[satSignNum]} · ${satNak}), Jupiter in H${jupHInProg} (${RASHIS[jupSignNum]}), Rahu in H${rahHInProg} (${RASHIS[rahSignNum]}).`,
+  };
+
+  // ── Paragraph-Driven Human Story (100% Chart-Specific, Zero Hardcoding) ──
+  const mdStartFmt = mdPeriod.startDate.toLocaleDateString("en-IN", { month: "short", year: "numeric" });
+  const mdEndFmt = mdPeriod.endDate.toLocaleDateString("en-IN", { month: "short", year: "numeric" });
+  const isProtectedRole = roleInfo.isLagnaLord || roleInfo.isYogakaraka;
+
+  const plainArchetypeFeeling: Record<YoginiName, string> = {
+    Mangala: "fresh starts, family warmth, movement, and turning a corner away from nagging delays",
+    Pingala: "intense personal ambition and sharp friction when pushed too hard — first easing into learning/skill growth and later stabilizing finances",
+    Dhanya: "quiet expansion, right mentors showing up, financial breathing room, and respect for patient wisdom",
+    Bhramari: "restless change, extra travel or role shifts, and minor fire-fighting around obligations — yet strong upward propulsion when channeled deliberately",
+    Bhadrika: "sharp clarity, new conversations opening multiple income doors, and tangible rewards for communicating your skill clearly",
+    Ulka: "carrying real responsibility where shortcuts simply do not work, forcing you to build durable structure step by step",
+    Siddha: "ease, refined relationships, creative polish, asset building, and doors opening socially and professionally",
+    Sankata: "unfamiliar territory, tests of judgment, and sudden bends in the road that strip away blind spots while rewarding deep reinvention",
+  };
+
+  const splitStoryClause =
+    dashaLagnaSegments.length > 1
+      ? `Notice how this ${spec.name} chapter physically changes gear partway through: from ${dashaLagnaSegments[0].startDate.toLocaleDateString("en-IN", { month: "short", year: "numeric" })} to ${dashaLagnaSegments[0].endDate.toLocaleDateString("en-IN", { month: "short", year: "numeric" })} (${dashaLagnaSegments[0].proportionPercent}% of the window) life centers around ${dashaLagnaSegments[0].sign} themes, and then smoothly pivots into ${dashaLagnaSegments[1].sign} priorities until ${dashaLagnaSegments[1].endDate.toLocaleDateString("en-IN", { month: "short", year: "numeric" })}.`
+      : `Throughout this entire window (${mdStartFmt} to ${mdEndFmt}), your focus stays anchored in ${primarySeg?.sign} territory without sudden mid-course direction whipsaws.`;
+
+  const promiseDateObj = adPeriod
+    ? adPeriod.startDate.toLocaleDateString("en-IN", { month: "short", year: "numeric" })
+    : mdStartFmt;
+
+  const protectionSentence = isProtectedRole
+    ? `Because ${lord} itself is your ${roleInfo.role} for ${chart.lagnaRashi} Lagna, even the tougher edges of ${spec.name} cannot hold you down for long — pressure turns directly into stature, promotion, or inner authority.`
+    : nb.active
+    ? `On the surface ${lord} sits in ${lordData.sign} (${lordData.dignity}), which might look delicate — yet your chart carries an active Neechabhanga cancellation (${nb.reason}), so initial tests reliably flip into late-stage strength.`
+    : [6, 8, 12].includes(lordData.house)
+    ? `In your birth chart, ${lord} occupies House ${lordData.house} (${lordData.sign}), which means rewards do not drop passively into your lap; they unlock specifically through disciplined effort, clean boundaries, and service.`
+    : `Because ${lord} sits comfortably in House ${lordData.house} (${lordData.sign}, ${lordData.dignity}), this phase gives you dependable ground to build on in real life.`;
+
+  const adColorSentence = adPeriod && antardashaModifier
+    ? `Right inside this ${spec.name} wave, the active sub-chapter of ${adPeriod.yogini} (${adPeriod.lord}, sitting in House ${chart.planets?.[adPeriod.lord]?.house ?? "?"}) is what you feel day-to-day right now: ${antardashaModifier.delta >= 6 ? "it acts like an open green light inside the larger cycle." : antardashaModifier.delta <= -4 ? "it asks you to slow down, verify details twice, and protect your peace before reacting." : "it keeps daily life balanced if you stay consistent."}`
+    : "";
+
+  const gocharStorySentence = gocharAlerts.length > 0
+    ? `In today's live sky, ${gocharAlerts[0]}`
+    : `Today's slow planets (${liveGochar.jupiterSign} Jupiter in your H${jupHInProg} progress sector and ${liveGochar.saturnSign} Saturn in H${satHInProg}) reinforce steady, predictable execution right now.`;
+
+  const houseSignifMap: Record<number, string> = {
+    1: "identity, health, and personal leadership",
+    2: "family finances, savings, and how you speak",
+    3: "courage, short trips, skills, and digital expression",
+    4: "home, mother, inner peace, vehicles, and property",
+    5: "learning, children, creativity, and sharp judgment",
+    6: "daily routines, solving disputes, and health habits",
+    7: "marriage, key partnerships, and public standing",
+    8: "deep research, shared finances, and inner resilience",
+    9: "mentors, higher belief, travel, and quiet grace",
+    10: "career reputation, visible work, and authority",
+    11: "gains, trusted networks, and milestone fulfillment",
+    12: "rest, foreign ties, letting go, and spiritual grounding",
+  };
+
+  const humanStory: YoginiHumanStory = {
+    headline: `${spec.name} Chapter (${lord}) for ${chart.lagnaRashi} Lagna · ${tone === "supportive" ? "Clear Momentum Window" : tone === "mixed" ? "Dual-Gear Transition Chapter" : "Structured Resilience & Pivot"}`,
+    openingChapter:
+      `From ${mdStartFmt} to ${mdEndFmt}, you are walking through your ${mdPeriod.occurrenceNumber === 1 ? "first" : mdPeriod.occurrenceNumber === 2 ? "second" : "third"} lifetime experience of ${spec.name} Yogini (ruled by ${lord}), which naturally brings ${plainArchetypeFeeling[spec.name]}. ${protectionSentence} ${adColorSentence}`.trim(),
+    innerShiftAndTiming:
+      `${splitStoryClause} Looking through the ${cycleNak} star lens (ruled by ${cycleSpan.lord}), the main theme centers around ${houseSignifMap[primarySeg?.yoginiLordView.rotatedHouse ?? 1] || "personal evolution"} — and notice that your birth Ascendant (${chart.lagnaRashi}) sits in House ${vpGoelFormula.eleventhAndBirthLagnaCross.birthLagnaHouseInProgress} of this phase, tuning your focus toward ${houseSignifMap[vpGoelFormula.eleventhAndBirthLagnaCross.birthLagnaHouseInProgress] || "core priorities"}. ${vpGoelFormula.promiseFulfillingSubLord.note} (starting sub-cycle reference ${promiseDateObj}). ${gocharStorySentence}`,
+    practicalGuidance:
+      `The smartest way to surf ${spec.name} in real life is not to fight ${lord}'s energy, but to give it an intentional daily outlet: ${channelingPaths.slice(0, 2).join(" or ")}. Pay special attention to your Natal Houses ${spec.activatedHouses.slice(0, 4).join(", ")} where your chart converts effort into real movement.${spec.behavioralRule ? ` Most importantly: ${spec.behavioralRule}` : ""}`,
+    remedyStory:
+      `To keep this chapter smooth without overcomplicating anything, pair one practical mindset shift with the ${cycleUpachara.upacharaName} (#${cycleUpachara.upacharaNumber} ${cycleNak}) ritual (${cycleUpachara.itemOrOffering}) offered to your Ishta Devata or Shivling: ${cycleUpachara.procedureNarrativeHinglish}${specificMantras[0] ? ` Alongside this, anchor your week with ${specificMantras[0]}.` : ""}`,
+  };
+
   const chartNarrative =
     `${spec.name} Yogini (#${mdPeriod.occurrenceNumber} time, governed by ${lord}) evaluates through ` +
     `${roleInfo.role} status for ${chart.lagnaRashi} Lagna in Natal H${lordData.house} (${lordData.sign}, ${lordData.dignity}` +
@@ -1454,6 +1598,8 @@ export function analyzeYoginiPeriod(
     },
     scoreDrivers,
     chartNarrative,
+    liveGochar,
+    humanStory,
   };
 }
 

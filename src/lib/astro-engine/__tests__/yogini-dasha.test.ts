@@ -154,6 +154,10 @@ describe("Unified 3-Pillar Yogini Dasha Engine", () => {
     assert.notEqual(sysA.birthStart.janmaNakshatra, sysB.birthStart.janmaNakshatra);
     assert.notEqual(sysA.currentAnalysis.chartNarrative, sysB.currentAnalysis.chartNarrative);
     assert.notEqual(sysA.currentAnalysis.tripodOfLife.summary, sysB.currentAnalysis.tripodOfLife.summary);
+    assert.notEqual(sysA.currentAnalysis.humanStory.openingChapter, sysB.currentAnalysis.humanStory.openingChapter);
+    assert.notEqual(sysA.currentAnalysis.liveGochar.summary, sysB.currentAnalysis.liveGochar.summary);
+    assert.ok(sysA.currentAnalysis.humanStory.remedyStory.length > 40);
+    assert.ok(sysA.currentAnalysis.liveGochar.saturnHouseInProgress >= 1);
 
     const destA = calculateDestiny(chartA.planets, chartA.dashas, chartA.dob, chartA.lagnaNum);
     const destB = calculateDestiny(chartB.planets, chartB.dashas, chartB.dob, chartB.lagnaNum);
