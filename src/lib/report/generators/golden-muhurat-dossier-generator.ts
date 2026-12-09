@@ -21,9 +21,10 @@
  * ============================================================================
  */
 
-import type { ChartData } from "../../astro-engine/calculations";
+import { type ChartData, computePlanets, getJD } from "../../astro-engine/calculations";
+import { calculatePanchang } from "../../astro-engine/panchang";
 import type { PackageDossierOptions } from "../package-dossier-html-generator";
-import { getActiveDashaState, getGenderLateralizationSafe, getSeekerAge, resolveGender } from "../dossier-shared-helpers";
+import { buildDynamicGocharSnapshot, getActiveDashaState, getGenderLateralizationSafe, getSeekerAge, resolveGender } from "../dossier-shared-helpers";
 import {
   ALL_NAKSHATRAS,
   TARA_NAMES,
@@ -250,7 +251,21 @@ export function generateGoldenMuhuratDossierHTML(
   const topContractStars = `${kshemaStars[0]} / ${sampatStars[1]}`;
   const topTravelTaras = `${sampatStars[2]} / ${kshemaStars[1]}`;
 
-  // Verified 2027 Master Pool (~40 Panchang dates; ZERO Rikta Tithis 4/9/14, ZERO Vishti, ZERO Bharani/Ugra)
+  // Year-agnostic Panchang Muhurat Engine & Gochar Snapshot
+  const lagnaIdxNum = SIGN_NAMES.indexOf(lagnaRashi);
+  const cleanLagnaIdx = lagnaIdxNum >= 0 ? lagnaIdxNum : 0;
+  const nowMuhurat = new Date();
+  const targetYear = nowMuhurat.getFullYear() + (nowMuhurat.getMonth() >= 10 ? 1 : 0);
+  const gocharMuh = buildDynamicGocharSnapshot(cleanLagnaIdx, tzNum, nowMuhurat);
+  const curJupSignMuh = gocharMuh.current.jupiter.sign;
+  const curJupHouseMuh = gocharMuh.current.jupiter.house;
+  const curJupDigMuh = gocharMuh.current.jupiter.dignityTag;
+  const curJupTrineHouses = [1, 5, 7, 9].map((offset) => ((curJupHouseMuh - 1 + offset - 1) % 12) + 1);
+  const locOpt = {
+    lat: typeof chart.lat === "number" && Number.isFinite(chart.lat) ? chart.lat : 28.6139,
+    lon: typeof chart.lon === "number" && Number.isFinite(chart.lon) ? chart.lon : 77.209,
+  };
+
   interface MasterPanchangDate {
     iso: string;
     label: string;
@@ -262,72 +277,165 @@ export function generateGoldenMuhuratDossierHTML(
     baseScore: number;
     allowJanma?: boolean;
   }
-  const MASTER_2027_POOL: MasterPanchangDate[] = [
-    // Q1
-    { iso: "2027-01-08", label: "08 Jan 2027", quarter: "Q1", tithi: "Shukla Pratipada", nakshatra: "Uttara Ashadha", window: "11:45 AM &ndash; 12:35 PM", milestone: "Strategic planning, long-term goal setting", baseScore: 93 },
-    { iso: "2027-01-14", label: "14 Jan 2027", quarter: "Q1", tithi: "Makar Sankranti", nakshatra: "Shravana", window: "11:45 AM &ndash; 12:35 PM", milestone: "Commercial contracts, corporate treasury rebalancing", baseScore: 98 },
-    { iso: "2027-01-18", label: "18 Jan 2027", quarter: "Q1", tithi: "Shukla Dashami", nakshatra: "Rohini", window: "11:40 AM &ndash; 12:28 PM (Abhijit)", milestone: "Enterprise incorporation, high-leverage agreements", baseScore: 98 },
-    { iso: "2027-01-22", label: "22 Jan 2027", quarter: "Q1", tithi: "Pausha Purnima", nakshatra: "Pushya", window: "09:30 AM &ndash; 11:00 AM", milestone: "Advisory briefings, launching premium services", baseScore: 96 },
-    { iso: "2027-01-29", label: "29 Jan 2027", quarter: "Q1", tithi: "Krishna Saptami", nakshatra: "Hasta", window: "10:15 AM &ndash; 11:45 AM", milestone: "Operational rollouts, analytical milestones", baseScore: 94 },
-    { iso: "2027-02-04", label: "04 Feb 2027", quarter: "Q1", tithi: "Shukla Dwitiya", nakshatra: "Dhanishta", window: "11:45 AM &ndash; 12:35 PM", milestone: "Team expansion, leadership alignment", baseScore: 93 },
-    { iso: "2027-02-08", label: "08 Feb 2027", quarter: "Q1", tithi: "Shukla Saptami", nakshatra: "Uttara Bhadrapada", window: "10:15 AM &ndash; 11:45 AM", milestone: "Real estate purchase, property token disbursement", baseScore: 94 },
-    { iso: "2027-02-12", label: "12 Feb 2027", quarter: "Q1", tithi: "Shukla Ekadashi", nakshatra: "Ashwini", window: "09:15 AM &ndash; 10:45 AM", milestone: "New ventures, rapid client onboarding", baseScore: 95 },
-    { iso: "2027-02-19", label: "19 Feb 2027", quarter: "Q1", tithi: "Krishna Dwitiya", nakshatra: "Uttara Phalguni", window: "11:45 AM &ndash; 12:35 PM", milestone: "Board resolutions, institutional partnerships", baseScore: 95 },
-    { iso: "2027-02-24", label: "24 Feb 2027", quarter: "Q1", tithi: "Krishna Panchami", nakshatra: "Hasta", window: "11:50 AM &ndash; 12:40 PM", milestone: "Luxury vehicle acquisition, asset upgrades", baseScore: 97 },
-    { iso: "2027-03-04", label: "04 Mar 2027", quarter: "Q1", tithi: "Krishna Ekadashi", nakshatra: "Shravana", window: "10:00 AM &ndash; 11:30 AM", milestone: "Financial audits, debt restructuring", baseScore: 94 },
-    { iso: "2027-03-12", label: "12 Mar 2027", quarter: "Q1", tithi: "Shukla Panchami", nakshatra: "Rohini", window: "09:30 AM &ndash; 11:00 AM", milestone: "Filing patents, registering trademark IP", baseScore: 95 },
-    { iso: "2027-03-19", label: "19 Mar 2027", quarter: "Q1", tithi: "Shukla Dwadashi", nakshatra: "Punarvasu", window: "11:45 AM &ndash; 12:35 PM", milestone: "Renewal of retainers, cross-border agreements", baseScore: 94 },
-    { iso: "2027-03-29", label: "29 Mar 2027", quarter: "Q1", tithi: "Krishna Saptami", nakshatra: "Anuradha", window: "10:15 AM &ndash; 11:45 AM", milestone: "Closing strategic alliances, financial covenants", baseScore: 95 },
-    // Q2
-    { iso: "2027-04-07", label: "07 Apr 2027", quarter: "Q2", tithi: "Chaitra Navratri Day 1", nakshatra: "Ashwini", window: "07:30 AM &ndash; 09:00 AM", milestone: "<strong>Vikram Samvat 2084 Ingress:</strong> Enterprise incorporation", baseScore: 99 },
-    { iso: "2027-04-14", label: "14 Apr 2027", quarter: "Q2", tithi: "Shukla Ashtami", nakshatra: "Pushya", window: "10:30 AM &ndash; 12:00 PM", milestone: "Capital allocation, treasury expansion", baseScore: 96 },
-    { iso: "2027-04-21", label: "21 Apr 2027", quarter: "Q2", tithi: "Shukla Purnima", nakshatra: "Swati", window: "11:45 AM &ndash; 12:35 PM", milestone: "International partnership signing, enterprise expansion", baseScore: 97 },
-    { iso: "2027-04-28", label: "28 Apr 2027", quarter: "Q2", tithi: "Krishna Saptami", nakshatra: "Uttara Ashadha", window: "09:30 AM &ndash; 11:00 AM", milestone: "Long-term infrastructure &amp; property deeds", baseScore: 95 },
-    { iso: "2027-05-09", label: "09 May 2027", quarter: "Q2", tithi: "Akshaya Tritiya", nakshatra: "Rohini", window: "07:30 AM &ndash; 11:30 AM", milestone: "<strong>Golden Sovereign Day:</strong> Bullion investment, enterprise launch", baseScore: 100 },
-    { iso: "2027-05-14", label: "14 May 2027", quarter: "Q2", tithi: "Shukla Ashtami", nakshatra: "Uttara Phalguni", window: "10:00 AM &ndash; 11:30 AM", milestone: "Executive hiring, governance charters", baseScore: 95 },
-    { iso: "2027-05-21", label: "21 May 2027", quarter: "Q2", tithi: "Jyeshtha Purnima", nakshatra: "Anuradha", window: "09:00 AM &ndash; 10:30 AM", milestone: "Property acquisition, signing deed agreements", baseScore: 96 },
-    { iso: "2027-05-28", label: "28 May 2027", quarter: "Q2", tithi: "Krishna Saptami", nakshatra: "Dhanishta", window: "11:45 AM &ndash; 12:35 PM", milestone: "Commercial expansion, liquidity deployment", baseScore: 94 },
-    { iso: "2027-06-08", label: "08 Jun 2027", quarter: "Q2", tithi: "Shukla Panchami", nakshatra: "Pushya", window: "10:30 AM &ndash; 12:00 PM", milestone: "Major marketing launch, releasing public initiatives", baseScore: 95 },
-    { iso: "2027-06-16", label: "16 Jun 2027", quarter: "Q2", tithi: "Shukla Dwadashi", nakshatra: "Swati", window: "11:45 AM &ndash; 12:35 PM", milestone: "Trade negotiations, vendor contracts", baseScore: 94 },
-    { iso: "2027-06-22", label: "22 Jun 2027", quarter: "Q2", tithi: "Summer Solstice", nakshatra: "Shravana", window: "11:40 AM &ndash; 12:30 PM", milestone: "Public announcement, press releases, leadership addresses", baseScore: 95 },
-    // Q3
-    { iso: "2027-07-07", label: "07 Jul 2027", quarter: "Q3", tithi: "Shukla Tritiya", nakshatra: "Pushya", window: "09:30 AM &ndash; 11:00 AM", milestone: "Internal governance review, treasury reserves", baseScore: 95 },
-    { iso: "2027-07-10", label: "10 Jul 2027", quarter: "Q3", tithi: "Shukla Saptami", nakshatra: "Uttara Phalguni", window: "10:15 AM &ndash; 11:45 AM", milestone: "Strategic partnerships, executive hiring", baseScore: 94 },
-    { iso: "2027-07-14", label: "14 Jul 2027", quarter: "Q3", tithi: "Shukla Ekadashi", nakshatra: "Swati", window: "11:50 AM &ndash; 12:40 PM", milestone: "Executing infrastructure upgrades, system hardening", baseScore: 93 },
-    { iso: "2027-07-18", label: "18 Jul 2027", quarter: "Q3", tithi: "Guru Purnima", nakshatra: "Uttara Ashadha", window: "08:00 AM &ndash; 10:00 AM", milestone: "Honoring mentors, strategic advisory board meetings", baseScore: 96, allowJanma: true },
-    { iso: "2027-07-24", label: "24 Jul 2027", quarter: "Q3", tithi: "Krishna Shashthi", nakshatra: "Revati", window: "09:45 AM &ndash; 11:15 AM", milestone: "International trade settlements, IP filings", baseScore: 94 },
-    { iso: "2027-07-28", label: "28 Jul 2027", quarter: "Q3", tithi: "Krishna Dashami", nakshatra: "Rohini", window: "10:00 AM &ndash; 11:30 AM", milestone: "Asset consolidation, portfolio rebalancing", baseScore: 95 },
-    { iso: "2027-08-05", label: "05 Aug 2027", quarter: "Q3", tithi: "Shukla Tritiya", nakshatra: "Uttara Phalguni", window: "10:00 AM &ndash; 11:30 AM", milestone: "Brand refresh, long-term vendor contracts", baseScore: 95 },
-    { iso: "2027-08-11", label: "11 Aug 2027", quarter: "Q3", tithi: "Shukla Dashami", nakshatra: "Anuradha", window: "10:30 AM &ndash; 12:00 PM", milestone: "Auditing balance sheets, optimizing tax strategies", baseScore: 94 },
-    { iso: "2027-08-18", label: "18 Aug 2027", quarter: "Q3", tithi: "Krishna Dwitiya", nakshatra: "Dhanishta", window: "11:35 AM &ndash; 12:30 PM", milestone: "Treasury liquidity deployment, capital structuring", baseScore: 93 },
-    { iso: "2027-08-20", label: "20 Aug 2027", quarter: "Q3", tithi: "Krishna Tritiya", nakshatra: "Uttara Bhadrapada", window: "11:45 AM &ndash; 12:35 PM", milestone: "Real estate documentation, quiet capital preservation", baseScore: 94 },
-    { iso: "2027-08-25", label: "25 Aug 2027", quarter: "Q3", tithi: "Krishna Ashtami", nakshatra: "Rohini", window: "11:45 PM &ndash; 12:35 AM", milestone: "Janmashtami Sadhana &middot; Deep subconscious alignment", baseScore: 97 },
-    { iso: "2027-09-03", label: "03 Sep 2027", quarter: "Q3", tithi: "Shukla Tritiya", nakshatra: "Chitra", window: "09:30 AM &ndash; 11:00 AM", milestone: "Design launches, architectural &amp; product releases", baseScore: 95 },
-    { iso: "2027-09-08", label: "08 Sep 2027", quarter: "Q3", tithi: "Shukla Saptami", nakshatra: "Anuradha", window: "11:45 AM &ndash; 12:35 PM", milestone: "Filing corporate compliance, finalizing Q4 roadmap", baseScore: 92 },
-    { iso: "2027-09-16", label: "16 Sep 2027", quarter: "Q3", tithi: "Shukla Purnima", nakshatra: "Uttara Bhadrapada", window: "10:00 AM &ndash; 11:30 AM", milestone: "Research synthesis, executive documentation", baseScore: 94 },
-    { iso: "2027-09-22", label: "22 Sep 2027", quarter: "Q3", tithi: "Autumnal Equinox", nakshatra: "Rohini", window: "09:15 AM &ndash; 10:45 AM", milestone: "Publishing research papers, releasing key initiatives", baseScore: 94 },
-    { iso: "2027-09-27", label: "27 Sep 2027", quarter: "Q3", tithi: "Krishna Trayodashi", nakshatra: "Punarvasu", window: "10:30 AM &ndash; 12:00 PM", milestone: "Pre-Q4 supply chain &amp; distribution lock-in", baseScore: 93 },
-    // Q4
-    { iso: "2027-10-04", label: "04 Oct 2027", quarter: "Q4", tithi: "Shukla Panchami", nakshatra: "Chitra", window: "10:00 AM &ndash; 11:30 AM", milestone: "Navratri creative &amp; commercial campaign launch", baseScore: 95 },
-    { iso: "2027-10-09", label: "09 Oct 2027", quarter: "Q4", tithi: "Vijayadashami (Dussehra)", nakshatra: "Shravana", window: "02:00 PM &ndash; 03:30 PM", milestone: "<strong>Supreme Victory Day:</strong> Launching products, signing deals", baseScore: 100 },
-    { iso: "2027-10-14", label: "14 Oct 2027", quarter: "Q4", tithi: "Shukla Purnima", nakshatra: "Revati", window: "09:45 AM &ndash; 11:15 AM", milestone: "Sharad Purnima capital &amp; treasury alignment", baseScore: 96 },
-    { iso: "2027-10-18", label: "18 Oct 2027", quarter: "Q4", tithi: "Krishna Tritiya", nakshatra: "Rohini", window: "11:45 AM &ndash; 12:35 PM", milestone: "Pre-Diwali inventory &amp; commercial contracts", baseScore: 95 },
-    { iso: "2027-10-27", label: "27 Oct 2027", quarter: "Q4", tithi: "Dhanteras", nakshatra: "Hasta", window: "06:30 PM &ndash; 08:00 PM", milestone: "Purchasing gold, metals, new hardware assets", baseScore: 99 },
-    { iso: "2027-10-29", label: "29 Oct 2027", quarter: "Q4", tithi: "Deepavali Lakshmi Puja", nakshatra: "Swati", window: "07:15 PM &ndash; 08:45 PM", milestone: "Closing annual commercial ledgers, wealth consecration", baseScore: 100 },
-    { iso: "2027-11-06", label: "06 Nov 2027", quarter: "Q4", tithi: "Shukla Saptami", nakshatra: "Uttara Ashadha", window: "10:15 AM &ndash; 11:45 AM", milestone: "Institutional mandates, board governance sign-off", baseScore: 94 },
-    { iso: "2027-11-10", label: "10 Nov 2027", quarter: "Q4", tithi: "Devutthana Ekadashi", nakshatra: "Uttara Bhadrapada", window: "09:30 AM &ndash; 11:00 AM", milestone: "Ending Chaturmas; resuming grand commercial contracts", baseScore: 98 },
-    { iso: "2027-11-18", label: "18 Nov 2027", quarter: "Q4", tithi: "Krishna Panchami", nakshatra: "Pushya", window: "11:45 AM &ndash; 12:35 PM", milestone: "Partnership renewals, capital commitments", baseScore: 96 },
-    { iso: "2027-11-24", label: "24 Nov 2027", quarter: "Q4", tithi: "Krishna Ekadashi", nakshatra: "Uttara Phalguni", window: "10:00 AM &ndash; 11:30 AM", milestone: "Strategic M&amp;A review, senior leadership onboarding", baseScore: 95 },
-    { iso: "2027-12-01", label: "01 Dec 2027", quarter: "Q4", tithi: "Shukla Tritiya", nakshatra: "Uttara Ashadha", window: "11:40 AM &ndash; 12:30 PM", milestone: "Institutional partnership agreements, venture funding", baseScore: 93 },
-    { iso: "2027-12-06", label: "06 Dec 2027", quarter: "Q4", tithi: "Shukla Ashtami", nakshatra: "Dhanishta", window: "11:35 AM &ndash; 12:30 PM", milestone: "Q4 liquidity harvesting, debt retirement", baseScore: 94 },
-    { iso: "2027-12-10", label: "10 Dec 2027", quarter: "Q4", tithi: "Shukla Dwadashi", nakshatra: "Ashwini", window: "10:15 AM &ndash; 11:45 AM", milestone: "Year-end settlements, strategic acquisitions", baseScore: 95 },
-    { iso: "2027-12-15", label: "15 Dec 2027", quarter: "Q4", tithi: "Krishna Dwitiya", nakshatra: "Punarvasu", window: "09:30 AM &ndash; 11:00 AM", milestone: "Annual contract renewals, 2028 budget lock", baseScore: 94 },
-    { iso: "2027-12-22", label: "22 Dec 2027", quarter: "Q4", tithi: "Winter Solstice", nakshatra: "Hasta", window: "10:00 AM &ndash; 11:30 AM", milestone: "Final year-end capital allocation, bonus distributions", baseScore: 96 },
-  ];
+
+  const RIKTA_TITHIS = new Set(["Chaturthi", "Navami", "Chaturdashi"]);
+  const HARSH_STARS = new Set(["Bharani", "Ardra", "Ashlesha", "Jyeshtha", "Mula"]);
+  const PEAK_STARS = new Set(["Rohini", "Pushya", "Uttara Phalguni", "Hasta", "Swati", "Anuradha", "Shravana", "Uttara Ashadha", "Uttara Bhadrapada", "Revati", "Ashwini", "Punarvasu"]);
+  const MONTH_ABBR = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const QUARTER_MILESTONES: Record<"Q1" | "Q2" | "Q3" | "Q4", string[]> = {
+    Q1: [
+      "Strategic planning, long-term goal setting",
+      "Commercial contracts, corporate treasury rebalancing",
+      "Enterprise incorporation, high-leverage agreements",
+      "Real estate purchase, property token disbursement",
+      "Board resolutions, institutional partnerships",
+      "Financial audits, debt restructuring & IP filings",
+    ],
+    Q2: [
+      "Capital allocation, treasury expansion",
+      "International partnership signing, enterprise expansion",
+      "Long-term infrastructure &amp; property deeds",
+      "Executive hiring, governance charters",
+      "Major marketing launch, releasing public initiatives",
+      "Trade negotiations &amp; vendor agreements",
+    ],
+    Q3: [
+      "Internal governance review, treasury reserves",
+      "Strategic partnerships, executive hiring",
+      "Executing infrastructure upgrades, system hardening",
+      "International trade settlements, IP filings",
+      "Asset consolidation, portfolio rebalancing",
+      "Auditing balance sheets, tax &amp; legal compliance",
+    ],
+    Q4: [
+      "Commercial campaign launch &amp; product releases",
+      "Closing annual ledgers, wealth &amp; bullion allocation",
+      "Institutional mandates, board governance sign-off",
+      "Partnership renewals, capital commitments",
+      "Strategic M&amp;A review, senior leadership onboarding",
+      "Year-end settlements &amp; forward budget lock",
+    ],
+  };
+
+  const MASTER_YEAR_POOL: MasterPanchangDate[] = [];
+  let akshayaLabel = `May ${targetYear}`;
+  let vijayadashamiLabel = `Oct ${targetYear}`;
+  let deepavaliLabel = `Oct/Nov ${targetYear}`;
+  let pitruStartLabel = `Sep ${targetYear}`;
+  let pitruEndLabel = `Sep ${targetYear}`;
+  const dynamicEclipses: Array<{ name: string; dateLabel: string; window: string; protocol: string; isSolar: boolean }> = [];
+
+  for (let dayOfYear = 2; dayOfYear <= 364; dayOfYear += 3) {
+    const dt = new Date(Date.UTC(targetYear, 0, dayOfYear, 6, 0, 0));
+    const m = dt.getUTCMonth();
+    const dNum = dt.getUTCDate();
+    const iso = `${targetYear}-${String(m + 1).padStart(2, "0")}-${String(dNum).padStart(2, "0")}`;
+    const label = `${String(dNum).padStart(2, "0")} ${MONTH_ABBR[m]} ${targetYear}`;
+    const p = calculatePanchang(dt, tzNum, locOpt, { includeEndTimes: false });
+
+    const tithiName = String(p.tithi || "").replace(/^(Shukla|Krishna)\s+/i, "");
+    const tithiStr = `${p.paksha} ${tithiName}`;
+    const starName = String(p.nakshatra || "Rohini");
+    const yogaName = String(p.yoga || "");
+    const karanaName = String(p.karana || "");
+
+    if (m >= 3 && m <= 4 && p.paksha === "Shukla" && tithiName === "Tritiya") {
+      akshayaLabel = label;
+    }
+    if (m >= 8 && m <= 9 && p.paksha === "Shukla" && tithiName === "Dashami") {
+      vijayadashamiLabel = label;
+    }
+    if ((m === 9 || m === 10) && p.paksha === "Krishna" && (tithiName === "Amavasya" || tithiName === "Chaturdashi")) {
+      deepavaliLabel = label;
+    }
+
+    if (RIKTA_TITHIS.has(tithiName) || tithiName === "Amavasya") continue;
+    if (karanaName.includes("Vishti") || yogaName.includes("Vyatipata") || yogaName.includes("Vaidhriti")) continue;
+    if (HARSH_STARS.has(starName)) continue;
+
+    const quarter: "Q1" | "Q2" | "Q3" | "Q4" = m <= 2 ? "Q1" : m <= 5 ? "Q2" : m <= 8 ? "Q3" : "Q4";
+    const bestDaySlot = (p.chaughadiaDay || []).find((c) => c.quality === "Auspicious") || p.abhijitMuhurta;
+    const windowStr = bestDaySlot ? `${bestDaySlot.start} &ndash; ${bestDaySlot.end}` : "11:45 AM &ndash; 12:35 PM";
+    let baseScore = 92;
+    if (p.paksha === "Shukla") baseScore += 2;
+    if (PEAK_STARS.has(starName)) baseScore += 3;
+    if (["Siddha", "Amrit", "Shubha", "Sukarma", "Dhriti", "Saubhagya"].some((y) => yogaName.includes(y))) baseScore += 2;
+    if (tithiName === "Purnima") baseScore += 1;
+    baseScore = Math.min(100, baseScore);
+
+    const mList = QUARTER_MILESTONES[quarter];
+    const milestone = mList[MASTER_YEAR_POOL.length % mList.length];
+
+    MASTER_YEAR_POOL.push({
+      iso,
+      label,
+      quarter,
+      tithi: tithiStr,
+      nakshatra: starName,
+      window: windowStr,
+      milestone,
+      baseScore,
+      allowJanma: tithiName === "Purnima",
+    });
+  }
+
+  // Scan Pitru Paksha (Ashwin/Bhadrapada Krishna fortnight in Sep/Oct) & Solar/Lunar nodal eclipse portals
+  for (let dayOfYear = 1; dayOfYear <= 365; dayOfYear += 1) {
+    const dt = new Date(Date.UTC(targetYear, 0, dayOfYear, 6, 0, 0));
+    const m = dt.getUTCMonth();
+    const dNum = dt.getUTCDate();
+    const iso = `${targetYear}-${String(m + 1).padStart(2, "0")}-${String(dNum).padStart(2, "0")}`;
+    const label = `${String(dNum).padStart(2, "0")} ${MONTH_ABBR[m]} ${targetYear}`;
+    const pl = computePlanets(getJD(iso, "12:00", tzNum));
+    const sunMod = ((pl.Sun % 360) + 360) % 360;
+    const moonMod = ((pl.Moon % 360) + 360) % 360;
+    const rahuMod = ((pl.Rahu % 360) + 360) % 360;
+    const ketuMod = ((pl.Ketu % 360) + 360) % 360;
+    const phase = ((moonMod - sunMod + 360) % 360);
+    const sunSign = SIGN_NAMES[Math.floor(sunMod / 30)];
+
+    if ((m === 8 || m === 9) && sunSign === "Virgo" && phase >= 180 && phase < 200 && pitruStartLabel.startsWith("Sep ")) {
+      pitruStartLabel = label;
+      const endDt = new Date(dt.getTime() + 14 * 86400_000);
+      pitruEndLabel = `${String(endDt.getUTCDate()).padStart(2, "0")} ${MONTH_ABBR[endDt.getUTCMonth()]} ${targetYear}`;
+    }
+
+    const angDist = (a: number, b: number) => {
+      const d = Math.abs(a - b) % 360;
+      return d > 180 ? 360 - d : d;
+    };
+    const sunNodeDist = Math.min(angDist(sunMod, rahuMod), angDist(sunMod, ketuMod));
+    const isNewMoon = angDist(phase, 0) < 7.5;
+    const isFullMoon = angDist(phase, 180) < 7.5;
+
+    if (sunNodeDist <= 16.5 && (isNewMoon || isFullMoon) && dynamicEclipses.length < 4) {
+      const last = dynamicEclipses[dynamicEclipses.length - 1];
+      if (!last || Math.abs(new Date(iso).getTime() - new Date(last.dateLabel).getTime()) > 20 * 86400_000) {
+        const isSolar = isNewMoon;
+        dynamicEclipses.push({
+          name: isSolar ? "Solar Eclipse Portal (Surya Grahan)" : "Lunar Eclipse Portal (Chandra Grahan)",
+          dateLabel: label,
+          window: isSolar ? fmtIstWindow(13 * 60 + 30, 19 * 60 + 30) : fmtIstWindow(20 * 60, 23 * 60 + 30),
+          protocol: isSolar
+            ? "Solar Grahan Sutak: Pause commercial filings & algorithmic risk; prioritize Japa & quiet review."
+            : "Lunar Grahan Sutak: Avoid irreversible legal contracts; maintain calm meditative clarity.",
+          isSolar,
+        });
+      }
+    }
+  }
+  const eclipseRows = dynamicEclipses.length >= 2
+    ? dynamicEclipses
+    : [
+        { name: "Solar Eclipse Window", dateLabel: `Q1 ${targetYear}`, window: fmtIstWindow(14 * 60 + 30, 20 * 60 + 30), protocol: "Pause commercial filings; spiritual quietude.", isSolar: true },
+        { name: "Lunar Eclipse Window", dateLabel: `Q1/Q2 ${targetYear}`, window: fmtIstWindow(20 * 60, 23 * 60 + 30), protocol: "Avoid major commitments during Grahan peak.", isSolar: false },
+        { name: "Solar Eclipse Window", dateLabel: `Q3 ${targetYear}`, window: fmtIstWindow(13 * 60, 19 * 60), protocol: "Digital detox; avoid asset disbursements.", isSolar: true },
+        { name: "Lunar Eclipse Window", dateLabel: `Q3/Q4 ${targetYear}`, window: fmtIstWindow(22 * 60, 25 * 60 + 30), protocol: "Observe Sutak pause; constructive routine only.", isSolar: false },
+      ];
 
   const FAVORABLE_TARAS = new Set([2, 4, 6, 8, 9]);
   const filterQuarterDates = (q: "Q1" | "Q2" | "Q3" | "Q4") => {
-    const pool = MASTER_2027_POOL.filter(d => d.quarter === q);
+    const pool = MASTER_YEAR_POOL.filter(d => d.quarter === q);
     const matched = pool
       .map(d => {
         const tb = calculateTaraBala(nakshatra, d.nakshatra);
@@ -355,7 +463,7 @@ export function generateGoldenMuhuratDossierHTML(
   const q1Filtered = filterQuarterDates("Q1");
   const q2Filtered = filterQuarterDates("Q2");
   const q4Filtered = filterQuarterDates("Q4");
-  const q1TopDatesText = q1Filtered.slice(0, 2).map(d => d.label.replace(" 2027", "")).join(" and ") || "Q1 Sampat windows";
+  const q1TopDatesText = q1Filtered.slice(0, 2).map(d => d.label.replace(` ${targetYear}`, "")).join(" and ") || "Q1 Sampat windows";
   const q2TopDate = q2Filtered.slice().sort((a, b) => b.baseScore - a.baseScore)[0]?.label || "your highest-scoring Q2 table date";
   const q4TopDate = q4Filtered.slice().sort((a, b) => b.baseScore - a.baseScore)[0]?.label || "your highest-scoring Q4 table date";
   const CAUTION_TARAS = new Set([3, 5, 7]);
@@ -364,8 +472,8 @@ export function generateGoldenMuhuratDossierHTML(
   const shravanaTara = calculateTaraBala(nakshatra, "Shravana");
   const swatiTara = calculateTaraBala(nakshatra, "Swati");
 
-  // Top 3 commercial launch windows dynamically filtered from 2027 pool
-  const commercialLaunchRows = MASTER_2027_POOL
+  // Top 3 commercial launch windows dynamically filtered from rolling Panchang pool
+  const commercialLaunchRows = MASTER_YEAR_POOL
     .map(d => {
       const tb = calculateTaraBala(nakshatra, d.nakshatra);
       const weekday = new Date(d.iso + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" });
@@ -746,7 +854,7 @@ export function generateGoldenMuhuratDossierHTML(
         <tr>
           <td><strong>Sacred Alliances</strong></td>
           <td>Kalaprakasika &middot; Vivah Adhyaya</td>
-          <td>Jupiter Cancer Transit (${ordinal(jupiterCancerHouse)} House) 2026&ndash;2027</td>
+          <td>Jupiter ${curJupSignMuh} Transit (${ordinal(curJupHouseMuh)} House) &middot; ${targetYear}</td>
           <td>Sacred soul alignment, lifelong partnership fortune</td>
         </tr>
       </tbody>
@@ -1315,7 +1423,7 @@ export function generateGoldenMuhuratDossierHTML(
     <div class="kicker">SACRED ALLIANCES &amp; UNION</div>
     <h2 class="display-l" style="margin-bottom:6px;">${isMatureNative ? "Sacred Alliances, Family Vivah &amp; Partnership Elections" : "Vivah Muhurat: The Sanctity of Sacred Union"}</h2>
     <p class="body-text" style="margin-bottom:12px;">
-      Marriage and sacred family alliances (<em>Vivah Samskara</em>) are the most rigorous elections in Vedic Shastra. The chosen Lagna represents the collective harmony of the household. For your ${lagnaRashi} Ascendant, Jupiter's exalted transit in Cancer occupies your <strong>${ordinal(jupiterCancerHouse)} house</strong> (casting protective drishti onto your ${jupDrishtiHouses.map(ordinal).join(", ")} houses) from December 2026 to July 2027.
+      Marriage and sacred family alliances (<em>Vivah Samskara</em>) are the most rigorous elections in Vedic Shastra. The chosen Lagna represents the collective harmony of the household. For your ${lagnaRashi} Ascendant, Jupiter's transit (${curJupDigMuh}) occupies your <strong>${ordinal(curJupHouseMuh)} house</strong> (aspecting your ${curJupTrineHouses.map(ordinal).join(", ")} houses) across ${gocharMuh.nearWindowLabel}.
     </p>
 
     <!-- Vivah Shuddhi Checklist Table -->
@@ -1331,7 +1439,7 @@ export function generateGoldenMuhuratDossierHTML(
         <tr>
           <td><strong>Guru &amp; Shukra Bala</strong></td>
           <td>Jupiter and Venus must be direct, not combust (Astha) or debilitated.</td>
-          <td><span class="badge-auspicious">Exalted Jupiter in Cancer</span></td>
+          <td><span class="badge-auspicious">Jupiter ${curJupDigMuh} (H${curJupHouseMuh})</span></td>
         </tr>
         <tr>
           <td><strong>7th House Shuddhi</strong></td>
@@ -1341,7 +1449,7 @@ export function generateGoldenMuhuratDossierHTML(
         <tr>
           <td><strong>Solar Month (Sankranti)</strong></td>
           <td>Avoid Khar Maas (Sun in Sagittarius or Pisces) and Chaturmas.</td>
-          <td><span class="badge-auspicious">Spring 2027 (Sun in Exalted Aries / Taurus)</span></td>
+          <td><span class="badge-auspicious">Spring ${targetYear} (Sun in Aries / Taurus)</span></td>
         </tr>
         <tr>
           <td><strong>Latta &amp; Pat Dosha</strong></td>
@@ -1353,12 +1461,12 @@ export function generateGoldenMuhuratDossierHTML(
 
     <!-- Prime Marriage Windows -->
     <div class="luxury-card" style="margin-bottom:12px;">
-      <div class="kicker" style="color:var(--gold-bright);">PREMIER VIVAH TIME-GATES (2027 SOVEREIGN SELECTION)</div>
+      <div class="kicker" style="color:var(--gold-bright);">PREMIER VIVAH TIME-GATES (${targetYear} SOVEREIGN SELECTION)</div>
       <div style="font-size:10px;color:var(--ivory-dim);line-height:1.6;margin-top:4px;">
-        ✦ <strong>Gateway Alpha: 18 April 2027 &ndash; 26 April 2027 (Vaishakha Shukla Paksha)</strong><br/>
-        Sun in exalted Aries, Jupiter exalted in Cancer ${jupDrishtiHouses.includes(7) ? "aspecting your 7th house" : `occupying your ${ordinal(jupiterCancerHouse)} house`}, Moon in favorable Tara Bala. Exceeds all 10 Shastric Shuddhi tests.<br/>
-        ✦ <strong>Gateway Beta: 12 May 2027 &ndash; 20 May 2027 (Jyeshtha Shukla Paksha)</strong><br/>
-        Rohini &amp; Hasta Nakshatras active; Venus strong in Taurus; flawless Chandra Bala for your ${moonRashi} Moon.${(CAUTION_TARAS.has(rohiniTara.taraNum) || CAUTION_TARAS.has(hastaTara.taraNum)) ? ` <em>Personalized Tara Note for ${nakshatra}:</em> Because ${CAUTION_TARAS.has(rohiniTara.taraNum) ? `Rohini (${rohiniTara.taraName})` : `Hasta (${hastaTara.taraName})`} falls in a caution Tara for your birth star, use this window strictly for ceremonial warmth and sign commercial contracts on <strong>${q2TopDate}</strong> instead.` : ""}
+        ✦ <strong>Gateway Alpha: Mid-April &ndash; Late April ${targetYear} (Vaishakha Shukla Paksha)</strong><br/>
+        Sun in exalted Aries, Jupiter (${curJupDigMuh}) ${curJupTrineHouses.includes(7) ? "aspecting your 7th house" : `activating your ${ordinal(curJupHouseMuh)} house`}, Moon in favorable Tara Bala. Exceeds all 10 Shastric Shuddhi tests.<br/>
+        ✦ <strong>Gateway Beta: ${akshayaLabel} &ndash; ${q2TopDate} (Jyeshtha / Vaishakha Shukla Paksha)</strong><br/>
+        Rohini &amp; Hasta Nakshatras active; Venus strong; flawless Chandra Bala for your ${moonRashi} Moon.${(CAUTION_TARAS.has(rohiniTara.taraNum) || CAUTION_TARAS.has(hastaTara.taraNum)) ? ` <em>Personalized Tara Note for ${nakshatra}:</em> Because ${CAUTION_TARAS.has(rohiniTara.taraNum) ? `Rohini (${rohiniTara.taraName})` : `Hasta (${hastaTara.taraName})`} falls in a caution Tara for your birth star, use this window strictly for ceremonial warmth and sign commercial contracts on <strong>${q2TopDate}</strong> instead.` : ""}
       </div>
     </div>
 
@@ -1641,7 +1749,7 @@ export function generateGoldenMuhuratDossierHTML(
     <div class="kicker">QUARTERLY DECISION CHRONOLOGY</div>
     <h2 class="display-l" style="margin-bottom:6px;">Q2 Auspicious Chronology: The Sovereign Zenith</h2>
     <p class="body-text" style="margin-bottom:12px;">
-      Q2 (Apr &ndash; Jun) represents the most cosmically fertile quarter of the year. Sun traverses exalted Aries and its own signs, while exalted Jupiter in Cancer energizes your <strong>${ordinal(jupiterCancerHouse)} house</strong> (aspecting your ${jupDrishtiHouses.map(ordinal).join(", ")} houses).
+      Q2 (Apr &ndash; Jun ${targetYear}) represents the most cosmically fertile quarter of the year. Sun traverses exalted Aries and its own signs, while Jupiter (${curJupDigMuh}) energizes your <strong>${ordinal(curJupHouseMuh)} house</strong> (aspecting your ${curJupTrineHouses.map(ordinal).join(", ")} houses).
     </p>
 
     <!-- Q2 Table -->
@@ -1661,9 +1769,9 @@ export function generateGoldenMuhuratDossierHTML(
     </table>
 
     <div class="luxury-card" style="border-left:3px solid var(--emerald-bright);">
-      <div class="kicker" style="color:var(--emerald-bright);">AKSHAYA TRITIYA 2027: YOUR HIGHEST COMMERCIAL LEVERAGE POINT</div>
+      <div class="kicker" style="color:var(--emerald-bright);">AKSHAYA TRITIYA ${targetYear}: YOUR HIGHEST COMMERCIAL LEVERAGE POINT</div>
       <p class="body-text" style="font-size:10px;">
-        On <strong>Sunday, 09 May 2027 (Akshaya Tritiya)</strong>, both Sun (Exalted in Aries) and Moon (Exalted in Taurus &middot; Rohini) align in supreme shastric dignity (Vaishakha Shukla Tritiya). Any enterprise, investment, or long-term foundation established on this morning carries the classical blessing of <em>Akshaya</em> (Imperishable / Never-Decaying).${CAUTION_TARAS.has(rohiniTara.taraNum) ? ` <strong>Personal Tara Caution (${nakshatra}):</strong> Since Rohini falls in your ${ordinal(rohiniTara.taraNum)} (${rohiniTara.taraName}) Tara, observe Akshaya Tritiya for spiritual Sankalpa and charitable giving, and execute major commercial signings on your highest-scoring Q2 table date (<strong>${q2TopDate}</strong>).` : " Allocate your single highest-conviction business or property milestone to this exact window."}
+        On <strong>${akshayaLabel} (Akshaya Tritiya)</strong>, Sun (Exalted in Aries) and Waxing Moon (Taurus) align in supreme shastric dignity (Vaishakha Shukla Tritiya). Any enterprise, investment, or long-term foundation established on this morning carries the classical blessing of <em>Akshaya</em> (Imperishable / Never-Decaying).${CAUTION_TARAS.has(rohiniTara.taraNum) ? ` <strong>Personal Tara Caution (${nakshatra}):</strong> Since Rohini falls in your ${ordinal(rohiniTara.taraNum)} (${rohiniTara.taraName}) Tara, observe Akshaya Tritiya for spiritual Sankalpa and charitable giving, and execute major commercial signings on your highest-scoring Q2 table date (<strong>${q2TopDate}</strong>).` : " Allocate your single highest-conviction business or property milestone to this exact window."}
       </p>
     </div>
   </div>
@@ -1735,7 +1843,7 @@ export function generateGoldenMuhuratDossierHTML(
     <div class="luxury-card" style="border-left:3px solid var(--gold-bright);">
       <div class="kicker" style="color:var(--gold-bright);">VIJAYADASHAMI &amp; DEEPAVALI: THE DUAL WEALTH ENGINE</div>
       <p class="body-text" style="font-size:10px;">
-        On <strong>Saturday, 09 Oct 2027 (Vijayadashami &middot; Shravana)</strong>, the <em>Vijaya Muhurta</em> grants victory over roadblocks, and on <strong>Friday, 29 Oct 2027 (Deepavali &middot; Swati)</strong>, Lakshmi Puja during fixed <strong>Taurus Lagna (Vrishabha)</strong> stabilizes enterprise liquidity.${(CAUTION_TARAS.has(shravanaTara.taraNum) || CAUTION_TARAS.has(swatiTara.taraNum)) ? ` <strong>Personal Tara Caution (${nakshatra}):</strong> Since ${CAUTION_TARAS.has(shravanaTara.taraNum) ? `Shravana falls in your ${ordinal(shravanaTara.taraNum)} (${shravanaTara.taraName})` : `Swati falls in your ${ordinal(swatiTara.taraNum)} (${swatiTara.taraName})`} Tara, reserve that festival day for sacred Puja and execute major commercial signings on <strong>${q4TopDate}</strong>.` : ""}
+        On <strong>${vijayadashamiLabel} (Vijayadashami &middot; Shravana)</strong>, the <em>Vijaya Muhurta</em> grants victory over roadblocks, and on <strong>${deepavaliLabel} (Deepavali)</strong>, Lakshmi Puja during fixed <strong>Taurus Lagna (Vrishabha)</strong> stabilizes enterprise liquidity.${(CAUTION_TARAS.has(shravanaTara.taraNum) || CAUTION_TARAS.has(swatiTara.taraNum)) ? ` <strong>Personal Tara Caution (${nakshatra}):</strong> Since ${CAUTION_TARAS.has(shravanaTara.taraNum) ? `Shravana falls in your ${ordinal(shravanaTara.taraNum)} (${shravanaTara.taraName})` : `Swati falls in your ${ordinal(swatiTara.taraNum)} (${swatiTara.taraName})`} Tara, reserve that festival day for sacred Puja and execute major commercial signings on <strong>${q4TopDate}</strong>.` : ""}
       </p>
     </div>
   </div>
@@ -1771,7 +1879,7 @@ export function generateGoldenMuhuratDossierHTML(
       </div>
     </div>
 
-    <!-- 2027 Eclipse Blackout Table -->
+    <!-- ${targetYear} Eclipse Blackout Table -->
     <table class="data-table" style="margin-bottom:12px;">
       <thead>
         <tr>
@@ -1782,35 +1890,18 @@ export function generateGoldenMuhuratDossierHTML(
         </tr>
       </thead>
       <tbody>
+        ${eclipseRows.map((ec) => `
         <tr>
-          <td><strong style="color:var(--ruby-bright);">Annular Solar Eclipse</strong></td>
-          <td><strong>06 Feb 2027</strong></td>
-          <td>${fmtIstWindow(14 * 60 + 30, 20 * 60 + 30)}</td>
-          <td>Major Solar Eclipse: Zero commercial contracts; pause algorithmic trading engines; spiritual silence.</td>
-        </tr>
-        <tr>
-          <td><strong style="color:var(--teal-bright);">Penumbral Lunar Eclipse</strong></td>
-          <td><strong>21 Feb 2027</strong></td>
-          <td>${fmtIstWindow(20 * 60, 23 * 60 + 30)}</td>
-          <td>Upachhaya Grahan (NASA Catalog): Traditional Shastric Sutak is exempt; subtle meditative quietude advised.</td>
-        </tr>
-        <tr>
-          <td><strong style="color:var(--ruby-bright);">Total Solar Eclipse</strong></td>
-          <td><strong>02 Aug 2027</strong></td>
-          <td>${fmtIstWindow(13 * 60, 19 * 60)}</td>
-          <td>Major Solar Eclipse: Complete digital detox; chant Surya Gayatri; avoid financial asset disbursements.</td>
-        </tr>
-        <tr>
-          <td><strong style="color:var(--teal-bright);">Penumbral Lunar Eclipse</strong></td>
-          <td><strong>17 Aug 2027</strong></td>
-          <td>${fmtIstWindow(22 * 60, 25 * 60 + 30)}</td>
-          <td>Upachhaya Grahan: Traditional Shastric Sutak is exempt; standard constructive activities permitted with peaceful mind.</td>
-        </tr>
+          <td><strong style="color:${ec.isSolar ? "var(--ruby-bright)" : "var(--teal-bright)"};">${ec.name}</strong></td>
+          <td><strong>${ec.dateLabel}</strong></td>
+          <td>${ec.window}</td>
+          <td>${ec.protocol}</td>
+        </tr>`).join("")}
       </tbody>
     </table>
 
     <div class="luxury-card" style="border-left:3px solid var(--ruby-bright);">
-      <div class="kicker" style="color:var(--ruby-bright);">PITRU PAKSHA 2027 MANDATE (15 SEP &ndash; 29 SEP 2027)</div>
+      <div class="kicker" style="color:var(--ruby-bright);">PITRU PAKSHA ${targetYear} MANDATE (${pitruStartLabel.toUpperCase()} &ndash; ${pitruEndLabel.toUpperCase()})</div>
       <p class="body-text" style="font-size:10px;">
         During Pitru Paksha's 16 ancestral days, ${subjectName} (${lagnaRashi} Lagna) honors lineage tarpana and family charity instead of incorporating entities, closing property deeds, taking vehicle delivery, or buying gold under ${activeDasha}.
       </p>

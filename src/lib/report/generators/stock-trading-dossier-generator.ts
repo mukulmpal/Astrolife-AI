@@ -1557,38 +1557,47 @@ body {
       Prudent asset allocation is the only free lunch in financial markets. Here is your deterministic capital blueprint based on your 337-Bindu Ashtakavarga profile.
     </p>
 
-    <!-- Asset Allocation Boxes -->
+    <!-- Dynamic Risk-Tiered Asset Allocation Boxes (calibrated from 5th-House SAV & Net Surplus) -->
+    ${(() => {
+      const allocProfile =
+        h5Score >= 30 && netSurplus > 0
+          ? { corePct: 55, defensePct: 20, swingPct: 25, label: "GROWTH &amp; ALGORITHMIC EDGE" }
+          : h5Score < 26 || fifthLordAfflicted
+          ? { corePct: 55, defensePct: 35, swingPct: 10, label: "DEFENSIVE CAPITAL SHIELD" }
+          : { corePct: 60, defensePct: 25, swingPct: 15, label: "BALANCED COMPOUNDING" };
+      return `
     <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px;">
       <div class="luxury-card" style="border-left:3px solid var(--emerald-bright);">
         <div style="display:flex;justify-content:space-between;align-items:center;">
-          <strong style="color:var(--emerald-bright);font-size:12px;">1. CORE WEALTH COMPOUNDING ENGINE (60% OF CAPITAL)</strong>
-          <span class="tag-badge tag-emerald">SOVEREIGN CORE</span>
+          <strong style="color:var(--emerald-bright);font-size:12px;">1. CORE WEALTH COMPOUNDING ENGINE (${allocProfile.corePct}% OF CAPITAL)</strong>
+          <span class="tag-badge tag-emerald">SOVEREIGN CORE · ${allocProfile.label}</span>
         </div>
         <p class="body-text" style="font-size:11.2px;margin-top:3px;">
-          Global Large-Cap Index Funds (Nifty 50, S&amp;P 500, Nasdaq 100) and top-tier monopoly tech equities. Zero leverage, zero market timing. Reinvest dividends and let time compound your capital.
+          Global Large-Cap Index Funds (Nifty 50, S&amp;P 500, Nasdaq 100) and top-tier monopoly equities tailored for ${lagnaRashi} Lagna under ${activeDasha}–${activeAntar}. Zero leverage, reinvest dividends, and compound steadily.
         </p>
       </div>
 
       <div class="luxury-card" style="border-left:3px solid var(--gold-bright);">
         <div style="display:flex;justify-content:space-between;align-items:center;">
-          <strong style="color:var(--gold-bright);font-size:12px;">2. SOVEREIGN DEFENSE &amp; LIQUID TREASURY (25% OF CAPITAL)</strong>
+          <strong style="color:var(--gold-bright);font-size:12px;">2. SOVEREIGN DEFENSE &amp; LIQUID TREASURY (${allocProfile.defensePct}% OF CAPITAL)</strong>
           <span class="tag-badge tag-gold">CAPITAL FORTRESS</span>
         </div>
         <p class="body-text" style="font-size:11.2px;margin-top:3px;">
-          High-yield treasury bills, fixed sovereign debt, and physical 24K gold. This fortifies your 2nd house (${secondSign} &middot; ${h2Score} Bindus) and provides psychological immunity against global market crashes.
+          High-yield treasury bills, sovereign debt, and physical 24K gold. Sized at ${allocProfile.defensePct}% to protect your 2nd house (${secondSign} &middot; ${h2Score} Bindus) against ${activeAntar} drawdowns.
         </p>
       </div>
 
       <div class="luxury-card" style="border-left:3px solid var(--sapphire-bright);">
         <div style="display:flex;justify-content:space-between;align-items:center;">
-          <strong style="color:var(--sapphire-bright);font-size:12px;">3. SYSTEMATIC QUANTITATIVE SWING TRADING (15% OF CAPITAL)</strong>
+          <strong style="color:var(--sapphire-bright);font-size:12px;">3. SYSTEMATIC QUANTITATIVE SWING TRADING (${allocProfile.swingPct}% OF CAPITAL)</strong>
           <span class="tag-badge tag-sapphire">ALGORITHMIC ALPHA</span>
         </div>
         <p class="body-text" style="font-size:11.2px;margin-top:3px;">
-          For ${subjectName}'s ${fifthSign} 5th-house rules (${h5Score} Bindus), size algorithmic equity swings strictly at 2% max portfolio stop-loss.
+          Calibrated at ${allocProfile.swingPct}% for ${subjectName}'s ${fifthSign} 5th house (${h5Score} Bindus, ${fifthLord} lordship, net spread ${surplusSign}); cap every active trade at 2% max portfolio stop-loss.
         </p>
       </div>
-    </div>
+    </div>`;
+    })()}
 
     <!-- Prohibited Box -->
     <div class="luxury-card" style="border:1.5px solid var(--ruby);background:rgba(239,68,68,0.06);">

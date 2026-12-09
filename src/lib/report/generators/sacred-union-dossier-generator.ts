@@ -858,15 +858,21 @@ export function generateSacredUnionDossierHTML(
     return `
       <section class="page">
         ${headerRail(`12-MONTH RADAR: MONTH ${m1Idx + 1} & ${m2Idx + 1} (${m1Date.shortUpper} – ${m2Date.shortUpper})`)}
-        <div>
+        <div class="page-content">
           <h2 class="display-l" style="margin-bottom:6px;">${pair.qTitle}</h2>
-          <p class="body-text" style="margin-bottom:14px;">${pair.qSub}</p>
+          <p class="body-text" style="margin-bottom:12px;">${pair.qSub}</p>
           ${renderCard(pair.months[0], m1Idx + 1, m1Date, true)}
           ${renderCard(pair.months[1], m2Idx + 1, m2Date, false)}
-          <div class="sutra-box" style="margin-top:4px;">
+          <div class="sutra-box" style="margin-top:4px;margin-bottom:8px;">
             <span class="kicker" style="display:block;margin-bottom:3px;">✦ BI-MONTHLY STRATEGIC PROTOCOL (${lagnaRashi.toUpperCase()} LAGNA)</span>
             Prioritize transparent family dialogue during ${activeAntar} sub-period windows and align key introductions with ${darakaraka.planet} (${darakaraka.sign}) clarity rather than impulsive reactions.
           </div>
+          ${renderBottomActionCard({
+            doItem: `Schedule key family introductions or milestones around ${m1Date.name} (${rollingMonths[m1Idx].jupiterSign} Guru) &amp; ${m2Date.name}.`,
+            avoidItem: `Making reactive relationship ultimatums during short-term emotional friction in ${activeAntar}.`,
+            nextMove: `Circle your top 2 green dates in ${m1Date.short}–${m2Date.short} aligned with ${darakaraka.planet} maturity.`,
+            authorityLine: `CLASSICAL AUTHORITY: GOCHAR & VIMSHOTTARI SYNASTRY · ${lagnaRashi.toUpperCase()} (${m1Date.shortUpper}–${m2Date.shortUpper})`,
+          })}
         </div>
         ${footerRail(`12-Month Radar: ${m1Date.short} & ${m2Date.short}`, pageNum)}
       </section>
@@ -1737,10 +1743,10 @@ ${radarPagesHtml}
 <!-- PAGE 17: COMPLETE 9-GRAHA PLACEMENT LEDGER (PRECISE ARC DMS & DIGNITIES) -->
 <section class="page">
   ${headerRail("CHAPTER 8: COMPLETE 9-GRAHA PLACEMENT LEDGER")}
-  <div>
-    <h2 class="display-l" style="margin-bottom:6px;">Planetary Degrees, Dignities & Speed</h2>
-    <p class="body-text" style="margin-bottom:14px;">High-precision ephemeris audit of celestial coordinates and classical dignities at the exact moment of birth.</p>
-    <table style="width:100%;border-collapse:collapse;font-size:11px;background:var(--surface-card);border-radius:8px;overflow:hidden;border:1px solid var(--border-gold);">
+  <div class="page-content">
+    <h2 class="display-l" style="margin-bottom:6px;">Planetary Degrees, Dignities &amp; Speed</h2>
+    <p class="body-text" style="margin-bottom:12px;">High-precision ephemeris audit of celestial coordinates and classical dignities at the exact moment of birth.</p>
+    <table style="width:100%;border-collapse:collapse;font-size:11px;background:var(--surface-card);border-radius:8px;overflow:hidden;border:1px solid var(--border-gold);margin-bottom:12px;">
       <thead>
         <tr style="background:rgba(201,169,97,0.18);color:var(--gold-bright);text-transform:uppercase;font-family:'Cinzel',serif;font-size:10px;">
           <th style="padding:10px;text-align:left;">Planet</th>
@@ -1773,6 +1779,18 @@ ${radarPagesHtml}
         }).join("")}
       </tbody>
     </table>
+    <div class="luxury-card" style="padding:10px 14px;background:var(--surface-elevated);margin-bottom:8px;">
+      <div class="card-title" style="font-size:11px;margin-bottom:4px;">✦ EPHEMERIS INTERPRETATION FOR MARITAL TIMING</div>
+      <p class="body-text" style="font-size:11.5px;line-height:1.45;">
+        Planets marked <strong>Vakri (R)</strong> deliver relationship milestones after careful reflection rather than rushed decisions; exalted or own-sign placements fortify ${seventhSign} (${seventhLord}) resilience.
+      </p>
+    </div>
+    ${renderBottomActionCard({
+      doItem: `Use exact DMS degrees to confirm true Chara Karakas (${darakaraka.planet} DK) and retrograde maturity.`,
+      avoidItem: `Evaluating Sun-sign horoscope compatibility while ignoring exact planetary degrees &amp; Bhava houses.`,
+      nextMove: `Verify partner's 7th lord &amp; Venus degrees against your ${venusRashi} Venus placement.`,
+      authorityLine: `CLASSICAL AUTHORITY: LAHIRI AYANAMSHA EPHEMERIS · ${lagnaRashi.toUpperCase()} NATAL LEDGER`,
+    })}
   </div>
   ${footerRail("9-Graha Placement Ledger", 17)}
 </section>
@@ -1933,7 +1951,7 @@ ${radarPagesHtml}
 <!-- PAGE 21: BIO-WEARABLE PRESCRIPTIONS (CORRECT GEMSTONES & RUDRAKSHA) -->
 <section class="page">
   ${headerRail("CHAPTER 12: BIO-WEARABLE ARCHITECTURE")}
-  <div>
+  <div class="page-content">
     <h2 class="display-l" style="margin-bottom:6px;">Certified Gemstone & Rudraksha Architecture</h2>
     <p class="body-text" style="margin-bottom:16px;">Bio-metallic &amp; Rudraksha prescriptions calibrated for ${escapeHtml(subjectName)}'s Venus in ${venusRashi} (House ${venusHouse}) and ${seventhSign} 7th lord ${seventhLord}.</p>
 
@@ -1974,10 +1992,16 @@ ${radarPagesHtml}
       <div class="kicker" style="margin-top:10px;color:var(--gold);">WEAR ON PURE YELLOW OR RED SILK THREAD POST GAYATRI PURIFICATION.</div>
     </div>
 
-    <div class="sutra-box">
+    <div class="sutra-box" style="margin-bottom:8px;">
       <span class="kicker" style="display:block;margin-bottom:3px;">✦ 3-STEP PRANA PRATISHTHA (ENERGIZATION PROTOCOL)</span>
       1. Wash ring/pendant gently with unboiled milk and clean water · 2. Offer incense facing East at sunrise on ${primaryGem.day} · 3. Chant the ${seventhLord} Beej Mantra 108 times before wearing.
     </div>
+    ${renderBottomActionCard({
+      doItem: `Prioritize clean ${sacredBeads} Rudraksha pairing and ${primaryGem.day} mantra consecration for ${seventhLord} balance.`,
+      avoidItem: `Wearing unverified or Dusthana-co-ruling stones without confirming ${lagnaRashi} Lagna safety rules.`,
+      nextMove: `Begin with the 3-day Mantra &amp; silk-wrap purification check on ${primaryGem.day} morning.`,
+      authorityLine: `CLASSICAL AUTHORITY: RATNA PARIKSHA & RUDRAKSHA JABALA · ${lagnaRashi.toUpperCase()} SAFETY PROTOCOL`,
+    })}
   </div>
   ${footerRail("Bio-Wearables & Gemstones", 21)}
 </section>
@@ -2033,7 +2057,7 @@ ${radarPagesHtml}
 <!-- PAGE 23: ACTIONABLE CHEAT SHEET & ASTRO-VASTU MARITAL COMPASS -->
 <section class="page">
   ${headerRail("CHAPTER 14: STRATEGIC ACTION BLUEPRINT & VASTU")}
-  <div>
+  <div class="page-content">
     <h2 class="display-l" style="margin-bottom:6px;">Executive Action Cheat Sheet & Astro-Vastu</h2>
     <p class="body-text" style="margin-bottom:14px;">Consolidated relationship summary for ${escapeHtml(subjectName)}: ${lagnaRashi} Lagna, ${seventhSign} 7th house, and ${d9Lagna} D-9 axis.</p>
 
@@ -2076,7 +2100,7 @@ ${radarPagesHtml}
       </p>
     </div>
 
-    <div class="luxury-card">
+    <div class="luxury-card" style="margin-bottom:8px;">
       <div class="card-title">✦ SACRED BEDROOM ARCHITECTURE RULES</div>
       <div class="matrix-grid">
         <div class="matrix-item"><span class="kicker">SLEEPING HEAD DIRECTION</span><div class="val" style="font-size:11px;">South or East</div></div>
@@ -2085,6 +2109,12 @@ ${radarPagesHtml}
         <div class="matrix-item"><span class="kicker">MIRROR RULE</span><div class="val" style="font-size:11px;">No Mirror Facing Bed</div></div>
       </div>
     </div>
+    ${renderBottomActionCard({
+      doItem: `Keep South-West clutter-free with earthen tones (${bedroomColors}) supporting ${seventhSign} stability.`,
+      avoidItem: `Placing mirrors facing the bed or electronics near the sleeping pillow zone.`,
+      nextMove: `Pin your ${primaryWindowLabel} action dates and complete one South-West bedroom declutter today.`,
+      authorityLine: `CLASSICAL AUTHORITY: VASTU PURUSHA MANDALA & VIVAH CHEAT SHEET · ${lagnaRashi.toUpperCase()}`,
+    })}
   </div>
   ${footerRail("Action Blueprint & Vastu", 23)}
 </section>
