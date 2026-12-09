@@ -22,7 +22,7 @@ import type { ChartData } from "../../astro-engine/calculations";
 import { calculateDivisional } from "../../astro-engine/divisional";
 import { calculateShadbala } from "../../astro-engine/shadbala";
 import { calculateAshtakavarga } from "../../astro-engine/ashtakavarga";
-import { calculateDestiny, type DestinyPoint, type DashaBand } from "../../astro-engine/destiny";
+import { calculateDestiny, type DestinyPoint, type DashaBand, type YoginiOverlayPoint } from "../../astro-engine/destiny";
 import type { PackageDossierOptions } from "../package-dossier-html-generator";
 import { getActiveDashaState, getSeekerAge, resolveGender } from "../dossier-shared-helpers";
 import {
@@ -131,7 +131,8 @@ function renderDestinyCurveSVG(
   currentAge: number,
   peak: DashaBand,
   challenge: DashaBand,
-  currentScore: number
+  currentScore: number,
+  yoginiPoints?: YoginiOverlayPoint[]
 ): string {
   const W = 720;
   const H = 250;
@@ -200,6 +201,13 @@ function renderDestinyCurveSVG(
   // Closed area polygon for gradient fill
   const areaPath = `${dPath} L ${(padL + plotW).toFixed(1)} ${(padT + plotH).toFixed(1)} L ${padL.toFixed(1)} ${(padT + plotH).toFixed(1)} Z`;
 
+  // 4b. Yogini 36-Year Fast Overlay Path (Dashed Cyan)
+  let yoginiOverlaySvg = "";
+  if (yoginiPoints && yoginiPoints.length > 1) {
+    const yPtsStr = yoginiPoints.map((yp) => `${toX(yp.age).toFixed(1)},${toY(yp.score).toFixed(1)}`).join(" ");
+    yoginiOverlaySvg = `<polyline points="${yPtsStr}" fill="none" stroke="#38BDF8" stroke-width="1.6" stroke-dasharray="5 3" stroke-opacity="0.85"/>`;
+  }
+
   // 5. Current Age Pin Marker
   const curX = toX(currentAge);
   const curY = toY(currentScore);
@@ -253,6 +261,7 @@ function renderDestinyCurveSVG(
   <!-- Area & Line Graph -->
   <path d="${areaPath}" fill="url(#destinyAreaGrad)"/>
   <path d="${dPath}" fill="none" stroke="url(#destinyStrokeGrad)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  ${yoginiOverlaySvg}
 
   <!-- Markers -->
   ${peakCallout}
@@ -345,7 +354,7 @@ export function generateDestinyCurveDossierHTML(chart: ChartData, options: Packa
         310,
       )
     : d1Svg;
-  const destinySvg = renderDestinyCurveSVG(points, bands, currentAge, peak, challenge, currentScore);
+  const destinySvg = renderDestinyCurveSVG(points, bands, currentAge, peak, challenge, currentScore, destiny.yoginiPoints);
 
   const lagnaLord = getSignLord(lagnaRashi);
   const lagnaLonMod = chart.lagnaLon !== undefined ? (chart.lagnaLon % 30) : 0;
@@ -1041,6 +1050,14 @@ h1, h2, h3 { font-family: 'Cormorant Garamond', serif; font-weight: 700; color: 
           <p class="body-s" style="margin-top:4px;">Protect ${subjectName}'s vitality through disciplined rest honoring Lagnesh ${lagnaLord}.</p>
         </div>
       </div>
+    </div>
+    <div class="luxury-card">
+      <div class="card-title">✦ 36-YEAR YOGINI CONFLUENCE LAYER</div>
+      <p class="body-s">
+        Active Yogini Clock: <strong>${destiny.currentYogini ? `${destiny.currentYogini.yogini} (${destiny.currentYogini.lord}, Occ #${destiny.currentYogini.occurrenceNumber}) · ${destiny.currentYogini.adYogini} AD (${destiny.currentYogini.adLord})` : "Synced"}</strong>
+        ${destiny.currentYogini ? `&mdash; Score: <strong>${destiny.currentYogini.score}%</strong> (${destiny.currentYogini.confluenceLabel}).` : "."}
+        ${destiny.confluenceZones?.[0] ? ` Key overlap (${destiny.confluenceZones[0].startYear}&ndash;${destiny.confluenceZones[0].endYear}): ${destiny.confluenceZones[0].title}.` : ""}
+      </p>
     </div>
   </div>
   ${footerRail(`Current Age ${currentAge} Strategic Focus`, 7)}

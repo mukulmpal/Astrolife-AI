@@ -31,6 +31,7 @@ import {
 import { resolveNakshatraCoordinate } from "@/lib/astro-engine/ayanamsa-config";
 import { LiveDashaTickerStrip } from "@/components/dasha/LiveDashaTickerStrip";
 import { VimshottariFiveLevelExplorer } from "@/components/dasha/VimshottariFiveLevelExplorer";
+import { YoginiDashaExplorer } from "@/components/dasha/YoginiDashaExplorer";
 import { DashaProgressCapsule } from "@/components/dasha/DashaProgressCapsule";
 import "@/app/dashboard/shared.css";
 
@@ -233,7 +234,7 @@ export default function DashaPage() {
   const { chart, loading, hasUserChart } = useUserChart();
   const { t, tp } = useLanguage();
   const [selectedMD, setSelectedMD] = useState<DashaLord | null>(null);
-  const [mainTab, setMainTab] = useState<"TIMELINE" | "NAVTARA">("TIMELINE");
+  const [mainTab, setMainTab] = useState<"TIMELINE" | "YOGINI" | "NAVTARA">("TIMELINE");
 
   const dashaTree = useMemo(() => {
     if (!chart || !hasUserChart) return null;
@@ -389,6 +390,20 @@ export default function DashaPage() {
             <span>Vimshottari & KP Timeline</span>
           </button>
           <button
+            onClick={() => setMainTab("YOGINI")}
+            className={`py-3.5 px-6 sm:px-8 text-base sm:text-lg font-black rounded-2xl transition-all flex items-center gap-3 ${
+              mainTab === "YOGINI"
+                ? "bg-white text-[#B8860B] shadow-md border-2 border-amber-500/40"
+                : "text-[#6B635B] hover:text-[#1A1A1A] hover:bg-white/50 border-2 border-transparent"
+            }`}
+          >
+            <span className="text-xl">🔮</span>
+            <span>Yogini Dasha</span>
+            <span className="text-xs px-2.5 py-0.5 rounded-full bg-amber-500/15 text-[#B8860B] font-extrabold uppercase border border-amber-500/30">
+              36Y · Dasha Lagna
+            </span>
+          </button>
+          <button
             onClick={() => setMainTab("NAVTARA")}
             className={`py-3.5 px-6 sm:px-8 text-base sm:text-lg font-black rounded-2xl transition-all flex items-center gap-3 ${
               mainTab === "NAVTARA"
@@ -540,6 +555,10 @@ export default function DashaPage() {
               </div>
             </section>
           </>
+        )}
+
+        {mainTab === "YOGINI" && (
+          <YoginiDashaExplorer chart={chart} />
         )}
 
         {mainTab === "NAVTARA" && (

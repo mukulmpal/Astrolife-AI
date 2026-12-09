@@ -46,6 +46,30 @@ export interface DestinyPoint {
   navtara?:  NavtaraInfo;
 }
 
+export interface YoginiOverlayPoint {
+  age:              number;
+  year:             number;
+  score:            number;
+  yogini:           string;
+  lord:             string;
+  adYogini:         string;
+  adLord:           string;
+  occurrenceNumber: number;
+}
+
+export interface YoginiConfluenceZone {
+  startAge:         number;
+  endAge:           number;
+  startYear:        number;
+  endYear:          number;
+  kind:             "double_breakthrough" | "hidden_friction" | "silent_uplift";
+  vimshottariDasha: string;
+  yogini:           string;
+  yoginiLord:       string;
+  title:            string;
+  guidance:         string;
+}
+
 export interface DestinyArea {
   name:   string;
   icon:   string;
@@ -100,6 +124,17 @@ export interface DestinyResult {
   navtaraMap:      Record<string, NavtaraInfo>;
   janmaNakshatra:  number;
   scoreBreakdowns: Record<string, PlanetScore>;
+  yoginiPoints?:   YoginiOverlayPoint[];
+  confluenceZones?: YoginiConfluenceZone[];
+  currentYogini?:  {
+    yogini:          string;
+    lord:            string;
+    adYogini:        string;
+    adLord:          string;
+    occurrenceNumber: number;
+    score:           number;
+    confluenceLabel: string;
+  };
 }
 
 export interface ADDestinyPoint {
@@ -590,6 +625,129 @@ export function calculateDestiny(
     });
   }
 
+  // Yogini 36-Year Fast Overlay (Transcript #1 + #2 + PVR Synergy)
+  const YOGINI_META: ReadonlyArray<{ name: string; lord: string; years: number; bias: number }> = [
+    { name: "Mangala",  lord: "Moon",    years: 1, bias: 3 },
+    { name: "Pingala",  lord: "Sun",     years: 2, bias: -1 },
+    { name: "Dhanya",   lord: "Jupiter", years: 3, bias: 4 },
+    { name: "Bhramari", lord: "Mars",    years: 4, bias: -2 },
+    { name: "Bhadrika", lord: "Mercury", years: 5, bias: 3 },
+    { name: "Ulka",     lord: "Saturn",  years: 6, bias: -4 },
+    { name: "Siddha",   lord: "Venus",   years: 7, bias: 4 },
+    { name: "Sankata",  lord: "Rahu",    years: 8, bias: -5 },
+  ];
+  const nak1to27 = Math.floor((((moonLon % 360) + 360) % 360) / (360 / 27)) + 1;
+  const startMod = (nak1to27 + 3) % 8;
+  const startYoginiIdx = (startMod === 0 ? 8 : startMod) - 1;
+  const degInNak = (((moonLon % 360) + 360) % 360) % (360 / 27);
+  const remFraction = Math.max(0.001, 1 - degInNak / (360 / 27));
+  const YEAR_MS = 365.24219 * 24 * 3600 * 1000;
+
+  interface YBand {
+    name: string; lord: string; years: number; bias: number;
+    startMs: number; endMs: number; occurrence: number; seqIdx: number;
+  }
+  const yBands: YBand[] = [];
+  const yOcc: Record<string, number> = {};
+  let yCursorMs = dobDate.getTime();
+  let yIdx = startYoginiIdx;
+  let yElapsed = 0;
+  let yFirst = true;
+  while (yElapsed <= maxAge + 2) {
+    const meta = YOGINI_META[yIdx % 8];
+    const durYrs = yFirst ? meta.years * remFraction : meta.years;
+    const durMs = durYrs * YEAR_MS;
+    yOcc[meta.name] = (yOcc[meta.name] ?? 0) + 1;
+    yBands.push({
+      name: meta.name, lord: meta.lord, years: meta.years, bias: meta.bias,
+      startMs: yCursorMs, endMs: yCursorMs + durMs, occurrence: yOcc[meta.name], seqIdx: yIdx % 8,
+    });
+    yCursorMs += durMs;
+    yElapsed += durYrs;
+    yIdx += 1;
+    yFirst = false;
+  }
+
+  function evalYoginiAtMs(targetMs: number): Omit<YoginiOverlayPoint, "age" | "year"> {
+    const band = yBands.find(b => b.startMs <= targetMs && targetMs < b.endMs) ?? yBands[0];
+    const span = Math.max(1, band.endMs - band.startMs);
+    let adCursor = band.startMs;
+    let adMeta = YOGINI_META[band.seqIdx];
+    for (let i = 0; i < 8; i++) {
+      const m = YOGINI_META[(band.seqIdx + i) % 8];
+      const adSpan = (span * m.years) / 36;
+      if (targetMs >= adCursor && targetMs < adCursor + adSpan) {
+        adMeta = m;
+        break;
+      }
+      adCursor += adSpan;
+    }
+    const mdSB = scoreBreakdowns[band.lord];
+    const adSB = scoreBreakdowns[adMeta.lord];
+    const mdTara = navtaraMap[band.lord];
+    const adTara = navtaraMap[adMeta.lord];
+    const roleStr = mdSB?.functionalRole ?? "";
+    const isProtectedRole = roleStr.includes("Lagna Lord") || roleStr.includes("Yogakaraka");
+    const archAdj = isProtectedRole && band.bias < 0 ? 0 : band.bias;
+    let yScore = (mdSB?.total ?? 50) + archAdj;
+    if (mdTara) yScore += Math.round(mdTara.modifier * 0.55);
+    if (adSB) yScore += Math.round((adSB.total - 50) * 0.35);
+    if (adTara) yScore += Math.round(adTara.modifier * 0.35);
+    return {
+      score:            Math.min(95, Math.max(15, Math.round(yScore))),
+      yogini:           band.name,
+      lord:             band.lord,
+      adYogini:         adMeta.name,
+      adLord:           adMeta.lord,
+      occurrenceNumber: band.occurrence,
+    };
+  }
+
+  const yoginiPoints: YoginiOverlayPoint[] = points.map((p) => {
+    const tMs = new Date(p.year, 6, 1).getTime();
+    return { age: p.age, year: p.year, ...evalYoginiAtMs(tMs) };
+  });
+
+  const confluenceZones: YoginiConfluenceZone[] = [];
+  for (let i = 0; i < points.length; i++) {
+    const vp = points[i];
+    const yp = yoginiPoints[i];
+    if (!yp) continue;
+    let kind: YoginiConfluenceZone["kind"] | null = null;
+    if (vp.score >= 65 && yp.score >= 65) kind = "double_breakthrough";
+    else if (vp.score >= 65 && yp.score < 46) kind = "hidden_friction";
+    else if (vp.score < 50 && yp.score >= 65) kind = "silent_uplift";
+    if (!kind) continue;
+    const prev = confluenceZones[confluenceZones.length - 1];
+    if (prev && prev.kind === kind && prev.endAge === vp.age - 1 && prev.yogini === yp.yogini) {
+      prev.endAge = vp.age;
+      prev.endYear = vp.year;
+    } else {
+      const title =
+        kind === "double_breakthrough"
+          ? `Double Breakthrough: ${vp.dasha || "Vimshottari"} + ${yp.yogini} (${yp.lord})`
+          : kind === "hidden_friction"
+          ? `Caution Check: ${vp.dasha || "Vimshottari"} + ${yp.yogini} (${yp.lord})`
+          : `Silent Uplift: ${yp.yogini} (${yp.lord}) inside ${vp.dasha || "Vimshottari"}`;
+      const guidance =
+        kind === "double_breakthrough"
+          ? "Both macro (120Y) and fast (36Y) clocks align positively — execute launches, commitments, and growth steps."
+          : kind === "hidden_friction"
+          ? `Long-term foundation is supportive, yet ${yp.yogini} (${yp.lord}) highlights decision friction — validate moves with wise advisors & channel via ${yp.lord}.`
+          : `While Vimshottari consolidates slowly, ${yp.yogini} (${yp.lord}) delivers focused momentum windows for targeted skill/income gains.`;
+      confluenceZones.push({
+        startAge: vp.age, endAge: vp.age,
+        startYear: vp.year, endYear: vp.year,
+        kind,
+        vimshottariDasha: vp.dasha,
+        yogini: yp.yogini,
+        yoginiLord: yp.lord,
+        title,
+        guidance,
+      });
+    }
+  }
+
   // Dasha bands
   const pColor: Record<string,string> = {};
   PLS.forEach((p,i) => { pColor[p] = PCOL[i]; });
@@ -766,6 +924,16 @@ export function calculateDestiny(
     `Toughest: ${challenge.planet} MD [${challenge.functionalRole}]. ` +
     `Current: ${currentScore}% — ${activeMD.planet} MD [${mdSB?.functionalRole ?? ""}].`;
 
+  const nowYogini = evalYoginiAtMs(now.getTime());
+  const nowConfluence =
+    currentScore >= 65 && nowYogini.score >= 65
+      ? "Double Breakthrough Alignment"
+      : currentScore >= 65 && nowYogini.score < 46
+      ? "Hidden Friction Check"
+      : currentScore < 50 && nowYogini.score >= 65
+      ? "Silent Yogini Uplift"
+      : "Balanced Dual Timing";
+
   return {
     points, areas, bands, peak, challenge,
     currentAge, currentScore,
@@ -774,6 +942,17 @@ export function calculateDestiny(
     navtaraMap,
     janmaNakshatra: janmaNak,
     scoreBreakdowns,
+    yoginiPoints,
+    confluenceZones: confluenceZones.slice(0, 12),
+    currentYogini: {
+      yogini: nowYogini.yogini,
+      lord: nowYogini.lord,
+      adYogini: nowYogini.adYogini,
+      adLord: nowYogini.adLord,
+      occurrenceNumber: nowYogini.occurrenceNumber,
+      score: nowYogini.score,
+      confluenceLabel: nowConfluence,
+    },
   };
 }
 

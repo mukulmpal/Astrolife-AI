@@ -268,6 +268,7 @@ function AntardashaFlowCanvas({ selectedMd, adResult }: { selectedMd: DashaBand;
 export default function DestinyPage() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [activeTab, setActiveTab] = useState<"curve"|"areas"|"dashas"|"now">("curve");
+  const [showYoginiOverlay, setShowYoginiOverlay] = useState(true);
   const [dashaView, setDashaView] = useState<"md"|"ad">("md");
   const [selectedMdIndex, setSelectedMdIndex] = useState(0);
   const { birth, chart, hasUserChart, loading } = useUserChart();
@@ -365,6 +366,23 @@ export default function DestinyPage() {
     });
     ctx.strokeStyle="rgba(200,160,48,0.9)"; ctx.lineWidth=2; ctx.stroke();
 
+    // Yogini 36-Year Fast Overlay line
+    if (showYoginiOverlay && result.yoginiPoints?.length) {
+      ctx.save();
+      ctx.beginPath();
+      result.yoginiPoints.forEach((yp, i) => {
+        const x = L + (yp.age / maxAge * chartW);
+        const y = T + chartH - (yp.score / 100 * chartH);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.setLineDash([6, 4]);
+      ctx.strokeStyle = "#0284c7";
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // NOW line
     const nowX=L+(result.currentAge/maxAge*chartW);
     ctx.beginPath(); ctx.moveTo(nowX,T); ctx.lineTo(nowX,T+chartH);
@@ -383,7 +401,7 @@ export default function DestinyPage() {
       ctx.fillStyle="#c8a030"; ctx.font="bold 8px Outfit,sans-serif";
       ctx.textAlign="center"; ctx.fillText("PEAK",pkX,pkY-10);
     }
-  }, [result]);
+  }, [result, showYoginiOverlay]);
 
   if (loading || !hasUserChart || !result) {
     return (
@@ -443,11 +461,31 @@ export default function DestinyPage() {
             <div className="card-title serif">Your Life Score Timeline</div>
             <canvas ref={canvasRef} width={760} height={300}
               style={{width:"100%",height:"auto",borderRadius:8}}/>
-            <div style={{display:"flex",gap:16,marginTop:12,flexWrap:"wrap",fontSize:11,color:"#6B635B"}}>
-              <span style={{color:"#c8a030"}}>━ Life Score</span>
-              <span style={{color:"#22c55e"}}>━ Current Age</span>
-              <span>Colored bands = Mahadasha periods</span>
+            <div style={{display:"flex",gap:16,marginTop:12,flexWrap:"wrap",alignItems:"center",justifyContent:"space-between",fontSize:11,color:"#6B635B"}}>
+              <div style={{display:"flex",gap:14,flexWrap:"wrap",alignItems:"center"}}>
+                <span style={{color:"#c8a030"}}>━ Vimshottari (120Y)</span>
+                {showYoginiOverlay && <span style={{color:"#0284c7"}}>╌ Yogini Pulse (36Y)</span>}
+                <span style={{color:"#22c55e"}}>━ Current Age</span>
+                <span>Colored bands = Mahadasha periods</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowYoginiOverlay((v) => !v)}
+                style={{
+                  fontSize:11,fontWeight:700,padding:"4px 10px",borderRadius:999,cursor:"pointer",
+                  border:"1px solid rgba(2,132,199,0.35)",
+                  background:showYoginiOverlay?"rgba(2,132,199,0.1)":"#FFFFFF",
+                  color:"#0369a1",
+                }}
+              >
+                {showYoginiOverlay ? "Hide Yogini Overlay" : "Show Yogini Overlay"}
+              </button>
             </div>
+            {result.currentYogini && (
+              <div style={{marginTop:10,padding:"8px 12px",borderRadius:8,background:"#F8FAFC",border:"1px solid rgba(2,132,199,0.2)",fontSize:12,color:"#334155"}}>
+                <strong style={{color:"#0369a1"}}>Active Yogini:</strong> {result.currentYogini.yogini} ({result.currentYogini.lord}) · Occ #{result.currentYogini.occurrenceNumber} · AD: {result.currentYogini.adYogini} ({result.currentYogini.adLord}) · Score <strong>{result.currentYogini.score}%</strong> — <span style={{fontWeight:700}}>{result.currentYogini.confluenceLabel}</span>
+              </div>
+            )}
           </div>
 
           {/* Peak & Challenge */}
@@ -479,6 +517,26 @@ export default function DestinyPage() {
               </div>
             </div>
           </div>
+
+          {result.confluenceZones && result.confluenceZones.length > 0 && (
+            <div className="card" style={{marginTop:16}}>
+              <div className="card-tag">✦ Dual-Clock Confluence (Vimshottari 120Y × Yogini 36Y)</div>
+              <div className="card-title serif">Key Resonance &amp; Caution Windows</div>
+              <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(230px,1fr))",gap:10,marginTop:8}}>
+                {result.confluenceZones.slice(0, 6).map((z, idx) => {
+                  const accent = z.kind === "double_breakthrough" ? "#15803d" : z.kind === "hidden_friction" ? "#b91c1c" : "#0369a1";
+                  const bg = z.kind === "double_breakthrough" ? "rgba(34,197,94,0.06)" : z.kind === "hidden_friction" ? "rgba(239,68,68,0.06)" : "rgba(2,132,199,0.06)";
+                  return (
+                    <div key={idx} style={{padding:10,borderRadius:8,background:bg,border:`1px solid ${accent}33`}}>
+                      <div style={{fontSize:11,fontWeight:800,color:accent}}>{z.title}</div>
+                      <div style={{fontSize:11,color:"#4A4238",marginTop:3}}>Ages {z.startAge}–{z.endAge} ({z.startYear}–{z.endYear})</div>
+                      <div style={{fontSize:11,color:"#6B635B",marginTop:4,lineHeight:1.45}}>{z.guidance}</div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
