@@ -887,9 +887,9 @@ body {
   ${footerRail("Pillar I: 11th House Gains Axis", 4)}
 </section>
 
-<!-- PAGE 5: PILLAR I — 2ND/8TH RAHU-KETU VOLATILITY AXIS -->
+<!-- PAGE 5: PILLAR I — RAHU-KETU VOLATILITY AXIS -->
 <section class="page">
-  ${headerRail("PILLAR I: 2ND/8TH RAHU-KETU VOLATILITY")}
+  ${headerRail("PILLAR I: RAHU-KETU VOLATILITY AXIS")}
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">The ${ordinal(rahuHouse)} &amp; ${ordinal(ketuHouse)} House Nodal Volatility Axis</h2>
     <p class="body-text" style="margin-bottom:10px;">
@@ -924,7 +924,7 @@ body {
 
     <!-- Golden Axis Rule -->
     <div class="luxury-card" style="background:var(--surface-elevated);">
-      <div class="card-title" style="color:var(--gold-bright);font-size:11.5px;">✦ THE 2ND/8TH BALANCING MANDATE</div>
+      <div class="card-title" style="color:var(--gold-bright);font-size:11.5px;">✦ THE RAHU-KETU BALANCING MANDATE</div>
       <p class="body-text" style="font-size:11.2px;margin-top:2px;">
         Protect your ${secondSign} treasury (${h2Score} Bindus) from ${ordinal(rahuHouse)}-house Rahu hype by sweeping Friday profits into a detached reserve account without margin leverage.
       </p>
@@ -1554,7 +1554,7 @@ body {
   <div>
     <h2 class="display-l" style="margin-bottom:6px;">Asset Class Allocation &amp; Capital Fortification</h2>
     <p class="body-text" style="margin-bottom:10px;">
-      Prudent asset allocation is the only free lunch in financial markets. Here is your deterministic capital blueprint based on your 337-Bindu Ashtakavarga profile.
+      Prudent asset allocation is the only free lunch in financial markets. Here is your structured capital blueprint based on your 337-Bindu Ashtakavarga profile.
     </p>
 
     <!-- Dynamic Risk-Tiered Asset Allocation Boxes (calibrated from 5th-House SAV & Net Surplus) -->
@@ -1910,7 +1910,7 @@ body {
       Certificate of Astrological Authenticity
     </h1>
     <p style="font-family:'Cormorant Garamond',serif;font-style:italic;font-size:15px;color:var(--ivory);max-width:540px;margin:0 auto;line-height:1.5;">
-      This 24-page Stock Market, Trading &amp; Speculation dossier is computed deterministically under classical Sarvatobhadra Chakra 28-Nakshatra Vedha Shastra, Sarvashtakavarga 337-Bindu algorithms, and Swiss Ephemeris astronomical standards.
+      This 24-page Stock Market, Trading &amp; Speculation dossier is computed from Swiss Ephemeris astronomical data alongside classical Sarvatobhadra Chakra 28-Nakshatra Vedha and Sarvashtakavarga 337-Bindu frameworks for educational and reflective guidance.
     </p>
   </div>
 
