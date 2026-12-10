@@ -424,28 +424,51 @@ function scorePlanet(
 
   let s = 50;
 
-  // LAYER 1 — House position
+  // LAYER 1 — House position (Upachaya H3/H6 malefics earn dominance instead of penalty!)
+  const isUpachayaMalefic = (pd.house === 3 || pd.house === 6) && NAT_MAL.has(planet);
   if ([1,4,7,10].includes(pd.house))           s += 12;
   else if ([5,9].includes(pd.house))            s +=  8;
   else if ([2,11].includes(pd.house))           s +=  5;
-  else if ([6,8,12].includes(pd.house))         s -= 10;
+  else if (isUpachayaMalefic)                   s +=  6;
+  else if ([6,8,12].includes(pd.house))         s -=  7;
 
-  // LAYER 1 — Dignity
+  // LAYER 1 — Dignity (with Neechabhanga rescue when dispositor is strong/in Kendra)
   if      (pd.dignity?.includes("Exalted"))     s +=  8;
   else if (pd.dignity?.includes("Moolatrikona"))s +=  5;
   else if (pd.dignity?.includes("Own"))         s +=  4;
-  else if (pd.dignity?.includes("Debilitated")) s -= 10;
-  else if (pd.dignity?.includes("Enemy"))       s -=  4;
+  else if (pd.dignity?.includes("Debilitated")) {
+    const dispName = SIGN_LORD[pd.signNum];
+    const dispPd = dispName ? allPlanets[dispName] : undefined;
+    const hasNeechabhanga =
+      Boolean(dispPd && ([1, 4, 7, 10].includes(dispPd.house) || dispPd.dignity?.includes("Exalted") || dispPd.dignity?.includes("Own"))) ||
+      Boolean(d9Signs?.[planet] !== undefined && (EXALT_SIGN[planet] === d9Signs[planet] || d9Signs[planet] === pd.signNum));
+    s += hasNeechabhanga ? 2 : -9;
+  }
+  else if (pd.dignity?.includes("Enemy"))       s -=  3;
 
   // LAYER 1 — Retrograde
-  if (pd.retrograde) s -= 3;
+  if (pd.retrograde) s -= 2;
 
-  // Natural benefic/malefic positional bonus
+  // Natural benefic positional bonus (malefics in 8/12 cautious, not H6!)
   if (["Jupiter","Venus"].includes(planet) && [1,4,5,7,9,10,11].includes(pd.house)) s += 6;
-  if (["Saturn","Mars","Rahu"].includes(planet) && [6,8,12].includes(pd.house))     s -= 6;
+  if (["Saturn","Mars","Rahu"].includes(planet) && [8,12].includes(pd.house))       s -= 4;
 
-  // LAYER 2 — Functional Role (lagna-dependent)
-  const { delta: roleDelta, role, ruledHouses } = getFunctionalRole(planet, lagnaNum);
+  // LAYER 2 — Functional Role (Rahu/Ketu inherit dispositor role + conjoined Rajayoga!)
+  let { delta: roleDelta, role, ruledHouses } = getFunctionalRole(planet, lagnaNum);
+  if (planet === "Rahu" || planet === "Ketu") {
+    const dispPlanet = SIGN_LORD[pd.signNum];
+    if (dispPlanet) {
+      const dispInfo = getFunctionalRole(dispPlanet, lagnaNum);
+      roleDelta = Math.round(dispInfo.delta * 0.75);
+      role = `Karmic Node (via ${dispPlanet} ${dispInfo.role})`;
+    }
+    const hasStrongConjoined = Object.entries(allPlanets).some(([other, op]) => {
+      if (other === planet || !op || op.house !== pd.house) return false;
+      const r = getFunctionalRole(other, lagnaNum);
+      return r.role.includes("Yogakaraka") || r.role.includes("Trikona") || r.role.includes("Lagna Lord") || r.role.includes("Kendra");
+    });
+    if (hasStrongConjoined) s += 8;
+  }
   s += roleDelta;
 
   // LAYER 3 — Combustion
@@ -480,8 +503,11 @@ function scorePlanet(
   const { bonus: d9Bonus, vargottama, d9Exalted } = getD9Score(planet, pd, d9Signs);
   s += d9Bonus;
 
+  const rawTotal = Math.round(s);
+  const dampedTotal = rawTotal < 40 ? Math.round(40 - (40 - rawTotal) * 0.55) : rawTotal;
+
   return {
-    total:          Math.min(95, Math.max(15, Math.round(s))),
+    total:          Math.min(95, Math.max(22, dampedTotal)),
     functionalRole: role,
     ruledHouses,
     combusted,
@@ -594,21 +620,21 @@ export function calculateDestiny(
     const mdTara = navtaraMap[mdP];
     if (mdTara) score += Math.round(mdTara.modifier * 0.6);
 
-    // AD contribution
+    // AD contribution (stronger AD response prevents flat 10-year Vimshottari plateaus)
     if (activeAD) {
       const adP  = activeAD.planet;
       const adSc = scoreBreakdowns[adP];
       if (adSc) {
-        // AD planet's deviation from 50 contributes at 35% weight
-        const adDelta = Math.round((adSc.total - 50) * 0.35);
-        // LAYER 10 — Navtara (AD: 40% weight)
+        const adDelta = Math.round((adSc.total - 50) * 0.48);
         const adTara  = navtaraMap[adP];
-        const taraMod = adTara ? Math.round(adTara.modifier * 0.4) : 0;
+        const taraMod = adTara ? Math.round(adTara.modifier * 0.45) : 0;
         score += adDelta + taraMod;
       }
     }
 
-    return Math.min(95, Math.max(15, Math.round(score)));
+    const rawYear = Math.round(score);
+    const dampedYear = rawYear < 40 ? Math.round(40 - (40 - rawYear) * 0.55) : rawYear;
+    return Math.min(95, Math.max(22, dampedYear));
   }
 
   // Curve points (age 0 → 90)
@@ -687,14 +713,20 @@ export function calculateDestiny(
     const mdTara = navtaraMap[band.lord];
     const adTara = navtaraMap[adMeta.lord];
     const roleStr = mdSB?.functionalRole ?? "";
-    const isProtectedRole = roleStr.includes("Lagna Lord") || roleStr.includes("Yogakaraka");
-    const archAdj = isProtectedRole && band.bias < 0 ? 0 : band.bias;
+    const lordHouse = planets?.[band.lord]?.house ?? 1;
+    const isProtectedRole =
+      roleStr.includes("Lagna Lord") ||
+      roleStr.includes("Yogakaraka") ||
+      (band.lord === "Rahu" && (roleStr.includes("Trikona") || roleStr.includes("Kendra") || [1, 4, 7, 10, 11].includes(lordHouse)));
+    const archAdj = isProtectedRole && band.bias < 0 ? Math.max(-1, Math.round(band.bias * 0.25)) : band.bias;
     let yScore = (mdSB?.total ?? 50) + archAdj;
     if (mdTara) yScore += Math.round(mdTara.modifier * 0.55);
-    if (adSB) yScore += Math.round((adSB.total - 50) * 0.35);
-    if (adTara) yScore += Math.round(adTara.modifier * 0.35);
+    if (adSB) yScore += Math.round((adSB.total - 50) * 0.45);
+    if (adTara) yScore += Math.round(adTara.modifier * 0.4);
+    const rawYogini = Math.round(yScore);
+    const dampedYogini = rawYogini < 40 ? Math.round(40 - (40 - rawYogini) * 0.55) : rawYogini;
     return {
-      score:            Math.min(95, Math.max(15, Math.round(yScore))),
+      score:            Math.min(95, Math.max(22, dampedYogini)),
       yogini:           band.name,
       lord:             band.lord,
       adYogini:         adMeta.name,
@@ -712,7 +744,8 @@ export function calculateDestiny(
   for (let i = 0; i < points.length; i++) {
     const vp = points[i];
     const yp = yoginiPoints[i];
-    if (!yp) continue;
+    // Gate actionable launch/career confluence cards to adult & young-adult years (16-80)
+    if (!yp || vp.age < 16 || vp.age > 80) continue;
     let kind: YoginiConfluenceZone["kind"] | null = null;
     if (vp.score >= 65 && yp.score >= 65) kind = "double_breakthrough";
     else if (vp.score >= 65 && yp.score < 46) kind = "hidden_friction";
@@ -793,8 +826,9 @@ export function calculateDestiny(
     },
   };
 
-  const peak      = [...bands].sort((a,b) => b.score - a.score)[0] || fallbackBand;
-  const challenge = [...bands].sort((a,b) => a.score - b.score)[0] || fallbackBand;
+  const adultBands = bands.filter((b) => b.endAge > 20 && b.startAge < 68);
+  const peak      = [...(adultBands.length ? adultBands : bands)].sort((a,b) => b.score - a.score)[0] || fallbackBand;
+  const challenge = [...(adultBands.length ? adultBands : bands)].sort((a,b) => a.score - b.score)[0] || fallbackBand;
 
   // Area scores (also Navtara-aware)
   const activeMD = normalizedDashas.find(s => s.start <= now && s.end > now) || normalizedDashas[0] || {

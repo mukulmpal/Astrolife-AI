@@ -1018,30 +1018,50 @@ export function analyzeYoginiPeriod(
   let score = 52;
   const scoreDrivers: string[] = [];
 
-  if (roleInfo.isLagnaLord) {
+  // Fix A: Delegate Rahu's functional role to its sign dispositor & conjoined lords
+  const rahuDisp = lord === "Rahu" ? getSignLordSafe(lordData.signNum) : null;
+  const effectiveRoleInfo = rahuDisp ? classifyFunctionalRole(rahuDisp, lagnaNum) : roleInfo;
+  const roleLabelForDriver = rahuDisp ? `${lord} (via dispositor ${rahuDisp}: ${effectiveRoleInfo.role})` : lord;
+
+  if (effectiveRoleInfo.isLagnaLord) {
     score += 14;
-    scoreDrivers.push(`${lord} is Lagna Lord — overrides generic Yogini hardship with promotion/authority`);
-  } else if (roleInfo.isYogakaraka) {
+    scoreDrivers.push(`${roleLabelForDriver} acts as Lagna Lord — channels energy into personal stature & authority`);
+  } else if (effectiveRoleInfo.isYogakaraka) {
     score += 14;
-    scoreDrivers.push(`${lord} is Yogakaraka for ${chart.lagnaRashi} Lagna — produces Rajayoga uplift`);
-  } else if (roleInfo.isTrikona) {
+    scoreDrivers.push(`${roleLabelForDriver} acts as Yogakaraka for ${chart.lagnaRashi} Lagna — produces Rajayoga uplift`);
+  } else if (effectiveRoleInfo.isTrikona) {
     score += 9;
-    scoreDrivers.push(`${lord} governs Trikona (${roleInfo.ruledHouses.map((h) => `H${h}`).join("/")})`);
-  } else if (roleInfo.isKendra) {
+    scoreDrivers.push(`${roleLabelForDriver} governs Trikona (${effectiveRoleInfo.ruledHouses.map((h) => `H${h}`).join("/")})`);
+  } else if (effectiveRoleInfo.isKendra) {
     score += 5;
-    scoreDrivers.push(`${lord} governs Kendra (${roleInfo.ruledHouses.map((h) => `H${h}`).join("/")})`);
-  } else if (roleInfo.isDusthanaOnly) {
-    score -= 9;
-    scoreDrivers.push(`${lord} governs Dusthana (${roleInfo.ruledHouses.map((h) => `H${h}`).join("/")})`);
+    scoreDrivers.push(`${roleLabelForDriver} governs Kendra (${effectiveRoleInfo.ruledHouses.map((h) => `H${h}`).join("/")})`);
+  } else if (effectiveRoleInfo.isDusthanaOnly) {
+    score -= 7;
+    scoreDrivers.push(`${roleLabelForDriver} governs Dusthana (${effectiveRoleInfo.ruledHouses.map((h) => `H${h}`).join("/")})`);
   }
 
-  // House placement
+  if (lord === "Rahu") {
+    const conjoined = getConjoinedPlanets("Rahu", chart);
+    const hasStrongPartner = conjoined.some((p) => {
+      const r = classifyFunctionalRole(p, lagnaNum);
+      return r.isLagnaLord || r.isYogakaraka || r.isTrikona || r.isKendra;
+    });
+    if (hasStrongPartner) {
+      score += 8;
+      scoreDrivers.push(`Rahu conjoined ${conjoined.join(", ")} in H${lordData.house} — Rajayoga scale amplifier`);
+    }
+  }
+
+  // Fix B: House placement + Upachaya H3/H6 Natural Malefic dominance
   if ([1, 4, 5, 7, 9, 10, 11].includes(lordData.house)) {
     score += lordData.house === 11 ? 10 : lordData.house === 9 || lordData.house === 10 ? 8 : 6;
     scoreDrivers.push(`${lord} placed in supportive Natal H${lordData.house} (${lordData.sign})`);
+  } else if ((lordData.house === 3 || lordData.house === 6) && NATURAL_MALEFICS.has(lord)) {
+    score += 6;
+    scoreDrivers.push(`Natural malefic ${lord} in Upachaya H${lordData.house} (${lordData.sign}) — competitive breakthrough`);
   } else if ([6, 8, 12].includes(lordData.house)) {
-    score -= roleInfo.isLagnaLord ? 2 : 9;
-    scoreDrivers.push(`${lord} occupies Natal H${lordData.house} (${lordData.sign}) — demands remedial balancing`);
+    score -= effectiveRoleInfo.isLagnaLord ? 2 : 7;
+    scoreDrivers.push(`${lord} occupies Natal H${lordData.house} (${lordData.sign}) — demands conscious channeling`);
   }
 
   // Dignity + Explicit Anti-Myth Guard
@@ -1079,7 +1099,7 @@ export function analyzeYoginiPeriod(
     score -= 4;
   }
   if (d10P && ([1, 4, 7, 10, 11].includes(d10P.house) || d10P.dignity === "Exalted" || d10P.dignity === "Own")) {
-    score += 5;
+    score += 9;
     scoreDrivers.push(`${lord} fortified in D10 Dasamsha (H${d10P.house} ${d10P.sign})`);
   }
 
@@ -1089,13 +1109,17 @@ export function analyzeYoginiPeriod(
   else if (navtara.nature === "malefic") score -= 6;
   scoreDrivers.push(`Natal ${lordNatalNak} sits in ${navtara.taraName} Tara (#${navtara.taraNum}, ${navtara.meaning})`);
 
-  // Base Yogini Archetype calibration (soft prior, never rigid!)
+  // Base Yogini Archetype calibration (soft prior, respects dispositor protection!)
+  const hasEffectiveProtection =
+    effectiveRoleInfo.isLagnaLord ||
+    effectiveRoleInfo.isYogakaraka ||
+    (lord === "Rahu" && (effectiveRoleInfo.isTrikona || effectiveRoleInfo.isKendra));
   if (mdPeriod.yogini === "Dhanya" || mdPeriod.yogini === "Siddha" || mdPeriod.yogini === "Bhadrika" || mdPeriod.yogini === "Mangala") {
     score += 4;
   } else if (mdPeriod.yogini === "Sankata" || mdPeriod.yogini === "Ulka") {
-    score -= roleInfo.isLagnaLord || roleInfo.isYogakaraka ? 1 : 6;
+    score -= hasEffectiveProtection ? 1 : 5;
   } else if (mdPeriod.yogini === "Bhramari" || mdPeriod.yogini === "Pingala") {
-    score -= roleInfo.isLagnaLord || roleInfo.isYogakaraka ? 0 : 3;
+    score -= hasEffectiveProtection ? 0 : 2;
   }
 
   // Activated Houses Table (dynamic per chart)
@@ -1352,7 +1376,10 @@ export function analyzeYoginiPeriod(
     };
   }
 
-  const finalScore = Math.min(95, Math.max(15, Math.round(score)));
+  // Fix C: Smooth floor compression below 40 prevents artificial 15% cliff collapses
+  const rawScore = Math.round(score);
+  const dampedScore = rawScore < 40 ? Math.round(40 - (40 - rawScore) * 0.55) : rawScore;
+  const finalScore = Math.min(95, Math.max(22, dampedScore));
   const tone: YoginiTone = finalScore >= 65 ? "supportive" : finalScore >= 46 ? "mixed" : "challenging";
 
   // Positive Channeling (for afflicted / 6-8-12 / debilitated placements — Mohali Govt Contractor rule)

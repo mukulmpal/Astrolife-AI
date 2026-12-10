@@ -390,10 +390,11 @@ export default function DestinyPage() {
     ctx.fillStyle="#22c55e"; ctx.font="bold 8px Outfit,sans-serif";
     ctx.textAlign="center"; ctx.fillText("NOW",nowX,T+chartH+14);
 
-    // Peak dot
+    // Peak dot (gated cleanly inside adult years 18..75)
     const pkBand=result.peak;
     if(pkBand){
-      const pkAge=Math.round((pkBand.startAge+pkBand.endAge)/2);
+      const rawMid = Math.round((pkBand.startAge+pkBand.endAge)/2);
+      const pkAge=Math.min(75, Math.max(18, rawMid));
       const pkScore=result.points.find(p=>p.age===pkAge)?.score||pkBand.score;
       const pkX=L+(pkAge/maxAge*chartW), pkY=T+chartH-(pkScore/100*chartH);
       ctx.beginPath(); ctx.arc(pkX,pkY,5,0,Math.PI*2);

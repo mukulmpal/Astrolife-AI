@@ -221,8 +221,8 @@ function renderDestinyCurveSVG(
     </g>
   `;
 
-  // 6. Peak & Challenge Callouts
-  const peakMidAge = (peak.startAge + peak.endAge) / 2;
+  // 6. Peak & Challenge Callouts (gated cleanly to adult trajectory years 18..75)
+  const peakMidAge = Math.min(75, Math.max(18, (peak.startAge + peak.endAge) / 2));
   const peakX = toX(peakMidAge);
   const peakY = toY(peak.score);
 

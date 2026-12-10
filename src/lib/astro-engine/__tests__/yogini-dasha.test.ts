@@ -166,4 +166,24 @@ describe("Unified 3-Pillar Yogini Dasha Engine", () => {
     assert.ok(destA.currentYogini && destB.currentYogini);
     assert.notEqual(destA.yoginiPoints?.[30]?.score, destB.yoginiPoints?.[30]?.score);
   });
+
+  it("gates Destiny Curve PEAK to adult career years (<68) & confluenceZones to >=16 and prevents Rahu/Upachaya 15% collapses", () => {
+    const musk = calculateChart("Elon Musk", "1971-06-28", "07:30", "Pretoria, South Africa", -25.7479, 28.2293, 2);
+    const gates = calculateChart("Bill Gates", "1955-10-28", "22:00", "Seattle, USA", 47.6062, -122.3321, -8);
+    const messi = calculateChart("Lionel Messi", "1987-06-24", "06:00", "Rosario, Argentina", -32.9468, -60.6393, -3);
+
+    const dMusk = calculateDestiny(musk.planets, musk.dashas, musk.dob, musk.lagnaNum);
+    const dGates = calculateDestiny(gates.planets, gates.dashas, gates.dob, gates.lagnaNum);
+    const dMessi = calculateDestiny(messi.planets, messi.dashas, messi.dob, messi.lagnaNum);
+
+    assert.ok(dGates.peak.endAge > 20 && dGates.peak.startAge < 68);
+    assert.ok(dMusk.peak.endAge > 20 && dMusk.peak.startAge < 68);
+    assert.ok((dGates.confluenceZones ?? []).every((z) => z.startAge >= 16));
+    assert.ok((dMusk.confluenceZones ?? []).every((z) => z.startAge >= 16));
+
+    const musk2024 = dMusk.yoginiPoints?.find((p) => p.year === 2024);
+    assert.ok(musk2024 && musk2024.score >= 38, `Expected Elon Musk 2024 Yogini >= 38, got ${musk2024?.score}`);
+    assert.ok(dMessi.points.every((p) => p.score >= 22));
+    assert.ok(dMessi.yoginiPoints?.every((p) => p.score >= 22));
+  });
 });
