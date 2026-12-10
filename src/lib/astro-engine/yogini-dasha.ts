@@ -662,16 +662,32 @@ function getAllAspectingPlanets(targetSignNum: number, chart: ChartData): string
   return Array.from(new Set(aspectors));
 }
 
-function evaluateRefDasaLagnaRules(
+function resolveEffectiveRole(
+  planet: string,
+  planets: Record<string, { signNum: number } | undefined> | undefined,
+  lagnaNum: number
+) {
+  if (planet !== "Rahu") return classifyFunctionalRole(planet, lagnaNum);
+  const pData = planets?.Rahu;
+  if (!pData) return classifyFunctionalRole("Rahu", lagnaNum);
+  const disp = getSignLordSafe(pData.signNum);
+  return classifyFunctionalRole(disp, lagnaNum);
+}
+
+export function evaluateRefDasaLagnaRules(
   refSignNum: number,
-  chart: ChartData,
-  arudhas: ArudhaPada[]
+  chartOrPlanets: ChartData | Record<string, { signNum: number; dignity?: string }>,
+  arudhas: ArudhaPada[] = []
 ): { delta: number; signals: string[]; activeArudhas: string[] } {
+  const planets: Record<string, { signNum: number; dignity?: string }> =
+    "planets" in chartOrPlanets && chartOrPlanets.planets
+      ? (chartOrPlanets.planets as Record<string, { signNum: number; dignity?: string }>)
+      : (chartOrPlanets as Record<string, { signNum: number; dignity?: string }>);
   let delta = 0;
   const signals: string[] = [];
   const refSign = RASHIS[mod(refSignNum, 12)];
   const refLord = getSignLordSafe(refSignNum);
-  const refLordData = chart.planets?.[refLord];
+  const refLordData = planets?.[refLord];
 
   // PVR p. 251: Lord of Dasa Lagna strength
   if (refLordData?.dignity?.includes("Exalted")) {
@@ -685,7 +701,7 @@ function evaluateRefDasaLagnaRules(
     signals.push(`Dasha Lagna (${refSign}) lord ${refLord} is Debilitated`);
   }
 
-  for (const [pName, pd] of Object.entries(chart.planets || {})) {
+  for (const [pName, pd] of Object.entries(planets || {})) {
     const h = getHouseFromRef(pd.signNum, refSignNum);
     const isBen = NATURAL_BENEFICS.has(pName);
     const isMal = NATURAL_MALEFICS.has(pName);
@@ -732,7 +748,7 @@ function evaluateRefDasaLagnaRules(
   for (const dh of [6, 8, 12]) {
     const dhSign = mod(refSignNum + dh - 1, 12);
     const dhLord = getSignLordSafe(dhSign);
-    if (chart.planets?.[dhLord]?.dignity?.includes("Debilitated")) {
+    if (planets?.[dhLord]?.dignity?.includes("Debilitated")) {
       delta += 3;
       signals.push(`H${dh} lord ${dhLord} from ${refSign} debilitated (Vipareeta relief)`);
     }
@@ -882,7 +898,8 @@ export function generateYoginiTimeline(
 
     occurrenceCount[spec.name] += 1;
     const occ = occurrenceCount[spec.name];
-    const cycleNum = Math.floor(yearsElapsed / YOGINI_TOTAL_CYCLE_YEARS) + 1;
+    // Track 8-Yogini pass index cleanly (0..7 => Cycle 1, 8..15 => Cycle 2, 16..23 => Cycle 3)
+    const cycleNum = Math.floor(stepIdx / 8) + 1;
     const chakraResolved = resolveChakraNakshatraForStep(birthStart.janmaNakshatra, stepIdx);
     const cycleSpan = resolveCycleNakshatraSpan(chakraResolved.nakshatra);
     const prog = makeSubPeriodProgress(startDate, endDate, asOfMs);
@@ -981,7 +998,8 @@ export function analyzeYoginiPeriod(
   chart: ChartData,
   mdPeriod: YoginiPeriod,
   adPeriod?: YoginiPeriod,
-  asOf: Date = new Date()
+  asOf: Date = new Date(),
+  precomputed?: { divCharts?: DivChart[]; arudhas?: ArudhaPada[] }
 ): YoginiPeriodAnalysis {
   const spec = getYoginiSpec(mdPeriod.yogini);
   const lord = spec.lord;
@@ -994,12 +1012,14 @@ export function analyzeYoginiPeriod(
   };
 
   // Divisional charts (D9 Navamsha, D10 Dasamsha, D7 Saptamsha, D4 Chaturthamsha)
-  const divCharts = calculateDivisional(chart.planets as never, lagnaNum, chart.lagnaLon ?? lagnaNum * 30);
+  const divCharts =
+    precomputed?.divCharts ??
+    calculateDivisional(chart.planets as never, lagnaNum, chart.lagnaLon ?? lagnaNum * 30);
   const d9 = divCharts.find((c) => c.key === "D9");
   const d10 = divCharts.find((c) => c.key === "D10");
   const d7 = divCharts.find((c) => c.key === "D7");
   const d4 = divCharts.find((c) => c.key === "D4");
-  const arudhas = calculateArudhas(chart);
+  const arudhas = precomputed?.arudhas ?? calculateArudhas(chart);
 
   // Pillar 1: Parashari Functional Role + Dignity + Anti-Myth + Neechabhanga
   const roleInfo = classifyFunctionalRole(lord, lagnaNum);
@@ -1018,9 +1038,9 @@ export function analyzeYoginiPeriod(
   let score = 52;
   const scoreDrivers: string[] = [];
 
-  // Fix A: Delegate Rahu's functional role to its sign dispositor & conjoined lords
+  // Delegate Rahu's functional role to its sign dispositor & conjoined lords
   const rahuDisp = lord === "Rahu" ? getSignLordSafe(lordData.signNum) : null;
-  const effectiveRoleInfo = rahuDisp ? classifyFunctionalRole(rahuDisp, lagnaNum) : roleInfo;
+  const effectiveRoleInfo = resolveEffectiveRole(lord, chart.planets, lagnaNum);
   const roleLabelForDriver = rahuDisp ? `${lord} (via dispositor ${rahuDisp}: ${effectiveRoleInfo.role})` : lord;
 
   if (effectiveRoleInfo.isLagnaLord) {
@@ -1139,7 +1159,11 @@ export function analyzeYoginiPeriod(
       : undefined;
 
   // Pillar 2: V.P. Goel 24-Slot Circular Nakshatra & Generalized 4-Pada Proportional Progress Lagna
-  const cycleNak: Nakshatra = mdPeriod.cycleNakshatra ?? resolveChakraNakshatraForStep(janmaNak, Math.max(0, mdPeriod.occurrenceNumber - 1) * 8).nakshatra;
+  const birthSpecIdx = calculateYoginiBirthStart(chart).startingYogini.index - 1;
+  const offsetFromBirth = mod(spec.index - 1 - birthSpecIdx, 8);
+  const inferredStepIdx = Math.max(0, mdPeriod.occurrenceNumber - 1) * 8 + offsetFromBirth;
+  const cycleNak: Nakshatra =
+    mdPeriod.cycleNakshatra ?? resolveChakraNakshatraForStep(janmaNak, inferredStepIdx).nakshatra;
   const cycleSpan = resolveCycleNakshatraSpan(cycleNak);
   const nakLordData = chart.planets?.[cycleSpan.lord];
 
@@ -1202,9 +1226,9 @@ export function analyzeYoginiPeriod(
     };
   });
 
-  // Blend active segment's PVR Dasha Lagna delta gently into score
+  // Blend active segment's PVR Dasha Lagna delta so Cycle 1, 2, and 3 meaningfully diverge
   const primarySeg = dashaLagnaSegments.find((s) => s.isActiveSegment) ?? dashaLagnaSegments[0];
-  score += Math.round((primarySeg?.pvrDasaLagnaScoreDelta ?? 0) * 0.4);
+  score += Math.round((primarySeg?.pvrDasaLagnaScoreDelta ?? 0) * 0.65);
 
   // Pillar 3: PVR Paaka Rasi, Tripod of Life (Sun / Moon / Lagna), 3 Equal Parts
   const paakaEval = evaluateRefDasaLagnaRules(lordData.signNum, chart, arudhas);
@@ -1346,7 +1370,7 @@ export function analyzeYoginiPeriod(
   // Antardasha Heavy-Punch Override Check (Amitabh Bachchan / Parashari rule)
   let antardashaModifier: YoginiPeriodAnalysis["antardashaModifier"];
   if (adPeriod) {
-    const adRoleInfo = classifyFunctionalRole(adPeriod.lord, lagnaNum);
+    const adRoleInfo = resolveEffectiveRole(adPeriod.lord, chart.planets, lagnaNum);
     const adData = chart.planets?.[adPeriod.lord];
     const adD9 = d9?.planets?.find((p) => p.planet === adPeriod.lord);
     let adDelta = 0;
@@ -1358,12 +1382,13 @@ export function analyzeYoginiPeriod(
     if (adD9?.dignity === "Exalted" || adD9?.dignity === "Own") adDelta += 3;
 
     score += Math.round(adDelta * 0.45);
+    const adDispNote = adPeriod.lord === "Rahu" && adData ? ` (via ${getSignLordSafe(adData.signNum)}: ${adRoleInfo.role})` : `: ${adRoleInfo.role}`;
     const heavyPunchNote =
       adDelta >= 6
-        ? `${adPeriod.yogini} AD (${adPeriod.lord}: ${adRoleInfo.role}, H${adData?.house ?? "?"} ${adData?.sign ?? ""}) acts as a strong positive catalyst inside ${spec.name} MD.`
+        ? `${adPeriod.yogini} AD (${adPeriod.lord}${adDispNote}, H${adData?.house ?? "?"} ${adData?.sign ?? ""}) acts as a strong positive catalyst inside ${spec.name} MD.`
         : adDelta <= -4
-        ? `${adPeriod.yogini} AD (${adPeriod.lord}: ${adRoleInfo.role}, H${adData?.house ?? "?"}) introduces frictional pressure inside ${spec.name} MD — emphasize caution and remedies.`
-        : `${adPeriod.yogini} AD (${adPeriod.lord}: ${adRoleInfo.role}, H${adData?.house ?? "?"}) runs balanced sub-period energy.`;
+        ? `${adPeriod.yogini} AD (${adPeriod.lord}${adDispNote}, H${adData?.house ?? "?"}) introduces frictional pressure inside ${spec.name} MD — emphasize caution and remedies.`
+        : `${adPeriod.yogini} AD (${adPeriod.lord}${adDispNote}, H${adData?.house ?? "?"}) runs balanced sub-period energy.`;
 
     antardashaModifier = {
       adYogini: adPeriod.yogini,
@@ -1504,9 +1529,14 @@ export function analyzeYoginiPeriod(
       ? `Notice how this ${spec.name} chapter physically changes gear partway through: from ${dashaLagnaSegments[0].startDate.toLocaleDateString("en-IN", { month: "short", year: "numeric" })} to ${dashaLagnaSegments[0].endDate.toLocaleDateString("en-IN", { month: "short", year: "numeric" })} (${dashaLagnaSegments[0].proportionPercent}% of the window) life centers around ${dashaLagnaSegments[0].sign} themes, and then smoothly pivots into ${dashaLagnaSegments[1].sign} priorities until ${dashaLagnaSegments[1].endDate.toLocaleDateString("en-IN", { month: "short", year: "numeric" })}.`
       : `Throughout this entire window (${mdStartFmt} to ${mdEndFmt}), your focus stays anchored in ${primarySeg?.sign} territory without sudden mid-course direction whipsaws.`;
 
-  const promiseDateObj = adPeriod
-    ? adPeriod.startDate.toLocaleDateString("en-IN", { month: "short", year: "numeric" })
-    : mdStartFmt;
+  const mdChildren = getYoginiAntardashas(mdPeriod, asOf);
+  const promiseAd = vpGoelFormula.promiseFulfillingSubLord.matchingYoginiAD
+    ? mdChildren.find((a) => a.yogini === vpGoelFormula.promiseFulfillingSubLord.matchingYoginiAD)
+    : undefined;
+  const promiseDateObj = (promiseAd ?? adPeriod ?? mdPeriod).startDate.toLocaleDateString("en-IN", {
+    month: "short",
+    year: "numeric",
+  });
 
   const protectionSentence = isProtectedRole
     ? `Because ${lord} itself is your ${roleInfo.role} for ${chart.lagnaRashi} Lagna, even the tougher edges of ${spec.name} cannot hold you down for long — pressure turns directly into stature, promotion, or inner authority.`

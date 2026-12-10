@@ -14,6 +14,14 @@
 // Layer 10 — Navtara Chakra (MD 60% + AD 40%)
 // ============================================================
 
+import { NAKSHATRAS } from "./dasha";
+import { calculateDivisional } from "./divisional";
+import {
+  evaluateRefDasaLagnaRules,
+  resolveChakraNakshatraForStep,
+  resolveCycleNakshatraSpan,
+} from "./yogini-dasha";
+
 // ── Interfaces ────────────────────────────────────────────────
 
 export interface NavtaraInfo {
@@ -39,11 +47,13 @@ export interface PlanetScore {
 }
 
 export interface DestinyPoint {
-  age:       number;
-  year:      number;
-  score:     number;
-  dasha:     string;
-  navtara?:  NavtaraInfo;
+  age:           number;
+  year:          number;
+  score:         number;
+  synergyScore?: number; // Blended Vimshottari (52%) + Yogini (48%) net momentum
+  dasha:         string;
+  adDasha?:      string;
+  navtara?:      NavtaraInfo;
 }
 
 export interface YoginiOverlayPoint {
@@ -453,7 +463,7 @@ function scorePlanet(
   if (["Jupiter","Venus"].includes(planet) && [1,4,5,7,9,10,11].includes(pd.house)) s += 6;
   if (["Saturn","Mars","Rahu"].includes(planet) && [8,12].includes(pd.house))       s -= 4;
 
-  // LAYER 2 — Functional Role (Rahu/Ketu inherit dispositor role + conjoined Rajayoga!)
+  // LAYER 2 — Functional Role (Rahu/Ketu inherit dispositor role, dignity & conjoined Rajayoga!)
   let { delta: roleDelta, role, ruledHouses } = getFunctionalRole(planet, lagnaNum);
   if (planet === "Rahu" || planet === "Ketu") {
     const dispPlanet = SIGN_LORD[pd.signNum];
@@ -461,6 +471,9 @@ function scorePlanet(
       const dispInfo = getFunctionalRole(dispPlanet, lagnaNum);
       roleDelta = Math.round(dispInfo.delta * 0.75);
       role = `Karmic Node (via ${dispPlanet} ${dispInfo.role})`;
+      const dispPd = allPlanets[dispPlanet];
+      if (dispPd?.dignity?.includes("Exalted")) s += 7;
+      else if (dispPd?.dignity?.includes("Own") || dispPd?.dignity?.includes("Mool")) s += 5;
     }
     const hasStrongConjoined = Object.entries(allPlanets).some(([other, op]) => {
       if (other === planet || !op || op.house !== pd.house) return false;
@@ -603,7 +616,15 @@ export function calculateDestiny(
     if (pd) scoreBreakdowns[p] = scorePlanet(p, pd, planets, lagnaNum, shadbalaPct, bindus, d9Signs);
   });
 
-  // Score a year — uses cached planet scores + Navtara
+  // Pre-compute D10 Dasamsha career fortification once per chart
+  const d10Chart = calculateDivisional(planets as never, lagnaNum, lagnaNum * 30).find(c => c.key === "D10");
+  const d10StrongPlanets = new Set<string>(
+    (d10Chart?.planets ?? [])
+      .filter(p => [1, 4, 7, 10, 11].includes(p.house) || p.dignity === "Exalted" || p.dignity === "Own")
+      .map(p => p.planet)
+  );
+
+  // Score a year — uses cached planet scores + Navtara + D10 career resonance
   function scoreYear(year: number): number {
     const d        = new Date(year, 6, 1);
     const activeMD = normalizedDashas.find(s => s.start <= d && s.end > d);
@@ -615,6 +636,7 @@ export function calculateDestiny(
 
     // MD score (all 9 layers computed)
     let score = scoreBreakdowns[mdP]?.total ?? 50;
+    if (d10StrongPlanets.has(mdP)) score += 5;
 
     // LAYER 10 — Navtara (MD: 60% weight)
     const mdTara = navtaraMap[mdP];
@@ -643,10 +665,12 @@ export function calculateDestiny(
     const year = birthYear + a;
     const d    = new Date(year, 6, 1);
     const md2  = normalizedDashas.find(s => s.start <= d && s.end > d);
+    const ad2  = md2 ? buildAD(md2.planet, md2.start, md2.yrs).find(s => s.start <= d && s.end > d) : undefined;
     points.push({
       age: a, year,
       score:   scoreYear(year),
       dasha:   md2?.planet ?? "",
+      adDasha: ad2?.planet ?? "",
       navtara: md2 ? navtaraMap[md2.planet] : undefined,
     });
   }
@@ -662,7 +686,9 @@ export function calculateDestiny(
     { name: "Siddha",   lord: "Venus",   years: 7, bias: 4 },
     { name: "Sankata",  lord: "Rahu",    years: 8, bias: -5 },
   ];
-  const nak1to27 = Math.floor((((moonLon % 360) + 360) % 360) / (360 / 27)) + 1;
+  const janmaNakIdx0 = Math.floor((((moonLon % 360) + 360) % 360) / (360 / 27)) % 27;
+  const janmaNakName = NAKSHATRAS[janmaNakIdx0] ?? "Ashwini";
+  const nak1to27 = janmaNakIdx0 + 1;
   const startMod = (nak1to27 + 3) % 8;
   const startYoginiIdx = (startMod === 0 ? 8 : startMod) - 1;
   const degInNak = (((moonLon % 360) + 360) % 360) % (360 / 27);
@@ -671,12 +697,14 @@ export function calculateDestiny(
 
   interface YBand {
     name: string; lord: string; years: number; bias: number;
-    startMs: number; endMs: number; occurrence: number; seqIdx: number;
+    startMs: number; endMs: number; occurrence: number; seqIdx: number; stepIdx: number;
+    cycleSpan: ReturnType<typeof resolveCycleNakshatraSpan>;
   }
   const yBands: YBand[] = [];
   const yOcc: Record<string, number> = {};
   let yCursorMs = dobDate.getTime();
   let yIdx = startYoginiIdx;
+  let yStepIdx = 0;
   let yElapsed = 0;
   let yFirst = true;
   while (yElapsed <= maxAge + 2) {
@@ -684,13 +712,17 @@ export function calculateDestiny(
     const durYrs = yFirst ? meta.years * remFraction : meta.years;
     const durMs = durYrs * YEAR_MS;
     yOcc[meta.name] = (yOcc[meta.name] ?? 0) + 1;
+    const chakraRes = resolveChakraNakshatraForStep(janmaNakName, yStepIdx);
+    const cycleSpan = resolveCycleNakshatraSpan(chakraRes.nakshatra);
     yBands.push({
       name: meta.name, lord: meta.lord, years: meta.years, bias: meta.bias,
       startMs: yCursorMs, endMs: yCursorMs + durMs, occurrence: yOcc[meta.name], seqIdx: yIdx % 8,
+      stepIdx: yStepIdx, cycleSpan,
     });
     yCursorMs += durMs;
     yElapsed += durYrs;
     yIdx += 1;
+    yStepIdx += 1;
     yFirst = false;
   }
 
@@ -708,6 +740,32 @@ export function calculateDestiny(
       }
       adCursor += adSpan;
     }
+
+    // Resolve cycle-specific Progress Lagna (V.P. Goel 24-slot Chakra + 4-Pada split)
+    // so Cycle 1, Cycle 2 (+36y), and Cycle 3 (+72y) genuinely diverge
+    let segCursor = band.startMs;
+    let progSignNum = band.cycleSpan.padas[0]?.signNum ?? lagnaNum;
+    for (const pSeg of band.cycleSpan.padas) {
+      const segSpan = (span * pSeg.count) / 4;
+      if (targetMs >= segCursor && targetMs < segCursor + segSpan) {
+        progSignNum = pSeg.signNum;
+        break;
+      }
+      segCursor += segSpan;
+    }
+    const pvrProgEval = evaluateRefDasaLagnaRules(progSignNum, planets);
+    const lordInProgHouse = mdf((planets?.[band.lord]?.signNum ?? 0) - progSignNum, 12) + 1;
+    let progLordHouseDelta = 0;
+    if ([1, 4, 5, 7, 9, 10, 11].includes(lordInProgHouse)) {
+      progLordHouseDelta = lordInProgHouse === 11 || lordInProgHouse === 10 || lordInProgHouse === 9 ? 7 : 5;
+    } else if ((lordInProgHouse === 3 || lordInProgHouse === 6) && NAT_MAL.has(band.lord)) {
+      progLordHouseDelta = 4;
+    } else if ([6, 8, 12].includes(lordInProgHouse)) {
+      progLordHouseDelta = -6;
+    }
+    const nakLordSB = scoreBreakdowns[band.cycleSpan.lord];
+    const nakLordDelta = nakLordSB ? Math.round((nakLordSB.total - 50) * 0.25) : 0;
+
     const mdSB = scoreBreakdowns[band.lord];
     const adSB = scoreBreakdowns[adMeta.lord];
     const mdTara = navtaraMap[band.lord];
@@ -720,7 +778,9 @@ export function calculateDestiny(
       (band.lord === "Rahu" && (roleStr.includes("Trikona") || roleStr.includes("Kendra") || [1, 4, 7, 10, 11].includes(lordHouse)));
     const archAdj = isProtectedRole && band.bias < 0 ? Math.max(-1, Math.round(band.bias * 0.25)) : band.bias;
     let yScore = (mdSB?.total ?? 50) + archAdj;
+    if (d10StrongPlanets.has(band.lord)) yScore += 6;
     if (mdTara) yScore += Math.round(mdTara.modifier * 0.55);
+    yScore += Math.round(pvrProgEval.delta * 0.65) + progLordHouseDelta + nakLordDelta;
     if (adSB) yScore += Math.round((adSB.total - 50) * 0.45);
     if (adTara) yScore += Math.round(adTara.modifier * 0.4);
     const rawYogini = Math.round(yScore);
@@ -739,6 +799,14 @@ export function calculateDestiny(
     const tMs = new Date(p.year, 6, 1).getTime();
     return { age: p.age, year: p.year, ...evalYoginiAtMs(tMs) };
   });
+
+  // Populate blended Dual-Clock Synergy score (Vimshottari 52% + Yogini 48%)
+  for (let i = 0; i < points.length; i++) {
+    const yp = yoginiPoints[i];
+    if (yp) {
+      points[i].synergyScore = Math.round(points[i].score * 0.52 + yp.score * 0.48);
+    }
+  }
 
   const confluenceZones: YoginiConfluenceZone[] = [];
   for (let i = 0; i < points.length; i++) {

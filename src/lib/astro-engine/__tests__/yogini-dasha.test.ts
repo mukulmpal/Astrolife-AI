@@ -186,4 +186,42 @@ describe("Unified 3-Pillar Yogini Dasha Engine", () => {
     assert.ok(dMessi.points.every((p) => p.score >= 22));
     assert.ok(dMessi.yoginiPoints?.every((p) => p.score >= 22));
   });
+
+  it("diverges Cycle 1 vs Cycle 2 (+36 yrs) in Destiny Curve & preserves fallback cycleNak, Sankata AD role, and promise date", () => {
+    // 1. Cycle 1 vs Cycle 2 (+36 yrs) must not copy-paste pixel-for-pixel in destiny.ts
+    const musk = calculateChart("Elon Musk", "1971-06-28", "07:30", "Pretoria, South Africa", -25.7479, 28.2293, 2);
+    const dMusk = calculateDestiny(musk.planets, musk.dashas, musk.dob, musk.lagnaNum);
+    assert.ok(dMusk.points.every((p) => typeof p.synergyScore === "number" && p.synergyScore >= 22 && p.synergyScore <= 95));
+    assert.ok(dMusk.points.some((p) => Boolean(p.adDasha)));
+    const p30 = dMusk.points[30];
+    const y30 = dMusk.yoginiPoints![30];
+    assert.equal(p30.synergyScore, Math.round(p30.score * 0.52 + y30.score * 0.48));
+    const cycle1Slice = (dMusk.yoginiPoints ?? []).slice(5, 36).map((p) => p.score);
+    const cycle2Slice = (dMusk.yoginiPoints ?? []).slice(41, 72).map((p) => p.score);
+    const diffs = cycle1Slice.filter((s, idx) => s !== cycle2Slice[idx]).length;
+    assert.ok(diffs >= 10, `Expected Cycle 1 vs Cycle 2 (+36y) to diverge on >=10 years, got ${diffs} diffs`);
+
+    // 2. Fallback cycleNak (when mdPeriod.cycleNakshatra is omitted) matches timeline's cycleNakshatra
+    const tl = generateYoginiTimeline(musk, 72, new Date("2026-06-01T00:00:00Z"));
+    const targetMd = tl[9]; // Cycle 2 MD
+    assert.equal(targetMd.cycleNumber, 2);
+    const strippedMd = { ...targetMd, cycleNakshatra: undefined };
+    const withField = analyzeYoginiPeriod(musk, targetMd, undefined, new Date("2026-06-01T00:00:00Z"));
+    const withFallback = analyzeYoginiPeriod(musk, strippedMd, undefined, new Date("2026-06-01T00:00:00Z"));
+    assert.equal(withFallback.cycleNakshatra, withField.cycleNakshatra);
+
+    // 3. Sankata (Rahu) Antardasha inherits its sign dispositor functional role
+    const ads = getYoginiAntardashas(targetMd);
+    const sankataAd = ads.find((a) => a.yogini === "Sankata")!;
+    const adAnal = analyzeYoginiPeriod(musk, targetMd, sankataAd);
+    assert.ok(adAnal.antardashaModifier?.heavyPunchNote.includes("via "));
+
+    // 4. promiseFulfillingSubLord start reference matches its own matchingYoginiAD startDate
+    const matchAdName = adAnal.vpGoelFormula.promiseFulfillingSubLord.matchingYoginiAD;
+    if (matchAdName) {
+      const expectedAd = ads.find((a) => a.yogini === matchAdName)!;
+      const expectedFmt = expectedAd.startDate.toLocaleDateString("en-IN", { month: "short", year: "numeric" });
+      assert.ok(adAnal.humanStory.innerShiftAndTiming.includes(expectedFmt));
+    }
+  });
 });
