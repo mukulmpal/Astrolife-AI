@@ -51,7 +51,7 @@ import { calculateKpReport } from "./astro-engine/kp";
 import { calculateRulingPlanets } from "./astro-engine/kp-ruling-planets";
 import { calculateSpecialLagnas } from "./astro-engine/special-lagnas";
 import { buildMarriageIntelligenceV2 } from "./astro-engine/marriage-intelligence-v2";
-import { scanMarriageWindows, type MonthlyMarriageWindow } from "./astro-engine/marriage-window-scanner";
+import { formatMarriageRange, scanMarriageWindows, type MonthlyMarriageWindow } from "./astro-engine/marriage-window-scanner";
 import { buildMangalDoshaInsight, type MangalDoshaInsight } from "./astro-engine/mangal-dosha-adapter";
 import { analyzeRelationshipIntelligence } from "./astro-engine/relationship-intelligence";
 import type { RelationshipInput } from "./astro-engine/relationship-intelligence";
@@ -1604,7 +1604,7 @@ function marriageWindowUseCase(window: MonthlyMarriageWindow): string {
   if (window.verdict === "possible") {
     return "Possible but not automatic; use it for discussion and preparation rather than pressure.";
   }
-  return "Weak readiness month; avoid forcing decisions unless practical circumstances are already stable.";
+  return "This period has limited timing support. Give practical circumstances priority.";
 }
 
 function renderScoreTiles(scores: ReturnType<typeof buildReportIntelligence>["scores"], limit = 8): string {
@@ -5581,12 +5581,12 @@ function pageMarriageTimingFusion(chart: ChartData, lang: ReportLanguage = "en")
   const scan = scanMarriageWindows(chart);
   const mangalInsight = buildMangalDoshaInsight(chart);
   const mangal = mangalReadinessAdjustment(mangalInsight);
-  const topWindows = scan.windows
-    .map((window) => ({
-      window,
-      fusedScore: clampReportScore(window.adjustedScore + mangal.adjustment),
+  const topWindows = scan.ranges
+    .map((range) => ({
+      range, window: range.peak,
+      fusedScore: clampReportScore(range.peak.adjustedScore + mangal.adjustment),
     }))
-    .sort((a, b) => b.fusedScore - a.fusedScore)
+    .sort((a, b) => b.fusedScore - a.fusedScore || Number(b.window.pdSupport) - Number(a.window.pdSupport))
     .slice(0, 5);
   const best = topWindows[0];
 
@@ -5598,7 +5598,7 @@ function pageMarriageTimingFusion(chart: ChartData, lang: ReportLanguage = "en")
         <h2>${isHi ? "विवाह समय निर्धारण" : "Marriage Timing Fusion"}</h2>
       </div>
       <div class="body-s" style="margin-bottom:14px;max-width:640px;line-height:1.6;">
-        These are not fixed wedding dates. They are readiness windows that combine classical 8-parameter marriage timing, monthly dasha/transit support and Mangal Dosha readiness. Partner-fusion scoring can be added when a second chart is attached to the PDF request.
+        Daily dasha and transit samples use the chart’s UTC offset. Each range shows its peak sample with Mangal readiness included. These dates are for planning only.
       </div>
 
       ${best ? `<div class="card gold-edge" style="margin-bottom:12px;display:grid;grid-template-columns:120px 1fr;gap:16px;align-items:center;">
@@ -5608,20 +5608,20 @@ function pageMarriageTimingFusion(chart: ChartData, lang: ReportLanguage = "en")
         </div>
         <div>
           <div class="kicker" style="margin-bottom:5px;color:var(--saffron);">Strongest Window</div>
-          <div style="font-family:'Cormorant Garamond',serif;font-size:24px;color:var(--gold-bright);margin-bottom:4px;">${esc(best.window.month)}</div>
+          <div style="font-family:'Cormorant Garamond',serif;font-size:24px;color:var(--gold-bright);margin-bottom:4px;">${esc(formatMarriageRange(best.range))}</div>
           <div class="body-s" style="line-height:1.6;color:var(--ivory-dim);">${esc(marriageWindowUseCase(best.window))}</div>
-          <div class="mono" style="font-size:10px;color:var(--ivory-mute);margin-top:6px;">MD ${esc(best.window.mahadasha)} · AD ${esc(best.window.antardasha)} · ${best.window.activeParameterCount}/8 timing parameters active</div>
+          <div class="mono" style="font-size:10px;color:var(--ivory-mute);margin-top:6px;">Peak ${esc(best.window.date)} · MD ${esc(best.window.mahadasha)} · AD ${esc(best.window.antardasha)} · PD ${esc(best.window.pratyantardasha?.lord ?? "—")} · ${best.window.activeParameterCount}/8 timing parameters fulfilled</div>
         </div>
       </div>` : ""}
 
       <div style="display:grid;grid-template-columns:1.2fr 0.8fr;gap:12px;margin-bottom:12px;">
         <div class="card">
-          <div class="kicker" style="margin-bottom:8px;color:var(--gold);">Top 5 Readiness Windows</div>
+          <div class="kicker" style="margin-bottom:8px;color:var(--gold);">Readiness Windows</div>${best ? "" : "Insufficient data to rank dates."}
           <div style="display:flex;flex-direction:column;gap:7px;">
-            ${topWindows.map(({ window, fusedScore }, index) => `<div style="display:grid;grid-template-columns:24px 1fr 58px;gap:10px;align-items:center;border-bottom:1px solid rgba(255,255,255,0.07);padding-bottom:7px;">
+            ${topWindows.map(({ range, window, fusedScore }, index) => `<div style="display:grid;grid-template-columns:24px 1fr 58px;gap:10px;align-items:center;border-bottom:1px solid rgba(255,255,255,0.07);padding-bottom:7px;">
               <div class="mono" style="color:var(--ivory-mute);font-size:10px;">#${index + 1}</div>
               <div>
-                <div style="font-weight:700;color:var(--ivory);font-size:12px;">${esc(window.month)}</div>
+                <div style="font-weight:700;color:var(--ivory);font-size:12px;">${esc(formatMarriageRange(range))}</div>
                 <div class="body-s" style="font-size:9px;color:var(--ivory-mute);">${esc(window.mahadasha)}/${esc(window.antardasha)} · ${esc(window.verdict.replace(/_/g, " "))}</div>
               </div>
               <div class="mono" style="text-align:right;font-size:13px;color:${scoreColor(fusedScore)};">${fusedScore}/100</div>
@@ -5645,7 +5645,7 @@ function pageMarriageTimingFusion(chart: ChartData, lang: ReportLanguage = "en")
       <div class="card" style="margin-top:auto;border-left:3px solid var(--jade);">
         <div class="kicker" style="margin-bottom:5px;color:var(--jade);">How To Use This Page</div>
         <div class="body-s" style="line-height:1.65;color:var(--ivory-dim);">
-          Treat high months as planning windows, not guarantees. Final marriage decisions should still include partner compatibility, family context, emotional readiness and practical circumstances. Low months are useful for counselling, clarity and preparation.
+          Use these windows to plan conversations. Final marriage decisions should still include partner compatibility, family context, emotional readiness and practical circumstances. Lower-scoring periods are useful for counselling, clarity and preparation.
         </div>
       </div>
     </div>

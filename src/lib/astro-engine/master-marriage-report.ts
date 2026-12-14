@@ -16,8 +16,13 @@
  * ============================================================================
  */
 
-import { calculateChart, type ChartData, type PlanetData } from "./calculations";
-import { calculateMilan, type MilanResult, type KootScore } from "./kundali-milan";
+import type { ChartData, PlanetData } from "./calculations";
+import { coupleDailyScore } from "./marriage-months";
+import { directTransitCount, type MarriageTimingInput } from "./marriage-timing-kn-rao";
+import { buildTimingEvidence, weddingNoon, type TimingEvidence } from "./marriage-evidence";
+import { createMarriageTimingBuilder } from "./marriage-window-scanner";
+import { navamshaIndex, resolveMarriageGender } from "./marriage-inputs";
+import { getMilanMoon, calculateMilanPair, type MilanResult, type KootScore } from "./kundali-milan";
 import {
   evaluateMarriageIntelligence,
   type MarriageIntelligenceReport,
@@ -26,8 +31,7 @@ import {
   type SeventhHouseOccupantNLAnalysis,
 } from "./marriage-intelligence";
 import {
-
-  detectConditionalDashas,
+  analyzeMarriageTimingKNRao, detectConditionalDashas,
   type ConditionalDashaDetection,
 } from "./marriage-timing-kn-rao";
 import { compareMangalDoshaCharts } from "./mangal-dosha-adapter";
@@ -37,7 +41,7 @@ import { type ManglikCompatibilityResult } from "./mangal-dosha";
 
 export interface PartnerSummary {
   name: string;
-  gender: "male" | "female";
+  gender?: "male" | "female";
   dob: string;
   tob: string;
   city: string;
@@ -71,6 +75,7 @@ export interface MasterMarriageReport {
   };
   ashtakoot: {
     totalScore: number;
+    effectiveScore: number;
     maxScore: number;
     percentage: number;
     tier: "amrit" | "uttam" | "madhyam" | "kashtha";
@@ -158,8 +163,10 @@ export interface MasterMarriageReport {
   };
   timingAndMuhurat: {
     targetWeddingDate: string;
+    partnerEvidence: TimingEvidence[];
     isDoubleTransitActive: boolean;
-    timingScore: number;
+    timingScore: number | null;
+    directCounts: number[];
     moonTransitRoleO1: string;
     conditionalDashasPartner1: ConditionalDashaDetection[];
     conditionalDashasPartner2: ConditionalDashaDetection[];
@@ -180,137 +187,46 @@ const NAKSHATRA_NAMES = [
   "Shatabhisha","Purva Bhadra","Uttara Bhadra","Revati"
 ];
 
-const RASHI_NAMES = [
-  "Aries","Taurus","Gemini","Cancer","Leo","Virgo",
-  "Libra","Scorpio","Sagittarius","Capricorn","Aquarius","Pisces"
-];
-
 const SIGNS_LIST = [
   "Aries","Taurus","Gemini","Cancer","Leo","Virgo",
   "Libra","Scorpio","Sagittarius","Capricorn","Aquarius","Pisces"
 ];
 
-const D9_STARTS = [0, 9, 6, 3, 0, 9, 6, 3, 0, 9, 6, 3];
-
-function getNakshatraIndex(name?: string, lon?: number): number {
-  if (typeof lon === "number" && !isNaN(lon)) {
-    const idx = Math.floor((((lon % 360) + 360) % 360) / (360 / 27));
-    if (idx >= 0 && idx < 27) return idx;
-  }
-  if (!name) return 0;
-  const clean = name.toLowerCase().replace(/pada/g, "").trim();
-  const found = NAKSHATRA_NAMES.findIndex((n) => {
-    const nl = n.toLowerCase();
-    return nl === clean || nl.startsWith(clean) || clean.startsWith(nl);
-  });
-  return found >= 0 ? found : 0;
-}
-
-function getRashiIndex(signName?: string, signNum?: number): number {
-  if (typeof signNum === "number" && signNum >= 0 && signNum < 12) return signNum;
-  if (!signName) return 0;
-  const idx = RASHI_NAMES.findIndex(r => r.toLowerCase() === signName.toLowerCase());
-  return idx >= 0 ? idx : 0;
-}
-
-function getD9LagnaSign(lon: number): string {
-  const norm = ((lon % 360) + 360) % 360;
-  const signIdx = Math.floor(norm / 30);
-  const degInSign = norm % 30;
-  const navPart = Math.floor(degInSign / (30 / 9));
-  const d9SignNum = (D9_STARTS[signIdx] + navPart) % 12;
-  return SIGNS_LIST[d9SignNum];
-}
-
 // ── Dynamic Transit & Aspect Helpers ─────────────────────────────────────────
 
-function getSaturnAspectSigns(sign: string): string[] {
-  const idx = SIGNS_LIST.indexOf(sign);
-  if (idx < 0) return [];
-  return [sign, SIGNS_LIST[(idx + 2) % 12], SIGNS_LIST[(idx + 6) % 12], SIGNS_LIST[(idx + 9) % 12]];
+// The monthly scanner requires P1, P4, P5 and P7. Optional missing rules add no points.
+export function evaluateCoupleDay(inputs: [MarriageTimingInput, MarriageTimingInput]) {
+  const results = inputs.map(analyzeMarriageTimingKNRao);
+  const available = results.every(r => ["P1_vimshottari","P4_double_transit","P5_piya_milan","P7_sun_cluster"]
+    .every(id => r.parameters[id]?.status !== "unavailable" && !!r.parameters[id]));
+  const directCounts = results.map((r,i) => directTransitCount(inputs[i],r.parameters));
+  const isDoubleTransitActive = results.every(r => r.parameters.P4_double_transit.fulfilled);
+  const timingScore = available ? coupleDailyScore(directCounts[0],directCounts[1]) : null;
+  return { results, directCounts, isDoubleTransitActive, timingScore };
 }
 
-function getJupiterAspectSigns(sign: string): string[] {
-  const idx = SIGNS_LIST.indexOf(sign);
-  if (idx < 0) return [];
-  return [sign, SIGNS_LIST[(idx + 4) % 12], SIGNS_LIST[(idx + 6) % 12], SIGNS_LIST[(idx + 8) % 12]];
-}
-
-function get7thSign(sign: string): string {
-  const idx = SIGNS_LIST.indexOf(sign);
-  if (idx < 0) return "";
-  return SIGNS_LIST[(idx + 6) % 12];
-}
-
-function evaluateDynamicWeddingTiming(
-  chart1: ChartData,
-  chart2: ChartData,
-  targetDate: string
-) {
-  let transitSaturnSign = "Pisces";
-  let transitJupiterSign = "Leo";
-  let transitJupiterRetro = false;
-  let transitMoonSign = "Leo";
-  let transitMoonNak = "Magha";
-
-  try {
-    const tChart = calculateChart(
-      "Transit",
-      targetDate,
-      "12:00",
-      chart1.city || "New Delhi",
-      chart1.lat ?? 28.6139,
-      chart1.lon ?? 77.2090,
-      chart1.tz ?? 5.5
-    );
-    if (tChart?.planets) {
-      transitSaturnSign = tChart.planets.Saturn?.sign || transitSaturnSign;
-      transitJupiterSign = tChart.planets.Jupiter?.sign || transitJupiterSign;
-      transitJupiterRetro = Boolean(tChart.planets.Jupiter?.retrograde);
-      transitMoonSign = tChart.planets.Moon?.sign || transitMoonSign;
-      transitMoonNak = tChart.planets.Moon?.nakshatra || transitMoonNak;
-    }
-  } catch (err) {
-    console.warn("Could not calculate transit chart for date:", targetDate, err);
-  }
-
-  const saturnInfluencedSigns = getSaturnAspectSigns(transitSaturnSign);
-  const jupiterInfluencedSigns = getJupiterAspectSigns(transitJupiterSign);
-
-  const targets1 = [chart1.lagnaRashi, get7thSign(chart1.lagnaRashi)];
-  const targets2 = [chart2.lagnaRashi, get7thSign(chart2.lagnaRashi)];
-
-  const saturnHits1 = targets1.some((s) => saturnInfluencedSigns.includes(s));
-  const jupiterHits1 = targets1.some((s) => jupiterInfluencedSigns.includes(s));
-  const saturnHits2 = targets2.some((s) => saturnInfluencedSigns.includes(s));
-  const jupiterHits2 = targets2.some((s) => jupiterInfluencedSigns.includes(s));
-
-  const doubleTransitP4 = (saturnHits1 && jupiterHits1) || (saturnHits2 && jupiterHits2);
-
-  let score = 55;
-  if (doubleTransitP4) score += 30;
-  else if (saturnHits1 || jupiterHits1 || saturnHits2 || jupiterHits2) score += 15;
-
-  const isMoonAuspicious =
-    transitMoonSign === chart1.planets.Moon?.sign ||
-    transitMoonSign === chart2.planets.Moon?.sign ||
-    transitMoonSign === get7thSign(chart1.lagnaRashi) ||
-    transitMoonSign === get7thSign(chart2.lagnaRashi);
-
-  if (isMoonAuspicious) score += 10;
-
-  const moonTransitRoleO1 = `${targetDate} को गोचर चंद्रमा ${transitMoonSign} राशि (${transitMoonNak} नक्षत्र) में संचरण करेगा, जो जन्म कुंडलियों के लग्न/सप्तम अक्ष पर प्रभाव डालता है।`;
-
-  const timingVerdict = doubleTransitP4
-    ? `${targetDate} को के.एन. राव डबल ट्रांजिट (शनि ${transitSaturnSign} एवं गुरु ${transitJupiterSign}${transitJupiterRetro ? " वक्री" : ""}) परिपक्व है। यह विवाह हेतु शास्त्रसम्मत अनुकूल कालखंड है।`
-    : `${targetDate} को गोचर प्रभाव मध्यम है। गुरु (${transitJupiterSign}) व शनि (${transitSaturnSign}) का प्रभाव सक्रिय है; इस तिथि पर परिहार एवं शुभ मुहूर्त का चयन कर विवाह संपन्न किया जा सकता है।`;
-
+function evaluateDynamicWeddingTiming(chart1: ChartData, chart2: ChartData, targetDate: string, at: Date[],
+  genders: Array<"male" | "female" | undefined>) {
+  const charts = [chart1, chart2];
+  const builders = charts.map((chart, i) => createMarriageTimingBuilder(chart, genders[i]));
+  const inputs: [MarriageTimingInput, MarriageTimingInput] = [builders[0](at[0]),builders[1](at[1])];
+  const { results, ...timing } = evaluateCoupleDay(inputs);
+  const hits = results.filter(r => r.parameters.P4_double_transit.fulfilled).length;
+  const missing = results.some(r => r.parameters.P4_double_transit.status === "unavailable");
+  const timingVerdict = missing ? "दोनों के डबल गोचर की जाँच के लिए जानकारी अधूरी है।"
+    : hits === 2 ? "दोनों कुंडलियों में डबल गोचर का संकेत मिला।"
+    : hits === 1 ? "केवल एक कुंडली में डबल गोचर मिला। जोड़ी का P4 पूरा नहीं हुआ।"
+    : "किसी भी कुंडली में डबल गोचर पूरा नहीं हुआ।";
+  const moonTransitRoleO1 = results.map((r,i) => {
+    const moon = inputs[i].transitMoon;
+    const hit = r.bonusLayers.some(b => b.id === "O1_moon_day" && b.isActive);
+    return (charts[i].name || "Partner " + (i+1)) + " · " +
+      (moon ? moon.sign + (hit ? " (संकेत मिला)" : " (संकेत नहीं मिला)") : "जानकारी उपलब्ध नहीं");
+  }).join(" · ");
   return {
-    targetWeddingDate: targetDate,
-    isDoubleTransitActive: doubleTransitP4,
-    timingScore: Math.min(100, score),
-    moonTransitRoleO1,
-    timingVerdict,
+    ...timing, targetWeddingDate: targetDate,
+    partnerEvidence: builders.map((build, i) => buildTimingEvidence(build, results[i].parameters, at[i], charts[i].tz)),
+    moonTransitRoleO1, timingVerdict,
   };
 }
 
@@ -329,8 +245,8 @@ export function generateMasterMarriageReport(
 ): MasterMarriageReport {
   const p1Name = options?.partner1Name || chart1.name || "Partner 1";
   const p2Name = options?.partner2Name || chart2.name || "Partner 2";
-  const p1Gender = options?.partner1Gender || "male";
-  const p2Gender = options?.partner2Gender || "female";
+  const p1Gender = options?.partner1Gender ?? resolveMarriageGender(chart1.gender);
+  const p2Gender = options?.partner2Gender ?? resolveMarriageGender(chart2.gender);
 
   const defaultFutureDate = () => {
     const d = new Date();
@@ -338,20 +254,17 @@ export function generateMasterMarriageReport(
     return d.toISOString().split("T")[0];
   };
   const weddingDate = options?.targetWeddingDate || defaultFutureDate();
+  const weddingAt = [chart1, chart2].map(chart => weddingNoon(weddingDate, chart.tz));
 
   // ── Partner Summaries ───────────────────────────────────────────────────────
-  const p1MoonLon = chart1.planets.Moon?.lon ?? 0;
-  const p2MoonLon = chart2.planets.Moon?.lon ?? 0;
-  const p1NakIdx = getNakshatraIndex(chart1.planets.Moon?.nakshatra, p1MoonLon);
-  const p2NakIdx = getNakshatraIndex(chart2.planets.Moon?.nakshatra, p2MoonLon);
-  const p1RashiIdx = getRashiIndex(chart1.planets.Moon?.sign, chart1.planets.Moon?.signNum);
-  const p2RashiIdx = getRashiIndex(chart2.planets.Moon?.sign, chart2.planets.Moon?.signNum);
+  const first = getMilanMoon(chart1.planets.Moon?.lon);
+  const second = getMilanMoon(chart2.planets.Moon?.lon);
+  if (!first || !second) throw new RangeError("Both charts need valid Moon longitudes.");
+  const { nakIdx: p1NakIdx, pada: p1Pada } = first;
+  const { nakIdx: p2NakIdx, pada: p2Pada } = second;
 
-  const p1Pada = Math.floor((p1MoonLon % (360 / 27)) / (360 / 108)) + 1;
-  const p2Pada = Math.floor((p2MoonLon % (360 / 27)) / (360 / 108)) + 1;
-
-  const p1D9Lagna = getD9LagnaSign(chart1.lagnaLon);
-  const p2D9Lagna = getD9LagnaSign(chart2.lagnaLon);
+  const p1D9Lagna = SIGNS_LIST[navamshaIndex(chart1.lagnaLon)];
+  const p2D9Lagna = SIGNS_LIST[navamshaIndex(chart2.lagnaLon)];
 
   const partner1Summary: PartnerSummary = {
     name: p1Name,
@@ -382,45 +295,16 @@ export function generateMasterMarriageReport(
   };
 
   // ── 1. Ashtakoot Milan (Classical 36 Gunas with Authentic Pariharas) ─────────
-  const milanRaw: MilanResult = calculateMilan(p1Name, p1NakIdx, p1RashiIdx, p2Name, p2NakIdx, p2RashiIdx);
-  const pariharas: string[] = [];
-
-  const p1MoonSign = chart1.planets.Moon?.sign || RASHI_NAMES[p1RashiIdx];
-  const p2MoonSign = chart2.planets.Moon?.sign || RASHI_NAMES[p2RashiIdx];
-  const p1MoonNak = chart1.planets.Moon?.nakshatra || NAKSHATRA_NAMES[p1NakIdx];
-  const p2MoonNak = chart2.planets.Moon?.nakshatra || NAKSHATRA_NAMES[p2NakIdx];
-
-  // Check Bhakoot Parihara for Eka Rashi (Same Rashi, Different Nakshatras)
-  if (p1RashiIdx === p2RashiIdx) {
-    if (p1NakIdx !== p2NakIdx) {
-      pariharas.push(`भकूट दोष परिहार (Bhakoot Parihara): दोनों की एक ही चंद्र राशि (${p1MoonSign}) है किंतु जन्म नक्षत्र भिन्न हैं (${p1MoonNak} एवं ${p2MoonNak}), जिससे भकूट दोष निरस्त होकर शुभ फल प्राप्त होता है।`);
-    }
-  }
-
-  // Check Nadi Dosha status & Authentic Shastric Parihara
+  const personA = { name: p1Name, gender: p1Gender, ...first };
+  const personB = { name: p2Name, gender: p2Gender, ...second };
+  // Preserve explicit directional roles. Otherwise use stable Moon order for this report.
+  const directional = p1Gender && p2Gender && p1Gender !== p2Gender;
+  const milanRaw: MilanResult = !directional && chart1.planets.Moon.lon > chart2.planets.Moon.lon
+    ? calculateMilanPair(personB,personA) : calculateMilanPair(personA,personB);
+  const pariharas = milanRaw.pariharas;
   const nadiKoot = milanRaw.koots.find(k => k.name === "Nadi");
-  const hasNadiDosha = nadiKoot && nadiKoot.hasDosha;
-  let nadiPariharaApplied = false;
-
-  // Nakshatra lords (Vimshottari 9-cycle)
-  const NAK_LORDS = ["Ketu","Venus","Sun","Moon","Mars","Rahu","Jupiter","Saturn","Mercury"];
-  const p1NakLord = NAK_LORDS[p1NakIdx % 9];
-  const p2NakLord = NAK_LORDS[p2NakIdx % 9];
-
-  if (!hasNadiDosha) {
-    pariharas.push(`नाड़ी दोष रहित (Nadi Dosha Free): दोनों की नाड़ियां परस्पर अनुकूल हैं, जिससे स्वास्थ्य, दीर्घायु व कुल वृद्धि हेतु पूर्ण ${nadiKoot?.points ?? 8}/${nadiKoot?.maxPoints ?? 8} अंक प्राप्त हैं।`);
-  } else {
-    // Classical Parihara: "भिन्नराशौ पृथक् ऋक्षे नाड़ीदोषो न विद्यते" (मुहूर्त चिंतामणि)
-    // CRITICAL EXCEPTION: "एकाधिपत्ये न परिहारः" — यदि दोनों नक्षत्रों का स्वामी एक ही हो (जैसे दोनों शनि शासित), तो मध्य नाड़ी दोष निरस्त नहीं होता!
-    if (p1RashiIdx !== p2RashiIdx && p1NakIdx !== p2NakIdx && p1NakLord !== p2NakLord) {
-      nadiPariharaApplied = true;
-      pariharas.push(`नाड़ी दोष परिहार (Nadi Dosha Parihara): मुहूर्त चिंतामणि के शास्त्रोक्त नियम ('भिन्नराशौ पृथक् ऋक्षे नाड़ीदोषो न विद्यते') के अनुसार दोनों की चंद्र राशियां (${p1MoonSign} व ${p2MoonSign}), जन्म नक्षत्र (${p1MoonNak} व ${p2MoonNak}) एवं नक्षत्र स्वामी (${p1NakLord} व ${p2NakLord}) भिन्न होने से नाड़ी दोष स्वतः निरस्त होकर सुरक्षा प्रदान करता है।`);
-    } else if (p1NakLord === p2NakLord) {
-      pariharas.push(`नाड़ी दोष विचार (समान स्वामी): दोनों के जन्म नक्षत्र एक ही ग्रह (${p1NakLord}) द्वारा शासित होने के कारण मध्य नाड़ी दोष का पूर्ण परिहार संभव नहीं है। महामृत्युंजय जप एवं विशिष्ट शांति उपाय अनिवार्य हैं।`);
-    } else {
-      pariharas.push(`नाड़ी दोष विचार: नाड़ी दोष दृष्टिगत है, जिसके निवारण हेतु शास्त्रीय महामृत्युंजय जप एवं सुवर्ण/गौ दान की अनुशंसा की जाती है।`);
-    }
-  }
+  const hasNadiDosha = Boolean(nadiKoot?.hasDosha);
+  const nadiPariharaApplied = Boolean(nadiKoot?.parihara);
 
   const ashtakootScore = milanRaw.totalScore;
   const pct = Math.round((ashtakootScore / 36) * 100);
@@ -451,23 +335,16 @@ export function generateMasterMarriageReport(
     mangalComparison = null;
   }
 
-  // Classical Direct Lagna Mangal Check (Houses 1, 4, 7, 8, 12)
-  const MANGLIK_HOUSES = [1, 4, 7, 8, 12];
-  const p1MarsHouse = chart1.planets.Mars?.house ?? 1;
-  const p2MarsHouse = chart2.planets.Mars?.house ?? 1;
-  const p1IsDirectManglik = MANGLIK_HOUSES.includes(p1MarsHouse);
-  const p2IsDirectManglik = MANGLIK_HOUSES.includes(p2MarsHouse);
-
-  // Compute traditional malefic points if adapter returns 0 or missing
-  let p1Paap = mangalComparison?.traditionalPaapBalance?.personA ?? 0;
-  let p2Paap = mangalComparison?.traditionalPaapBalance?.personB ?? 0;
-  if (p1Paap === 0 && p1IsDirectManglik) p1Paap = 8;
-  if (p2Paap === 0 && p2IsDirectManglik) p2Paap = 8;
-
-  // Severe asymmetry if one is Manglik and other is Non-Manglik
-  const isDirectManglikClash = p1IsDirectManglik !== p2IsDirectManglik;
-  const paapDiff = isDirectManglikClash ? Math.max(6, Math.abs(p1Paap - p2Paap)) : Math.abs(p1Paap - p2Paap);
-  const isMangalBalanced = !isDirectManglikClash && paapDiff <= 2;
+  if (!mangalComparison || mangalComparison.personA.calculationStatus === "invalid" ||
+      mangalComparison.personB.calculationStatus === "invalid") {
+    throw new RangeError("Valid natal Mars and ascendant data are required for the Mangal comparison.");
+  }
+  const p1MarsHouse = chart1.planets.Mars.house;
+  const p2MarsHouse = chart2.planets.Mars.house;
+  const p1Paap = mangalComparison.traditionalPaapBalance.personA;
+  const p2Paap = mangalComparison.traditionalPaapBalance.personB;
+  const paapDiff = mangalComparison.traditionalPaapBalance.difference;
+  const isMangalBalanced = mangalComparison.label === "well_balanced_mars_intensity";
 
   const p1MarsSign = chart1.planets.Mars?.sign || "";
   const p2MarsSign = chart2.planets.Mars?.sign || "";
@@ -477,18 +354,14 @@ export function generateMasterMarriageReport(
     paapDifference: paapDiff,
     partner1Paap: p1Paap,
     partner2Paap: p2Paap,
-    balanceLevel: isMangalBalanced ? "पूर्ण साम्यता (Harmonious Balance)" : isDirectManglikClash ? "मांगलिक असंतुलन (Manglik Asymmetry)" : "साम्यता संतुलन विचारणीय",
-    verdict: isMangalBalanced
-      ? `दोनों कुंडलियों में मांगलिक पाप साम्यता (${p1Paap} vs ${p2Paap} अंक) संतुलित है। मंगल का परस्पर प्रभाव सामंजस्यपूर्ण और दोष-मुक्त है।`
-      : isDirectManglikClash
-      ? `एक कुंडली मांगलिक (भाव ${p1IsDirectManglik ? p1MarsHouse : p2MarsHouse}) एवं दूसरी अमांगलिक होने से ${paapDiff} अंकों का मांगलिक असंतुलन है।`
-      : `मंगल दोष में ${paapDiff} अंकों का अंतर है (${p1Paap} vs ${p2Paap}), जिसे विशिष्ट शांति उपायों से संतुलित किया जा सकता है।`,
+    balanceLevel: mangalComparison.label.replaceAll("_", " "),
+    verdict: mangalComparison.interpretation.join(" "),
     details: `${p1Name} (भाव ${p1MarsHouse} ${p1MarsSign} मंगल) एवं ${p2Name} (भाव ${p2MarsHouse} ${p2MarsSign} मंगल) की ऊर्जा स्थिति का विश्लेषण।`,
   };
 
   // ── 3. Marriage Intelligence Engines for Both Partners ───────────────────────
-  const mi1: MarriageIntelligenceReport = evaluateMarriageIntelligence(chart1);
-  const mi2: MarriageIntelligenceReport = evaluateMarriageIntelligence(chart2);
+  const mi1: MarriageIntelligenceReport = evaluateMarriageIntelligence(chart1, p1Gender, weddingAt[0]);
+  const mi2: MarriageIntelligenceReport = evaluateMarriageIntelligence(chart2, p2Gender, weddingAt[1]);
 
   // ── 3B. Kalpurush 7th Rashi (Libra / तुला) Cosmic Marriage Anchor ──────────
   const k7p1 = mi1.kalpurush7thAnchor;
@@ -601,21 +474,20 @@ export function generateMasterMarriageReport(
   const punarbuWho = mi1.punarbuYoga.detected && mi2.punarbuYoga.detected
     ? "दोनों"
     : mi1.punarbuYoga.detected ? p1Name : p2Name;
-  const punarbuCancelled = mi1.punarbuYoga.isCancelled || mi2.punarbuYoga.isCancelled || !punarbuDetected;
-  const cancellationReason = mi1.punarbuYoga.cancellationFactors.concat(mi2.punarbuYoga.cancellationFactors).filter(Boolean).join(", ") ||
-    (punarbuDetected ? "शुभ ग्रहों (बृहस्पति/शुक्र) के प्रभाव से यह योग नियंत्रित है।" : "कोई पुनर्भू दोष विद्यमान नहीं है।");
-
+  const detected = [mi1.punarbuYoga, mi2.punarbuYoga].filter(y => y.detected);
+  const punarbuCancelled = detected.length > 0 && detected.every(y => y.isCancelled && y.cancellationFactors.length > 0);
+  const cancellationReason = !punarbuDetected ? "पुनर्भू योग नहीं मिला।" : punarbuCancelled
+    ? detected.flatMap(y => y.cancellationFactors).join(" · ")
+    : "सभी प्रभावित कुंडलियों में परिहार की पुष्टि नहीं हुई।";
   const punarbuAudit: MasterMarriageReport["punarbuAudit"] = {
     partner1Detected: mi1.punarbuYoga.detected,
     partner2Detected: mi2.punarbuYoga.detected,
     isCancelled: punarbuCancelled,
     cancellationReason,
-    psychologicalImpact: punarbuDetected
-      ? `${punarbuWho} की कुंडली में शनि-चंद्र के प्रभाव से विवाह से पूर्व क्षणिक संशय या तारीख व निर्णय में गहन विचार-विमर्श हो सकता है, किंतु शुभ ग्रहों की दृष्टि से संबंध पूर्णतः सुरक्षित है।`
-      : "कुंडलियों में कोई गंभीर पुनर्भू दोष सक्रिय नहीं है; निर्णय प्रक्रिया स्वाभाविक और स्पष्ट रहेगी।",
-    remedy: punarbuDetected
-      ? "सोमवार और शनिवार को भगवान शिव का दुग्धाभिषेक करें तथा शुद्ध चांदी के पात्र से जल ग्रहण करें।"
-      : "नियमित कुलदेवता व इष्टदेव की आराधना से दांपत्य में सुख-शांति बनी रहेगी।",
+    psychologicalImpact: !punarbuDetected ? "पुनर्भू का संकेत नहीं मिला।"
+      : punarbuCancelled ? "परिहार के संकेत मिले हैं। इनसे रिश्ते के परिणाम की गारंटी नहीं मिलती।"
+      : punarbuWho + " की कुंडली में पुनर्भू का संकेत है। निर्णय की गति और अपेक्षाओं पर खुलकर चर्चा करें।",
+    remedy: "आपसी सहमति से समय तय करें और ज़रूरत पड़ने पर बातचीत के लिए अतिरिक्त समय रखें।",
   };
 
   // ── 7. Separative Influences & Geographic Directions ────────────────────────
@@ -628,8 +500,8 @@ export function generateMasterMarriageReport(
     partner1SeparativeScore: mi1.separativeAudit.totalSeparativeScore,
     partner2SeparativeScore: mi2.separativeAudit.totalSeparativeScore,
     barrenSignAlert: barrenAlert,
-    directionPartner1Seeking: `${mi1.marriageDirection.primaryDirectionHindi} (${mi1.marriageDirection.primaryDirection})`,
-    directionPartner2Seeking: `${mi2.marriageDirection.primaryDirectionHindi} (${mi2.marriageDirection.primaryDirection})`,
+    directionPartner1Seeking: mi1.marriageDirection.primaryDirectionHindi,
+    directionPartner2Seeking: mi2.marriageDirection.primaryDirectionHindi,
     geographicAlignment: `दोनों के जन्म एवं निवास स्थल की दिशाएं (${mi1.marriageDirection.primaryDirectionHindi} एवं ${mi2.marriageDirection.primaryDirectionHindi}) शास्त्रीय दिशा-सिद्धांत से अनुकूल सामंजस्य दर्शाती हैं।`,
   };
 
@@ -646,16 +518,12 @@ export function generateMasterMarriageReport(
   const cond1 = detectConditionalDashas(chart1);
   const cond2 = detectConditionalDashas(chart2);
 
-  const dynamicTiming = evaluateDynamicWeddingTiming(chart1, chart2, weddingDate);
+  const dynamicTiming = evaluateDynamicWeddingTiming(chart1, chart2, weddingDate, weddingAt, [p1Gender, p2Gender]);
 
   const timingAndMuhurat: MasterMarriageReport["timingAndMuhurat"] = {
-    targetWeddingDate: weddingDate,
-    isDoubleTransitActive: dynamicTiming.isDoubleTransitActive,
-    timingScore: dynamicTiming.timingScore,
-    moonTransitRoleO1: dynamicTiming.moonTransitRoleO1,
+    ...dynamicTiming,
     conditionalDashasPartner1: cond1.filter(d => d.isApplicable),
     conditionalDashasPartner2: cond2.filter(d => d.isApplicable),
-    timingVerdict: dynamicTiming.timingVerdict,
   };
 
   // ── 10. Practical Remedies ──────────────────────────────────────────────────
@@ -698,8 +566,8 @@ export function generateMasterMarriageReport(
   }
 
   // ── Executive Summaries & Master Compatibility Synthesis (100-Point Scale) ──
-  // 1. Ashtakoot Contribution (Scaled to 20): Raw score + Shastric Parihara bonus
-  const ashtakootEffective = Math.min(36, ashtakootScore + (nadiPariharaApplied ? 8 : 0));
+  // 1. Ashtakoot Contribution (Scaled to 20): Raw score, with exceptions explained separately
+  const ashtakootEffective = ashtakootScore;
   const ashtakootPillarScore = Math.round((ashtakootEffective / 36) * 20);
 
   // 2. Lagna-to-Lagna Core Nature (15 Points):
@@ -752,21 +620,13 @@ export function generateMasterMarriageReport(
     return DEBIL_MAP[planetName] === p.sign;
   }
 
-  let seventhDeduction = 0;
-  const p1PlanetEntries = Object.entries(chart1.planets || {});
-  const p2PlanetEntries = Object.entries(chart2.planets || {});
-  const hasSevereAffliction = p1PlanetEntries.some(([name, p]) => p.house === 7 && isPlanetDebilitated(name, p)) ||
-    p2PlanetEntries.some(([name, p]) => (p.house === 7 || p.house === 1 || p.house === 4) && isPlanetDebilitated(name, p) && ["Mars", "Saturn"].includes(name));
-  if (hasSevereAffliction) {
-    seventhDeduction = 5; // Heavy deduction for Neecha Shani/Mars afflicting marriage axis
-  }
-  const seventhPillarScore = Math.max(5, Math.min(15, 12 + (mi1.meetingContext.circumstance ? 1 : 0) + (mi2.meetingContext.circumstance ? 2 : 0) - seventhDeduction));
-
-  // 6. Punarbu & Mental Harmony (10 Points):
-  const punarbuPillarScore = punarbuCancelled ? 10 : 6;
-
-  // 7. Dynamic Timing & Dasha Support (10 Points):
-  const timingPillarScore = dynamicTiming.isDoubleTransitActive ? 10 : 8;
+  const hasSevereAffliction = [chart1,chart2].some(chart =>
+    Object.entries(chart.planets).some(([name,p]) => p && isPlanetDebilitated(name,p) &&
+      (p.house === 7 || ([1,4].includes(p.house) && ["Mars","Saturn"].includes(name)))));
+  // A nonempty narrative is not evidence of strength.
+  const seventhPillarScore = hasSevereAffliction ? 10 : 15;
+  const punarbuPillarScore = !punarbuDetected || punarbuCancelled ? 10 : 6;
+  const timingPillarScore = Math.round((dynamicTiming.timingScore ?? 0) / 10);
 
   const totalMasterScore = Math.min(100, Math.max(30,
     ashtakootPillarScore + lagnaPillarScore + paapPillarScore + d9PillarScore +
@@ -802,18 +662,18 @@ export function generateMasterMarriageReport(
       { name: "लग्न-से-लग्न मूल तालमेल", score: lagnaPillarScore, maxScore: 15, status: lagnaDiff === 0 ? "अमृत (समान लग्न)" : "अनुकूल" },
       { name: "मंगल व पाप साम्यता", score: paapPillarScore, maxScore: 15, status: isMangalBalanced ? "पूर्ण संतुलित" : "संतुलन विचारणीय" },
       { name: "D9 नवमांश 4-स्तंभ व शयन सुख", score: d9PillarScore, maxScore: 15, status: overallH12 === "harmonious" ? "सुरक्षित" : "मध्यम" },
-      { name: "7th CSL व सप्तम भाव शुद्धि", score: seventhPillarScore, maxScore: 15, status: "शुभ" },
-      { name: "पुनर्भू व मानसिक सौहार्द", score: punarbuPillarScore, maxScore: 10, status: punarbuCancelled ? "दोष मुक्त" : "सावधानी" },
-      { name: "दशा व गोचर समय संबल", score: timingPillarScore, maxScore: 10, status: "सकारात्मक" },
+      { name: "7th CSL व सप्तम भाव शुद्धि", score: seventhPillarScore, maxScore: 15, status: hasSevereAffliction ? "समीक्षा आवश्यक" : "शुभ" },
+      { name: "पुनर्भू व मानसिक सौहार्द", score: punarbuPillarScore, maxScore: 10, status: !punarbuDetected ? "संकेत नहीं" : punarbuCancelled ? "परिहार के संकेत" : "सावधानी" },
+      { name: "दशा व गोचर समय संबल", score: timingPillarScore, maxScore: 10, status: dynamicTiming.timingScore === null ? "जानकारी अधूरी" : "प्रत्यक्ष संकेत" },
     ],
   };
 
   const weddingDateStr = weddingDate || "प्रस्तावित विवाह तिथि";
-  const nadiStatus = nadiKoot && !nadiKoot.hasDosha ? "शून्य" : nadiPariharaApplied ? "शास्त्रोक्त परिहार सिद्ध (शून्य प्रभाव)" : "न्यूनतम / परिहार समर्थित";
+  const nadiStatus = nadiPariharaApplied ? "परिहार लागू, मूल अंक यथावत" : hasNadiDosha ? "सक्रिय" : "अनुपस्थित";
 
-  const executiveSummaryHindi = `${p1Name} और ${p2Name} का अष्टकूट मिलान 36 में से ${ashtakootScore} गुण (${tierTitleHindi}) है, जिसमें नाड़ी दोष ${nadiStatus} है। समग्र 10-स्तंभ सिनैस्ट्री स्कोर 100 में से ${totalMasterScore} अंक (${masterBadge}) है। मांगलिक स्तर पर ${p1Paap} vs ${p2Paap} अंक की ${mangalSamyam.balanceLevel} है। कालपुरुष की ७वीं राशि (तुला) दोनों के दांपत्य संतुलन को भाव ${k7p1.d1House} व ${k7p2.d1House} से जोड़ती है। नवांश (D9) में दोनों के लग्न ${axisRel} में स्थित हैं तथा 12वां भाव शयन-सुख स्तर ${overallH12 === "harmonious" ? "अनुकूल" : "सामान्य"} है। ${weddingDateStr} पर गोचर व दशा का प्रभाव संबंध को सकारात्मक संबल प्रदान करता है।`;
+  const executiveSummaryHindi = `${p1Name} और ${p2Name} का अष्टकूट मिलान 36 में से ${ashtakootScore} गुण (${tierTitleHindi}) है, जिसमें नाड़ी दोष ${nadiStatus} है। समग्र 10-स्तंभ सिनैस्ट्री स्कोर 100 में से ${totalMasterScore} अंक (${masterBadge}) है। मांगलिक स्तर पर ${p1Paap} vs ${p2Paap} अंक की ${mangalSamyam.balanceLevel} है। कालपुरुष की ७वीं राशि (तुला) दोनों के दांपत्य संतुलन को भाव ${k7p1.d1House} व ${k7p2.d1House} से जोड़ती है। नवांश (D9) में दोनों के लग्न ${axisRel} में स्थित हैं तथा 12वां भाव शयन-सुख स्तर ${overallH12 === "harmonious" ? "अनुकूल" : "सामान्य"} है। ${weddingDateStr} पर स्थिति: ${dynamicTiming.timingVerdict}`;
 
-  const executiveSummaryEnglish = `${p1Name} and ${p2Name} possess an Ashtakoot compatibility of ${ashtakootScore} / 36 Gunas (${tierTitleHindi}) with ${nadiKoot && !nadiKoot.hasDosha ? "zero" : "remedied"} Nadi dosha, and an overall Master Synastry Score of ${totalMasterScore} / 100 (${masterBadge}). The Manglik paap balance is ${p1Paap} vs ${p2Paap} (${mangalSamyam.balanceLevel}). Kalpurush 7th sign (Libra) aligns with House ${k7p1.d1House} and ${k7p2.d1House}. In the D9 Navamsha, their ascendants form an auspicious ${axisRel} alignment with ${overallH12} 12th house dynamics. The transit alignment around ${weddingDateStr} supports long-term harmony and mutual prosperity.`;
+  const executiveSummaryEnglish = `${p1Name} and ${p2Name} possess an Ashtakoot compatibility of ${ashtakootScore} / 36 Gunas (${tierTitleHindi}) with ${nadiPariharaApplied ? "an applicable exception for" : hasNadiDosha ? "active" : "no"} Nadi dosha, and an overall Master Synastry Score of ${totalMasterScore} / 100 (${masterBadge}). The Manglik paap balance is ${p1Paap} vs ${p2Paap} (${mangalSamyam.balanceLevel}). Kalpurush 7th sign (Libra) aligns with House ${k7p1.d1House} and ${k7p2.d1House}. In the D9 Navamsha, their ascendants form an auspicious ${axisRel} alignment with ${overallH12} 12th house dynamics. Both charts meet P4 on ${weddingDateStr}: ${dynamicTiming.isDoubleTransitActive ? "yes" : "not confirmed"}.`;
 
   return {
     id: `MMR-${Date.now()}`,
@@ -825,6 +685,7 @@ export function generateMasterMarriageReport(
     masterCompatibility,
     ashtakoot: {
       totalScore: ashtakootScore,
+      effectiveScore: ashtakootEffective,
       maxScore: 36,
       percentage: pct,
       tier,

@@ -249,9 +249,9 @@ describe("Platform-Wide Multi-Engine Dynamic Verification Scan", () => {
   });
 
   it("19. Kundali Milan Engine: Compatibility score must evaluate real Ashtakoota metrics", () => {
-    const moonNak1 = 14; // Chitra
+    const moonNak1 = 13; // Chitra
     const moonRashi1 = 6; // Libra
-    const moonNak2 = 18; // Jyeshtha
+    const moonNak2 = 17; // Jyeshtha
     const moonRashi2 = 7; // Scorpio
 
     const milan = calculateMilan("Native 1", moonNak1, moonRashi1, "Native 2", moonNak2, moonRashi2);

@@ -35,6 +35,7 @@ export interface MarriageEventRadarV2 {
 export interface MarriageV2Result {
   title: string;
   overallScore: number;
+  overallScoreAvailable: boolean;
   label: MarriageLabel;
   narrative: string;
 
@@ -104,8 +105,7 @@ function dignityBoost(dignity: string) {
   return 0;
 }
 
-function chartQuality(chart: DivChart | null, focusHouses: number[]) {
-  if (!chart) return { score: 50, indicators: ["Chart data is not available for this varga."] };
+function chartQuality(chart: DivChart, focusHouses: number[]) {
 
   let score = 50;
   const indicators: string[] = [`${chart.key} Lagna is ${chart.lagna}.`];
@@ -162,7 +162,7 @@ const SHODASHVARGA_MARRIAGE_RULES: Array<{
   { key: "D6", title: "D6 Conflict Repair", domain: "Disputes, debt, disease, service, correction", focusHouses: [6, 7, 8, 12], paragraph: "D6 does not deny marriage; it shows quarrel patterns, service burden, health stress and the repair work needed for daily stability." },
   { key: "D7", title: "D7 Children Awareness", domain: "Children, lineage, creative legacy", focusHouses: [2, 5, 9, 11], paragraph: "D7 is children and lineage awareness. Use it gently with D1, Jupiter, dasha and KP; never as medical or fertility certainty." },
   { key: "D8", title: "D8 Sudden Change & In-law Karmas", domain: "Sudden turns, inheritance, hidden transformation", focusHouses: [7, 8, 12], paragraph: "D8 shows sudden turns, hidden fears, inheritance or in-law karmas. Sensitive signals must be explained as continuity care, not fear." },
-  { key: "D9", title: "D9 Marriage Fulfilment", domain: "Spouse, dharma, fulfilment, continuity", focusHouses: [1, 2, 4, 7, 8, 9], paragraph: "D9 is the central marriage delivery chart. Lagna shows readiness, Lagnesh delivery, 7th spouse/marriage, 8th continuity care, and 10th spouse-family authority influence." },
+  { key: "D9", title: "D9 Marriage Fulfilment", domain: "Spouse, dharma, fulfilment, continuity", focusHouses: [1, 2, 4, 7, 8, 9, 12], paragraph: "D9 is the central marriage delivery chart. Lagna shows readiness, Lagnesh delivery, 7th spouse/marriage, 8th continuity care, and 10th spouse-family authority influence." },
   { key: "D10", title: "D10 Status After Marriage", domain: "Career, authority, public role", focusHouses: [7, 10, 11], paragraph: "D10 shows how marriage interacts with work, reputation and responsibility. It can show career growth after marriage or work dominating relationship time." },
   { key: "D11", title: "D11 Gains & Fulfilment", domain: "Income streams, networks, desire fulfilment", focusHouses: [2, 7, 11], paragraph: "D11 refines fulfilment: alliance, networks, family settlement, shared ambitions and gains through relationship life." },
   { key: "D12", title: "D12 Family & Ancestors", domain: "Parents, ancestors, inherited patterns", focusHouses: [2, 4, 7, 9, 12], paragraph: "D12 shows parental and ancestral patterns carried into marriage: conditioning, blessings and repeating emotional scripts." },
@@ -177,9 +177,11 @@ const SHODASHVARGA_MARRIAGE_RULES: Array<{
 ];
 
 export function buildShodashvargaMarriageWisdom(divs: DivChart[]): ShodashvargaMarriageWisdom[] {
-  return SHODASHVARGA_MARRIAGE_RULES.map((rule) => {
-    const quality = chartQuality(chartByKey(divs, rule.key), rule.focusHouses);
-    return {
+  return SHODASHVARGA_MARRIAGE_RULES.flatMap((rule) => {
+    const chart = chartByKey(divs, rule.key);
+    if (!chart?.planets.length) return [];
+    const quality = chartQuality(chart, rule.focusHouses);
+    return [{
       key: rule.key,
       title: rule.title,
       domain: rule.domain,
@@ -187,7 +189,7 @@ export function buildShodashvargaMarriageWisdom(divs: DivChart[]): ShodashvargaM
       label: labelFromScore(quality.score),
       paragraph: `${rule.paragraph} Current ${rule.key} signal is ${labelText(labelFromScore(quality.score))}.`,
       indicators: quality.indicators,
-    };
+    }];
   });
 }
 
@@ -195,6 +197,8 @@ export function buildMarriageDivisionalIntelligence(divs: DivChart[]) {
   const d9 = chartByKey(divs, "D9");
   const d7 = chartByKey(divs, "D7");
 
+  const d9First = planetsInHouse(d9, 1);
+  const d9Twelfth = planetsInHouse(d9, 12);
   const d9Seventh = planetsInHouse(d9, 7);
   const d9Eighth = planetsInHouse(d9, 8);
   const d9Fourth = planetsInHouse(d9, 4);
@@ -205,6 +209,15 @@ export function buildMarriageDivisionalIntelligence(divs: DivChart[]) {
   let deliveryScore = 56;
   const deliveryIndicators: string[] = [];
   if (d9) deliveryIndicators.push(`D9 Lagna is ${d9.lagna}; Navamsha is the main marriage fulfilment layer.`);
+  // Apply the same support/pressure scale as H4, once per category.
+  if (d9First.some(item => BENEFICS.includes(item.planet))) {
+    deliveryScore += 8;
+    deliveryIndicators.push("D9 H1 supports a receptive mindset and readiness for commitment.");
+  }
+  if (d9First.some(item => PRESSURE_PLANETS.includes(item.planet))) {
+    deliveryScore -= 6;
+    deliveryIndicators.push("D9 H1 highlights the need for patience and self-awareness.");
+  }
   if (d9Seventh.some((item) => BENEFICS.includes(item.planet))) {
     deliveryScore += 14;
     deliveryIndicators.push("D9 7th house receives benefic support, which helps visible marriage harmony.");
@@ -213,13 +226,29 @@ export function buildMarriageDivisionalIntelligence(divs: DivChart[]) {
     deliveryScore -= 9;
     deliveryIndicators.push("D9 7th house has pressure planets; this asks for maturity and clear expectations.");
   }
-  deliveryScore += dignityBoost(venus?.dignity ?? "");
-  deliveryScore += dignityBoost(jupiter?.dignity ?? "");
-  if (venus) deliveryIndicators.push(`Venus in D9 is in H${venus.house}${venus.dignity !== "—" ? ` (${venus.dignity})` : ""}.`);
-  if (jupiter) deliveryIndicators.push(`Jupiter in D9 is in H${jupiter.house}${jupiter.dignity !== "—" ? ` (${jupiter.dignity})` : ""}.`);
-
   let continuityScore = 58;
   const continuityIndicators: string[] = [];
+  // Keep a placement and its dignity in the same pillar.
+  for (const item of [venus, jupiter]) {
+    if (!item) continue;
+    const detail = item.planet + " in D9 is in H" + item.house +
+      (item.dignity !== "—" ? " (" + item.dignity + ")" : "") + ".";
+    if ([2, 4, 8, 12].includes(item.house)) {
+      continuityScore += dignityBoost(item.dignity);
+      continuityIndicators.push(detail);
+    } else {
+      deliveryScore += dignityBoost(item.dignity);
+      deliveryIndicators.push(detail);
+    }
+  }
+  if (d9Twelfth.some(item => BENEFICS.includes(item.planet))) {
+    continuityScore += 8;
+    continuityIndicators.push("D9 H12 supports intimacy and comfort in private life.");
+  }
+  if (d9Twelfth.some(item => PRESSURE_PLANETS.includes(item.planet))) {
+    continuityScore -= 6;
+    continuityIndicators.push("D9 H12 highlights the need to discuss privacy, rest and intimacy.");
+  }
   if (d9Second.length) continuityIndicators.push(`D9 2nd house shows first post-marriage adjustment through ${d9Second.map((p) => p.planet).join(", ")}.`);
   if (d9Fourth.some((item) => BENEFICS.includes(item.planet))) {
     continuityScore += 8;
@@ -254,14 +283,14 @@ export function buildMarriageDivisionalIntelligence(divs: DivChart[]) {
     d9MarriageDelivery: section(
       "D9 Marriage Delivery",
       deliveryScore,
-      `Navamsha shows how the marriage promise matures after commitment. This layer is ${labelText(labelFromScore(deliveryScore))}: the 7th house, Venus and Jupiter decide whether relationship support becomes lived harmony or needs conscious work.`,
+      `Navamsha shows how the marriage promise matures after commitment. This layer is ${labelText(labelFromScore(deliveryScore))}: H1 reflects mindset and H7 describes partnership dynamics.`,
       deliveryIndicators,
       ["Judge D9 after D1 promise; do not use one placement for final verdict.", "Use D9 7th, Venus and Jupiter for fulfilment quality."],
     ),
     d9ContinuityCare: section(
       "D9 Continuity & Adjustment",
       continuityScore,
-      `This layer reads the sensitive D9 2nd, 4th and 8th houses as adjustment, home peace and continuity care. A difficult score does not mean separation certainty; it means repair habits, boundaries and emotional safety must be taken seriously.`,
+      `D9 houses 2, 4, 8 and 12 highlight adjustment, home life, continuity and intimacy. Use these themes to discuss boundaries and emotional safety.`,
       continuityIndicators,
       ["Explain 8th-house themes softly as restructuring and continuity care.", "Recommend communication, family boundaries and a peaceful bedroom/home zone."],
     ),
@@ -359,24 +388,32 @@ export function buildMarriageIntelligenceV2(params: {
   // === CLASSICAL TIMING ENGINE ===
   const knRaoTiming = params.knRaoTiming ? analyzeMarriageTimingKNRao(params.knRaoTiming) : null;
 
-  const scores = [
-    divisional.d9MarriageDelivery.score,
-    divisional.d9ContinuityCare.score,
-    divisional.d7ChildrenAwareness.score,
-    kp?.score,
-    eventRadar?.score,
-    knRaoTiming?.timingScore,
-  ].filter((score): score is number => typeof score === "number");
-
-  const overallScore = scores.length
-    ? Math.round(scores.reduce((sum, score) => sum + score, 0) / scores.length)
-    : 50;
+  // Product heuristic weights, not research constants. Event Radar stays a daily widget.
+  const hasVarga = (key: string) => !!chartByKey(params.divs ?? [], key)?.planets.length;
+  const hasTiming = knRaoTiming && Object.values(knRaoTiming.parameters).some(p => p.status !== "unavailable");
+  const hasKP = params.kp && Number.isFinite(topic(params.kp, "marriage")?.score);
+  const layers: [number | undefined, number][] = [
+    [hasVarga("D9") ? divisional.d9MarriageDelivery.score : undefined, 30],
+    [hasTiming ? knRaoTiming.timingScore : undefined, 30],
+    [hasKP ? kp?.score : undefined, 20],
+    [hasVarga("D9") ? divisional.d9ContinuityCare.score : undefined, 15],
+    [hasVarga("D7") ? divisional.d7ChildrenAwareness.score : undefined, 5],
+  ];
+  let weightedSum = 0;
+  let totalWeight = 0;
+  for (const [score, weight] of layers) {
+    if (score === undefined || !Number.isFinite(score)) continue;
+    weightedSum += score * weight;
+    totalWeight += weight;
+  }
+  const overallScore = totalWeight ? Math.round(weightedSum / totalWeight) : 50;
 
   return {
     title: "Marriage Readiness Engine - Timing + Divisional + KP",
     overallScore,
+    overallScoreAvailable: totalWeight > 0,
     label: labelFromScore(overallScore),
-    narrative: `Marriage Readiness Engine separates judgement into timing parameters, divisional delivery, KP validation and support periods. This prevents one method from becoming a confusing final verdict. ${knRaoTiming ? `Classical timing shows ${knRaoTiming.strengthLabel} with ${knRaoTiming.activeParameterCount}/8 parameters active. ` : ""}The current combined signal is ${labelText(labelFromScore(overallScore))}.`,
+    narrative: !totalWeight ? "Combined score unavailable. No core layers supplied." : `Marriage Readiness Engine separates judgement into timing parameters, divisional delivery, KP validation and support periods. This prevents one method from becoming a confusing final verdict. ${hasTiming ? `Classical timing shows ${knRaoTiming.strengthLabel} with ${knRaoTiming.activeParameterCount}/8 parameters active. ` : ""}The current combined signal is ${labelText(labelFromScore(overallScore))}.`,
 
     // === CLASSICAL TIMING ===
     knRaoTiming,

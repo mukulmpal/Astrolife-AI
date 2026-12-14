@@ -1,5 +1,6 @@
 "use client";
 
+import TimingEvidencePanel from "./TimingEvidencePanel";
 import React, { useState } from "react";
 import { type MasterMarriageReport } from "@/lib/astro-engine/master-marriage-report";
 
@@ -9,15 +10,32 @@ interface MasterMarriageReportPanelProps {
   onSelectDate?: (date: string) => void;
 }
 
+const RASHI_HINDI: Record<string, string> = {
+  Aries: "मेष",
+  Taurus: "वृषभ",
+  Gemini: "मिथुन",
+  Cancer: "कर्क",
+  Leo: "सिंह",
+  Virgo: "कन्या",
+  Libra: "तुला",
+  Scorpio: "वृश्चिक",
+  Sagittarius: "धनु",
+  Capricorn: "मकर",
+  Aquarius: "कुम्भ",
+  Pisces: "मीन",
+};
+
+function formatRashiWithHindi(sign: string): string {
+  const hi = RASHI_HINDI[sign];
+  return hi ? `${sign} (${hi})` : sign;
+}
+
 export default function MasterMarriageReportPanel({
   report,
   onPrint,
   onSelectDate,
 }: MasterMarriageReportPanelProps) {
   const [selectedSection, setSelectedSection] = useState<string>("all");
-  const [targetDate, setTargetDate] = useState<string>(
-    report.timingAndMuhurat?.targetWeddingDate || "2027-01-24"
-  );
   const [copied, setCopied] = useState(false);
 
   const handlePrint = () => {
@@ -30,12 +48,12 @@ export default function MasterMarriageReportPanel({
 
   const handleCopySummary = () => {
     const text = `👑 ASTROLIFE MASTER MARRIAGE REPORT
-वर: ${report.couple.partner1.name} | कन्या: ${report.couple.partner2.name}
+Partner 1: ${report.couple.partner1.name} | Partner 2: ${report.couple.partner2.name}
 अष्टकूट गुण: ${report.ashtakoot.totalScore}/${report.ashtakoot.maxScore} (${report.ashtakoot.tierTitleHindi})
 मंगल साम्यता: ${report.mangalSamyam.partner1Paap} vs ${report.mangalSamyam.partner2Paap} (अंतर: ${report.mangalSamyam.paapDifference} - ${report.mangalSamyam.verdict})
 नवांश D9 अक्ष: ${report.d9NavamshaCrossAudit.axisRelation} (${report.d9NavamshaCrossAudit.partner1D9Lagna} ↔ ${report.d9NavamshaCrossAudit.partner2D9Lagna})
 शयन सुख (H12): ${report.d9NavamshaCrossAudit.bedroomBlissIndex}
-24 जनवरी 2027 गोचर: ${report.timingAndMuhurat.timingVerdict}
+${report.timingAndMuhurat.targetWeddingDate} गोचर: ${report.timingAndMuhurat.timingVerdict}
 निष्कर्ष: ${report.executiveSummaryHindi}`;
 
     navigator.clipboard.writeText(text);
@@ -43,12 +61,18 @@ export default function MasterMarriageReportPanel({
     setTimeout(() => setCopied(false), 2500);
   };
 
+  const hasPunarbu = report.punarbuAudit.partner1Detected || report.punarbuAudit.partner2Detected;
   const { couple, ashtakoot, mangalSamyam, kalpurush7thAudit, d9NavamshaCrossAudit, kpDynamics, seventhHouseNakshatraAudit, punarbuAudit, timingAndMuhurat, practicalRemedies, separativeAndDirections } = report;
 
   return (
     <div className="master-marriage-dossier" style={{ display: "flex", flexDirection: "column", gap: 20 }}>
       {/* ── PRINT & STYLING OVERRIDES ── */}
       <style jsx global>{`
+        @media screen and (max-width: 520px) {
+          .master-marriage-dossier { overflow-wrap: anywhere; }
+          .master-marriage-dossier .couple-identities { grid-template-columns: minmax(0, 1fr) !important; }
+          .master-marriage-dossier .header-card { padding: 16px !important; }
+        }
         @media print {
           body * {
             visibility: hidden;
@@ -139,11 +163,11 @@ export default function MasterMarriageReportPanel({
           </div>
 
           {/* Couple Identification */}
-          <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", gap: 16, alignItems: "center", margin: "16px 0 20px" }}>
+          <div className="couple-identities" style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", gap: 16, alignItems: "center", margin: "16px 0 20px" }}>
             {/* Groom / Partner 1 */}
             <div style={{ background: "#FFFFFF", border: "1px solid rgba(184,134,11,0.25)", borderRadius: 14, padding: "16px 20px", boxShadow: "0 2px 6px rgba(0,0,0,0.02)" }}>
               <div style={{ fontSize: 10, textTransform: "uppercase", letterSpacing: "1.5px", color: "#B8860B", fontWeight: 700, marginBottom: 4 }}>
-                वर (Partner 1)
+                Partner 1
               </div>
               <div style={{ fontFamily: "Cormorant Garamond,serif", fontSize: 22, fontWeight: 700, color: "#1A1A1A" }}>
                 {couple.partner1.name}
@@ -156,7 +180,7 @@ export default function MasterMarriageReportPanel({
                 <span>नक्षत्र: <strong style={{ color: "#1A1A1A" }}>{couple.partner1.moonNakshatra} (पद {couple.partner1.moonPada})</strong></span>
               </div>
               <div style={{ marginTop: 6, fontSize: 11, color: "#B8860B", fontWeight: 600 }}>
-                D9 नवांश लग्न: {couple.partner1.d9LagnaSign} (मिथुन)
+                D9 नवांश लग्न: {formatRashiWithHindi(couple.partner1.d9LagnaSign)}
               </div>
             </div>
 
@@ -165,13 +189,15 @@ export default function MasterMarriageReportPanel({
               <div style={{ width: 48, height: 48, borderRadius: "50%", background: "linear-gradient(135deg, #FFF2CE, #FFE08A)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, border: "2px solid #D4AF37", margin: "0 auto 6px", boxShadow: "0 4px 12px rgba(184,134,11,0.2)" }}>
                 💑
               </div>
-              <div style={{ fontSize: 11, fontWeight: 700, color: "#B8860B", letterSpacing: "1px" }}>अमृत संयोग</div>
+              <div style={{ fontSize: 11, fontWeight: 700, color: "#B8860B", letterSpacing: "1px" }}>
+                {ashtakoot.tier === "amrit" ? "अमृत संयोग" : ashtakoot.tier === "uttam" ? "उत्तम संयोग" : ashtakoot.tier === "madhyam" ? "मध्यम संयोग" : "विचारणीय संयोग"}
+              </div>
             </div>
 
             {/* Bride / Partner 2 */}
             <div style={{ background: "#FFFFFF", border: "1px solid rgba(232,121,249,0.35)", borderRadius: 14, padding: "16px 20px", boxShadow: "0 2px 6px rgba(0,0,0,0.02)" }}>
               <div style={{ fontSize: 10, textTransform: "uppercase", letterSpacing: "1.5px", color: "#a855f7", fontWeight: 700, marginBottom: 4 }}>
-                कन्या (Partner 2)
+                Partner 2
               </div>
               <div style={{ fontFamily: "Cormorant Garamond,serif", fontSize: 22, fontWeight: 700, color: "#1A1A1A" }}>
                 {couple.partner2.name}
@@ -184,7 +210,7 @@ export default function MasterMarriageReportPanel({
                 <span>नक्षत्र: <strong style={{ color: "#1A1A1A" }}>{couple.partner2.moonNakshatra} (पद {couple.partner2.moonPada})</strong></span>
               </div>
               <div style={{ marginTop: 6, fontSize: 11, color: "#a855f7", fontWeight: 600 }}>
-                D9 नवांश लग्न: {couple.partner2.d9LagnaSign} (कुम्भ)
+                D9 नवांश लग्न: {formatRashiWithHindi(couple.partner2.d9LagnaSign)}
               </div>
             </div>
           </div>
@@ -228,22 +254,26 @@ export default function MasterMarriageReportPanel({
             {/* Quick KPI Badges */}
             <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
               <div style={{ textAlign: "center", background: "#FAF7F2", border: "1px solid rgba(184,134,11,0.2)", borderRadius: 10, padding: "8px 14px", minWidth: 90 }}>
-                <div style={{ fontSize: 15, fontWeight: 800, color: "#059669" }}>{mangalSamyam.paapDifference} अन्तर</div>
+                <div style={{ fontSize: 15, fontWeight: 800, color: mangalSamyam.isBalanced ? "#059669" : "#d97706" }}>{mangalSamyam.paapDifference} अन्तर</div>
                 <div style={{ fontSize: 10, color: "#6B635B", marginTop: 2 }}>मंगल साम्यता</div>
               </div>
 
               <div style={{ textAlign: "center", background: "#FAF7F2", border: "1px solid rgba(184,134,11,0.2)", borderRadius: 10, padding: "8px 14px", minWidth: 90 }}>
                 <div style={{ fontSize: 15, fontWeight: 800, color: "#3b82f6" }}>D9 अक्ष</div>
-                <div style={{ fontSize: 10, color: "#6B635B", marginTop: 2 }}>नवांश समन्वय</div>
+                <div style={{ fontSize: 10, color: "#6B635B", marginTop: 2 }}>{d9NavamshaCrossAudit.partner1D9Lagna} ↔ {d9NavamshaCrossAudit.partner2D9Lagna}</div>
               </div>
 
               <div style={{ textAlign: "center", background: "#FAF7F2", border: "1px solid rgba(184,134,11,0.2)", borderRadius: 10, padding: "8px 14px", minWidth: 90 }}>
-                <div style={{ fontSize: 15, fontWeight: 800, color: "#B8860B" }}>पूर्ण परिहार</div>
+                <div style={{ fontSize: 15, fontWeight: 800, color: "#B8860B" }}>
+                  {ashtakoot.pariharas.length > 0 ? "परिहार सक्रिय" : "कूट परीक्षण"}
+                </div>
                 <div style={{ fontSize: 10, color: "#6B635B", marginTop: 2 }}>भकूट व नाड़ी</div>
               </div>
 
               <div style={{ textAlign: "center", background: "#FAF7F2", border: "1px solid rgba(184,134,11,0.2)", borderRadius: 10, padding: "8px 14px", minWidth: 90 }}>
-                <div style={{ fontSize: 15, fontWeight: 800, color: "#16a34a" }}>डबल गोचर</div>
+                <div style={{ fontSize: 15, fontWeight: 800, color: timingAndMuhurat.isDoubleTransitActive ? "#16a34a" : "#B8860B" }}>
+                  {timingAndMuhurat.isDoubleTransitActive ? "डबल गोचर" : "संयुक्त P4 अपुष्ट"}
+                </div>
                 <div style={{ fontSize: 10, color: "#6B635B", marginTop: 2 }}>{timingAndMuhurat.targetWeddingDate || "गोचर तिथि"}</div>
               </div>
             </div>
@@ -298,12 +328,17 @@ export default function MasterMarriageReportPanel({
               </h2>
             </div>
             <div style={{ fontSize: 13, fontWeight: 800, color: "#059669", background: "rgba(16,185,129,0.12)", padding: "4px 12px", borderRadius: 8, border: "1px solid rgba(16,185,129,0.3)" }}>
-              कुल प्राप्तांक: {ashtakoot.totalScore} / {ashtakoot.maxScore} गुण
+              मूल मिलान {ashtakoot.totalScore} / {ashtakoot.maxScore} गुण
+              {ashtakoot.effectiveScore !== ashtakoot.totalScore && (
+                <div>नाड़ी परिहार के बाद {ashtakoot.effectiveScore} / {ashtakoot.maxScore} गुण</div>
+              )}
             </div>
           </div>
 
           <p style={{ fontSize: 13, color: "#4A4238", lineHeight: 1.8, marginBottom: 16 }}>
-            वैदिक ज्योतिष में केवल सतही गुण मिलान नहीं देखा जाता, बल्कि यदि कोई कूट कम अंक दे रहा हो तो महर्षि पराशर व मुहूर्त चिंतामणि के प्रामाणिक <strong>परिहार (Pariharas)</strong> लागू होते हैं। दोनों कुंडलियों में भिन्न चंद्र राशियां ({couple.partner1.moonSign} एवं {couple.partner2.moonSign}) तथा भिन्न जन्म नक्षत्र ({couple.partner1.moonNakshatra} एवं {couple.partner2.moonNakshatra}) होने से शास्त्रीय परिहार स्वतः सिद्ध होकर दांपत्य को सुरक्षा प्रदान करते हैं।
+            वैदिक ज्योतिष में केवल सतही गुण मिलान नहीं देखा जाता, बल्कि यदि कोई कूट कम अंक दे रहा हो तो महर्षि पराशर व मुहूर्त चिंतामणि के प्रामाणिक <strong>परिहार (Pariharas)</strong> लागू होते हैं। {couple.partner1.moonSign !== couple.partner2.moonSign && couple.partner1.moonNakshatra !== couple.partner2.moonNakshatra
+              ? `दोनों कुंडलियों में भिन्न चंद्र राशियां (${couple.partner1.moonSign} एवं ${couple.partner2.moonSign}) तथा भिन्न जन्म नक्षत्र (${couple.partner1.moonNakshatra} एवं ${couple.partner2.moonNakshatra}) होने से शास्त्रीय परिहार के नियम स्वतः परिलक्षित होते हैं।`
+              : `चंद्र राशियां (${couple.partner1.moonSign} व ${couple.partner2.moonSign}) तथा जन्म नक्षत्र (${couple.partner1.moonNakshatra} व ${couple.partner2.moonNakshatra}) के आधार पर नीचे दिए गए शास्त्रीय परिहार व कूट फल लागू होते हैं।`}
           </p>
 
           {/* Parihara Highlights Box */}
@@ -391,11 +426,11 @@ export default function MasterMarriageReportPanel({
             दक्षिण भारतीय व उत्तर भारतीय दोनों ज्योतिषीय परंपराओं का सर्वसम्मत नियम है: <strong>&quot;पाप साम्यं शुभं प्रोक्तम्&quot;</strong> — यदि वर और कन्या दोनों की कुंडलियों में पाप प्रभाव (मंगल/शनि/सूर्य/राहु) बराबर हो, तो वे एक-दूसरे को निरस्त (Neutralize) कर देते हैं और दांपत्य जीवन के लिए रक्षा कवच बन जाते हैं।
           </p>
 
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 16, marginBottom: 16 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))", gap: 16, marginBottom: 16 }}>
             {/* Groom Mangal Score */}
             <div style={{ background: "#FAF7F2", border: "1px solid rgba(184,134,11,0.2)", borderRadius: 12, padding: "16px 20px" }}>
               <div style={{ fontSize: 11, fontWeight: 700, color: "#B8860B", textTransform: "uppercase", marginBottom: 6 }}>
-                वर ({couple.partner1.name}) — पाप बिंदु
+                {couple.partner1.name} — पाप बिंदु
               </div>
               <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
                 <span style={{ fontFamily: "Cormorant Garamond,serif", fontSize: 32, fontWeight: 800, color: "#ef4444" }}>
@@ -404,27 +439,31 @@ export default function MasterMarriageReportPanel({
                 <span style={{ fontSize: 12, color: "#6B635B" }}>पाप अंक (D1 + चंद्र + शुक्र लग्न)</span>
               </div>
               <div style={{ fontSize: 12, color: "#4A4238", marginTop: 8, lineHeight: 1.6 }}>
-                मंगल का प्रभाव प्रथम/अष्टम भाव पर है, जो कार्यकुशलता व स्पष्टवादिता देता है।
+                {mangalSamyam.partner1Paap > 0
+                  ? `${couple.partner1.name} की कुंडली में ${mangalSamyam.partner1Paap} पाप अंक सक्रिय हैं, जो ऊर्जा, नेतृत्व व स्पष्टवादिता का संकेत देते हैं।`
+                  : `${couple.partner1.name} की कुंडली में मांगलिक पाप प्रभाव नगण्य (${mangalSamyam.partner1Paap} अंक) है।`}
               </div>
             </div>
 
             {/* Symmetry Equality Box */}
-            <div style={{ background: "rgba(16,185,129,0.06)", border: "1px solid rgba(16,185,129,0.25)", borderRadius: 12, padding: "16px 20px", textAlign: "center", display: "flex", flexDirection: "column", justifyContent: "center" }}>
-              <div style={{ fontSize: 11, fontWeight: 800, color: "#059669", textTransform: "uppercase", marginBottom: 4 }}>
+            <div style={{ background: mangalSamyam.isBalanced ? "rgba(16,185,129,0.06)" : "rgba(245,158,11,0.08)", border: `1px solid ${mangalSamyam.isBalanced ? "rgba(16,185,129,0.25)" : "rgba(245,158,11,0.3)"}`, borderRadius: 12, padding: "16px 20px", textAlign: "center", display: "flex", flexDirection: "column", justifyContent: "center" }}>
+              <div style={{ fontSize: 11, fontWeight: 800, color: mangalSamyam.isBalanced ? "#059669" : "#b45309", textTransform: "uppercase", marginBottom: 4 }}>
                 पाप अंतर (Net Gap)
               </div>
-              <div style={{ fontFamily: "Cormorant Garamond,serif", fontSize: 32, fontWeight: 800, color: "#059669" }}>
-                {mangalSamyam.paapDifference} अंक (शून्य अंतर)
+              <div style={{ fontFamily: "Cormorant Garamond,serif", fontSize: 32, fontWeight: 800, color: mangalSamyam.isBalanced ? "#059669" : "#b45309" }}>
+                {mangalSamyam.paapDifference} अंक ({mangalSamyam.paapDifference === 0 ? "शून्य अंतर" : "अंतर"})
               </div>
-              <div style={{ fontSize: 12, color: "#059669", fontWeight: 700, marginTop: 4 }}>
-                ✓ पूर्ण समतुल्यता — दोष का 100% स्वतः निष्प्रभावीकरण
+              <div style={{ fontSize: 12, color: mangalSamyam.isBalanced ? "#059669" : "#b45309", fontWeight: 700, marginTop: 4 }}>
+                {mangalSamyam.isBalanced
+                  ? "✓ संतुलित साम्यता — दोष स्वतः निष्प्रभावी"
+                  : `⚠ ${mangalSamyam.balanceLevel}`}
               </div>
             </div>
 
             {/* Bride Mangal Score */}
             <div style={{ background: "#FAF7F2", border: "1px solid rgba(232,121,249,0.3)", borderRadius: 12, padding: "16px 20px" }}>
               <div style={{ fontSize: 11, fontWeight: 700, color: "#a855f7", textTransform: "uppercase", marginBottom: 6 }}>
-                कन्या ({couple.partner2.name}) — पाप बिंदु
+                {couple.partner2.name} — पाप बिंदु
               </div>
               <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
                 <span style={{ fontFamily: "Cormorant Garamond,serif", fontSize: 32, fontWeight: 800, color: "#ef4444" }}>
@@ -433,7 +472,9 @@ export default function MasterMarriageReportPanel({
                 <span style={{ fontSize: 12, color: "#6B635B" }}>पाप अंक (D1 + चंद्र + शुक्र लग्न)</span>
               </div>
               <div style={{ fontSize: 12, color: "#4A4238", marginTop: 8, lineHeight: 1.6 }}>
-                समान तीव्रता का पाप प्रभाव होने के कारण वैवाहिक जीवन में किसी प्रकार की असममित हानि नहीं होती।
+                {mangalSamyam.isBalanced
+                  ? "समान स्तर का प्रभाव होने के कारण वैवाहिक जीवन में असममित हानि नहीं होती।"
+                  : `${couple.partner2.name} की कुंडली में ${mangalSamyam.partner2Paap} पाप अंक हैं; असमानता को उपायों द्वारा संतुलित किया जाता है।`}
               </div>
             </div>
           </div>
@@ -466,12 +507,12 @@ export default function MasterMarriageReportPanel({
           </p>
 
           {/* Dual Partner Grid */}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 18, marginBottom: 20 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))", gap: 18, marginBottom: 20 }}>
             {/* Partner 1 Card */}
             <div style={{ background: "#FAF7F2", border: "1px solid rgba(184,134,11,0.25)", borderRadius: 14, padding: "18px 20px" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
                 <span style={{ fontSize: 11, fontWeight: 800, color: "#B8860B", textTransform: "uppercase", letterSpacing: "1px" }}>
-                  वर ({couple.partner1.name}) — तुला भाव {kalpurush7thAudit.partner1.d1House}
+                  {couple.partner1.name} — तुला भाव {kalpurush7thAudit.partner1.d1House}
                 </span>
                 <span style={{ fontSize: 11, fontWeight: 700, color: "#6B635B", background: "#FFFFFF", padding: "2px 8px", borderRadius: 6, border: "1px solid rgba(184,134,11,0.2)" }}>
                   D9 में भाव {kalpurush7thAudit.partner1.d9House}
@@ -502,7 +543,7 @@ export default function MasterMarriageReportPanel({
             <div style={{ background: "#FAF7F2", border: "1px solid rgba(232,121,249,0.35)", borderRadius: 14, padding: "18px 20px" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
                 <span style={{ fontSize: 11, fontWeight: 800, color: "#a855f7", textTransform: "uppercase", letterSpacing: "1px" }}>
-                  कन्या ({couple.partner2.name}) — तुला भाव {kalpurush7thAudit.partner2.d1House}
+                  {couple.partner2.name} — तुला भाव {kalpurush7thAudit.partner2.d1House}
                 </span>
                 <span style={{ fontSize: 11, fontWeight: 700, color: "#6B635B", background: "#FFFFFF", padding: "2px 8px", borderRadius: 6, border: "1px solid rgba(232,121,249,0.3)" }}>
                   D9 में भाव {kalpurush7thAudit.partner2.d9House}
@@ -579,7 +620,7 @@ export default function MasterMarriageReportPanel({
           </p>
 
           {/* 4 Pillars Grid */}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 14, marginBottom: 16 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))", gap: 14, marginBottom: 16 }}>
             {/* Pillar 1: H1 */}
             <div style={{ background: "#FAF7F2", border: "1px solid rgba(184,134,11,0.2)", borderRadius: 12, padding: "14px 16px" }}>
               <div style={{ fontSize: 11, fontWeight: 700, color: "#B8860B", marginBottom: 4 }}>
@@ -634,7 +675,7 @@ export default function MasterMarriageReportPanel({
           </div>
 
           {/* Classical D9 Affliction Highlights */}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 12, marginTop: 14, marginBottom: 14 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))", gap: 12, marginTop: 14, marginBottom: 14 }}>
             <div style={{ background: "#FFFDF5", border: "1px solid rgba(184,134,11,0.25)", borderRadius: 10, padding: "12px 14px" }}>
               <div style={{ fontSize: 12, fontWeight: 700, color: "#875C06", marginBottom: 3 }}>
                 💥 H4 गृह सुख (&quot;एटम बम&quot; मंगल-राहु परीक्षण):
@@ -655,7 +696,7 @@ export default function MasterMarriageReportPanel({
           </div>
 
           <div style={{ background: "rgba(59,130,246,0.06)", border: "1px solid rgba(59,130,246,0.2)", borderRadius: 10, padding: "12px 16px", fontSize: 12, color: "#1e3a8a", lineHeight: 1.7 }}>
-            <strong>विशेष नवांश संकेत:</strong> मकर नवांश में सूर्य+गुरु की उपस्थिति आध्यात्मिक व सैद्धांतिक परिपक्वता देती है। व्यक्तिगत मतभेदों में तर्क-वितर्क के स्थान पर परस्पर संवेदनशीलता बनाए रखना दांपत्य सुख को अमृतमय बनाएगा।
+            <strong>विशेष नवांश संकेत ({d9NavamshaCrossAudit.partner1D9Lagna} ↔ {d9NavamshaCrossAudit.partner2D9Lagna}):</strong> {d9NavamshaCrossAudit.axisExplanation} {d9NavamshaCrossAudit.verdict}
           </div>
         </div>
       )}
@@ -687,11 +728,11 @@ export default function MasterMarriageReportPanel({
               <span>🚪</span> भाग क: 7th Cusp Sub-Lord — मिलन की परिस्थिति व प्रस्ताव का माध्यम (Alliance Entry Door)
             </div>
 
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 16 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))", gap: 16 }}>
               {/* Groom KP CSL */}
               <div style={{ background: "#FAF7F2", border: "1px solid rgba(184,134,11,0.2)", borderRadius: 12, padding: "16px 18px" }}>
                 <div style={{ fontSize: 11, fontWeight: 700, color: "#B8860B", textTransform: "uppercase", marginBottom: 4 }}>
-                  वर ({couple.partner1.name}) — 7th CSL
+                  {couple.partner1.name} — 7th CSL
                 </div>
                 <div style={{ fontFamily: "Cormorant Garamond,serif", fontSize: 20, fontWeight: 700, color: "#1A1A1A", marginBottom: 4 }}>
                   CSL: {kpDynamics.partner1.csl} (नक्षत्र स्वामी: {kpDynamics.partner1.starLord})
@@ -710,7 +751,7 @@ export default function MasterMarriageReportPanel({
               {/* Bride KP CSL */}
               <div style={{ background: "#FAF7F2", border: "1px solid rgba(232,121,249,0.3)", borderRadius: 12, padding: "16px 18px" }}>
                 <div style={{ fontSize: 11, fontWeight: 700, color: "#a855f7", textTransform: "uppercase", marginBottom: 4 }}>
-                  कन्या ({couple.partner2.name}) — 7th CSL
+                  {couple.partner2.name} — 7th CSL
                 </div>
                 <div style={{ fontFamily: "Cormorant Garamond,serif", fontSize: 20, fontWeight: 700, color: "#1A1A1A", marginBottom: 4 }}>
                   CSL: {kpDynamics.partner2.csl} (नक्षत्र स्वामी: {kpDynamics.partner2.starLord})
@@ -735,12 +776,12 @@ export default function MasterMarriageReportPanel({
                 <span>✨</span> भाग ख: सप्तम भाव के ग्रह का नक्षत्र स्वामी — वैवाहिक कर्म फल व आंतरिक अनुभव (Karmic Fruition House)
               </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 16 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", gap: 16 }}>
                 {/* Groom 7th Occupant NL */}
                 <div style={{ background: "#FFFDF9", border: "1px solid rgba(184,134,11,0.3)", borderRadius: 12, padding: "16px 18px" }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
                     <span style={{ fontSize: 11, fontWeight: 800, color: "#B8860B", textTransform: "uppercase" }}>
-                      वर ({couple.partner1.name})
+                      {couple.partner1.name}
                     </span>
                     <span style={{ fontSize: 10, fontWeight: 700, background: "rgba(184,134,11,0.12)", color: "#B8860B", padding: "2px 8px", borderRadius: 6 }}>
                       {seventhHouseNakshatraAudit.partner1.hasOccupants ? "सप्तम भाव में प्रत्यक्ष ग्रह" : "सप्तमेश फल (रिक्त भाव)"}
@@ -771,7 +812,7 @@ export default function MasterMarriageReportPanel({
                 <div style={{ background: "#FFFDF9", border: "1px solid rgba(232,121,249,0.35)", borderRadius: 12, padding: "16px 18px" }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
                     <span style={{ fontSize: 11, fontWeight: 800, color: "#a855f7", textTransform: "uppercase" }}>
-                      कन्या ({couple.partner2.name})
+                      {couple.partner2.name}
                     </span>
                     <span style={{ fontSize: 10, fontWeight: 700, background: "rgba(232,121,249,0.15)", color: "#a855f7", padding: "2px 8px", borderRadius: 6 }}>
                       {seventhHouseNakshatraAudit.partner2.hasOccupants ? "सप्तम भाव में प्रत्यक्ष ग्रह" : "सप्तमेश फल (रिक्त भाव)"}
@@ -811,10 +852,10 @@ export default function MasterMarriageReportPanel({
           SECTION 5: PUNARBU YOGA (SATURN-MOON) & CANCELLATION AUDIT
       ══════════════════════════════════════════════════════════════════════ */}
       {(selectedSection === "all" || selectedSection === "punarbu") && (
-        <div className="card" style={{ borderColor: punarbuAudit.isCancelled ? "rgba(16,185,129,0.3)" : "rgba(239,68,68,0.3)" }}>
+        <div className="card" style={{ borderColor: (!hasPunarbu || punarbuAudit.isCancelled) ? "rgba(16,185,129,0.3)" : "rgba(239,68,68,0.3)" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, flexWrap: "wrap", gap: 10 }}>
             <div>
-              <div className="card-tag" style={{ color: punarbuAudit.isCancelled ? "#059669" : "#dc2626" }}>
+              <div className="card-tag" style={{ color: (!hasPunarbu || punarbuAudit.isCancelled) ? "#059669" : "#dc2626" }}>
                 स्तंभ 5 · पुनर्भु / पुनर्फू योग शोध
               </div>
               <h2 className="card-title serif" style={{ margin: 0, fontSize: 24 }}>
@@ -822,45 +863,49 @@ export default function MasterMarriageReportPanel({
               </h2>
             </div>
             <div style={{ fontSize: 13, fontWeight: 800, color: "#059669", background: "rgba(16,185,129,0.12)", padding: "4px 12px", borderRadius: 8, border: "1px solid rgba(16,185,129,0.3)" }}>
-              {punarbuAudit.isCancelled ? "✓ पूर्ण निष्प्रभावी / सुरक्षित" : "सक्रिय"}
+              {!hasPunarbu ? "संकेत नहीं" : punarbuAudit.isCancelled ? "परिहार के संकेत" : "समीक्षा आवश्यक"}
             </div>
           </div>
 
           <p style={{ fontSize: 13, color: "#4A4238", lineHeight: 1.8, marginBottom: 16 }}>
-            आधुनिक के.पी. शोध (डॉ. एस. वेलुचामी, 2022) के अनुसार शनि और चंद्र की परस्पर दृष्टि अथवा युति को <strong>पुनर्भु योग</strong> कहा जाता है। पारंपरिक ज्योतिषी इसे देखकर विवाह टूटने का भय दिखाते हैं, परंतु सूक्ष्म शोध सिद्ध करता है कि यदि <strong>बृहस्पति (गुरु) की अमृत दृष्टि</strong> चंद्र अथवा लग्न पर हो, तो यह योग विवाह को खंडित नहीं कर सकता; यह केवल अत्यधिक औपचारिकता, पूर्व-विवाह हिचकिचाहट अथवा तारीखों पर गहन विमर्श कराता है।
+            पुनर्भू के लिए शनि और चंद्रमा के संबंध और संभावित परिहार दोनों कुंडलियों में अलग-अलग जाँचे जाते हैं। इन संकेतों से विवाह का परिणाम निश्चित नहीं होता।
           </p>
 
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 14, marginBottom: 16 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))", gap: 14, marginBottom: 16 }}>
             <div style={{ background: "#FAF7F2", border: "1px solid rgba(184,134,11,0.2)", borderRadius: 12, padding: "14px 16px" }}>
               <div style={{ fontSize: 11, fontWeight: 700, color: "#6B635B", textTransform: "uppercase", marginBottom: 4 }}>
-                वर ({couple.partner1.name}) पुनर्भु स्थिति
+                {couple.partner1.name} पुनर्भु स्थिति
               </div>
               <div style={{ fontSize: 14, fontWeight: 700, color: "#1A1A1A", marginBottom: 4 }}>
                 {punarbuAudit.partner1Detected ? "शनि-चंद्र सम्बंध परिलक्षित" : "पुनर्भु योग अनुपस्थित"}
               </div>
               <div style={{ fontSize: 12, color: "#4A4238", lineHeight: 1.6 }}>
-                वर की कुंडली में शनि-चंद्र का कोई प्रत्यक्ष नकारात्मक अवरोध नहीं है।
+                {punarbuAudit.partner1Detected
+                  ? `${couple.partner1.name} की कुंडली में शनि-चंद्र युति/दृष्टि या नक्षत्र संबंध सक्रिय है, जो निर्णय से पूर्व अतिरिक्त विचारशीलता देता है।`
+                  : `${couple.partner1.name} की कुंडली में शनि-चंद्र का कोई प्रत्यक्ष नकारात्मक अवरोध नहीं है।`}
               </div>
             </div>
 
             <div style={{ background: "#FAF7F2", border: "1px solid rgba(232,121,249,0.3)", borderRadius: 12, padding: "14px 16px" }}>
               <div style={{ fontSize: 11, fontWeight: 700, color: "#a855f7", textTransform: "uppercase", marginBottom: 4 }}>
-                कन्या ({couple.partner2.name}) पुनर्भु स्थिति
+                {couple.partner2.name} पुनर्भु स्थिति
               </div>
               <div style={{ fontSize: 14, fontWeight: 700, color: "#1A1A1A", marginBottom: 4 }}>
-                {punarbuAudit.partner2Detected ? "शनि-चंद्र 1-7 दृष्टि सम्बंध" : "दोष मुक्त"}
+                {punarbuAudit.partner2Detected ? "शनि-चंद्र सम्बंध परिलक्षित" : "दोष मुक्त"}
               </div>
               <div style={{ fontSize: 12, color: "#4A4238", lineHeight: 1.6 }}>
-                शनि कुम्भ में एवं चंद्र सिंह में होने से सम्मुख दृष्टि बनती है, जो कन्या के स्वभाव में गंभीरता व गहरी सोच देती है।
+                {punarbuAudit.partner2Detected
+                  ? `${couple.partner2.name} की कुंडली में शनि-चंद्र संबंध सक्रिय है, जो स्वभाव में गंभीरता, सतर्कता व गहरी सोच देता है।`
+                  : `${couple.partner2.name} की कुंडली में शनि-चंद्र का कोई नकारात्मक पुनर्भु अवरोध नहीं है।`}
               </div>
             </div>
 
-            <div style={{ background: "rgba(16,185,129,0.06)", border: "1px solid rgba(16,185,129,0.25)", borderRadius: 12, padding: "14px 16px" }}>
-              <div style={{ fontSize: 11, fontWeight: 800, color: "#059669", textTransform: "uppercase", marginBottom: 4 }}>
-                गुरु की अमृत दृष्टि (Divine Shield)
+            <div style={{ background: (!hasPunarbu || punarbuAudit.isCancelled) ? "rgba(16,185,129,0.06)" : "rgba(245,158,11,0.08)", border: `1px solid ${(!hasPunarbu || punarbuAudit.isCancelled) ? "rgba(16,185,129,0.25)" : "rgba(245,158,11,0.3)"}`, borderRadius: 12, padding: "14px 16px" }}>
+              <div style={{ fontSize: 11, fontWeight: 800, color: (!hasPunarbu || punarbuAudit.isCancelled) ? "#059669" : "#b45309", textTransform: "uppercase", marginBottom: 4 }}>
+                पुनर्भू स्थिति
               </div>
-              <div style={{ fontSize: 14, fontWeight: 800, color: "#059669", marginBottom: 4 }}>
-                100% परिहार प्रमाणित
+              <div style={{ fontSize: 14, fontWeight: 800, color: (!hasPunarbu || punarbuAudit.isCancelled) ? "#059669" : "#b45309", marginBottom: 4 }}>
+                {!hasPunarbu ? "योग अनुपस्थित" : punarbuAudit.isCancelled ? "परिहार के संकेत" : "परिहार अपुष्ट"}
               </div>
               <div style={{ fontSize: 12, color: "#1A1A1A", lineHeight: 1.6 }}>
                 {punarbuAudit.cancellationReason}
@@ -887,7 +932,7 @@ export default function MasterMarriageReportPanel({
               </h2>
             </div>
             <div style={{ fontSize: 13, fontWeight: 800, color: timingAndMuhurat.isDoubleTransitActive ? "#059669" : "#B8860B", background: timingAndMuhurat.isDoubleTransitActive ? "rgba(16,185,129,0.12)" : "rgba(184,134,11,0.12)", padding: "4px 12px", borderRadius: 8, border: `1px solid ${timingAndMuhurat.isDoubleTransitActive ? "rgba(16,185,129,0.3)" : "rgba(184,134,11,0.3)"}` }}>
-              {timingAndMuhurat.isDoubleTransitActive ? "डबल गोचर सक्रिय ✓" : "गोचर सामान्य"} (स्कोर: {timingAndMuhurat.timingScore}/100)
+              {timingAndMuhurat.isDoubleTransitActive ? "दोनों का P4 सक्रिय ✓" : "दोनों का P4 अपुष्ट"} · {timingAndMuhurat.timingScore === null ? "स्कोर उपलब्ध नहीं" : timingAndMuhurat.timingScore + "/100"}
             </div>
           </div>
 
@@ -896,12 +941,11 @@ export default function MasterMarriageReportPanel({
             <span style={{ fontSize: 13, fontWeight: 700, color: "#B8860B" }}>📅 प्रस्तावित विवाह तिथि चुनें:</span>
             <input
               type="date"
-              value={targetDate}
-              onChange={(e) => {
-                if (e.target.value) {
-                  setTargetDate(e.target.value);
-                  onSelectDate?.(e.target.value);
-                }
+              aria-label="विवाह की तारीख"
+              value={timingAndMuhurat.targetWeddingDate}
+              readOnly={!onSelectDate}
+              onChange={e => {
+                if (e.target.value && e.target.validity.valid) onSelectDate?.(e.target.value);
               }}
               style={{
                 padding: "8px 14px",
@@ -922,7 +966,8 @@ export default function MasterMarriageReportPanel({
           </div>
 
           <p style={{ fontSize: 13, color: "#4A4238", lineHeight: 1.8, marginBottom: 16 }}>
-            श्री के.एन. राव (Bharatiya Vidya Bhavan) के 218 कुंडलियों के शोध के अनुसार, विवाह का समय निर्धारण <strong>बृहस्पति (गुरु)</strong> और <strong>शनि</strong> के दोहरे गोचर (Double Transit - P4) से सुनिश्चित होता है—जब दोनों ग्रह वर या कन्या के लग्न, लग्नेश, सप्तम भाव अथवा सप्तमेश से संबंध (PAC) बनाते हैं।
+            दोनों कुंडलियों के लिए पहली कुंडली के समय क्षेत्र में दोपहर 12 बजे का गोचर लिया गया है।
+            चुनी हुई तारीख पर स्थानीय दोपहर के प्रत्यक्ष नियम · {timingAndMuhurat.directCounts.join("/8 और ")}/8। स्कोर मासिक गणना की दैनिक पद्धति से बना है। विस्तारित गोचर, पुराने संकेत और O1 अलग दिखाए गए हैं।
           </p>
 
           {/* Timing Parameters Comparison Card */}
@@ -932,15 +977,20 @@ export default function MasterMarriageReportPanel({
                 परीक्षण तिथि: {timingAndMuhurat.targetWeddingDate}
               </span>
               <span style={{ fontSize: 11, fontWeight: 700, background: timingAndMuhurat.isDoubleTransitActive ? "rgba(16,185,129,0.15)" : "rgba(184,134,11,0.15)", color: timingAndMuhurat.isDoubleTransitActive ? "#059669" : "#B8860B", padding: "3px 10px", borderRadius: 6 }}>
-                {timingAndMuhurat.isDoubleTransitActive ? "डबल गोचर परिपक्व (Auspicious Window)" : "सामान्य कालखंड (Remedies Applicable)"}
+                {timingAndMuhurat.isDoubleTransitActive ? "दोनों में P4" : "संयुक्त P4 अपुष्ट"}
               </span>
             </div>
             <div style={{ display: "grid", gap: 8, fontSize: 12, color: "#1A1A1A", lineHeight: 1.7 }}>
               <div>• <strong>P4 (डबल गोचर स्थिति):</strong> {timingAndMuhurat.timingVerdict}</div>
               <div>• <strong>O1 (चंद्र गोचर भूमिका):</strong> {timingAndMuhurat.moonTransitRoleO1}</div>
-              <div>• <strong>P5 (पिया मिलन & लग्नेश-सप्तमेश):</strong> चयनित तिथि पर लग्नेश एवं सप्तमेश के गोचर संबंध का परीक्षण सक्रिय है।</div>
-              <div>• <strong>दशा-गोचर समन्वय:</strong> यदि महादशा/अंतर्दशा 2, 7, 11 भावों को सक्रिय कर रही हो, तो यह तिथि विवाह हेतु अत्यंत अनुकूल सिद्ध होगी।</div>
             </div>
+          </div>
+
+          <div style={{ display: "grid", gap: 12, marginBottom: 16, gridTemplateColumns: "minmax(0, 1fr)" }}>
+            {timingAndMuhurat.partnerEvidence.map((data, i) => (
+              <TimingEvidencePanel key={[i, couple.partner1.name, couple.partner2.name, couple.partner1.dob, couple.partner2.dob, data.date].join("|")} data={data}
+                partner={i === 0 ? couple.partner1.name : couple.partner2.name} />
+            ))}
           </div>
 
           {/* Conditional Dashas Box */}
@@ -972,31 +1022,31 @@ export default function MasterMarriageReportPanel({
             जीवनसाथी की दिशा (Geographic Direction) एवं D1 ➔ D9 क्रॉस-मैपिंग
           </h2>
 
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 14, marginBottom: 14 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))", gap: 14, marginBottom: 14 }}>
             <div style={{ background: "#FAF7F2", border: "1px solid rgba(184,134,11,0.2)", borderRadius: 12, padding: "14px 16px" }}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: "#B8860B", marginBottom: 4 }}>वर ({couple.partner1.name}) जीवनसाथी दिशा</div>
+              <div style={{ fontSize: 11, fontWeight: 700, color: "#B8860B", marginBottom: 4 }}>{couple.partner1.name} जीवनसाथी दिशा</div>
               <div style={{ fontSize: 16, fontWeight: 800, color: "#1A1A1A", marginBottom: 4 }}>
                 {separativeAndDirections.directionPartner1Seeking}
               </div>
               <div style={{ fontSize: 12, color: "#4A4238", lineHeight: 1.6 }}>
-                सप्तमेश व शुक्र की स्थिति पूर्व अथवा ईशान कोण से जीवनसाथी की प्राप्ति दर्शाती है।
+                शुक्र की राशि से सप्तम बिंदु के आधार पर <strong>{separativeAndDirections.directionPartner1Seeking}</strong> दिशा से जीवनसाथी का संयोग प्रमुख है।
               </div>
             </div>
 
             <div style={{ background: "#FAF7F2", border: "1px solid rgba(232,121,249,0.3)", borderRadius: 12, padding: "14px 16px" }}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: "#a855f7", marginBottom: 4 }}>कन्या ({couple.partner2.name}) जीवनसाथी दिशा</div>
+              <div style={{ fontSize: 11, fontWeight: 700, color: "#a855f7", marginBottom: 4 }}>{couple.partner2.name} जीवनसाथी दिशा</div>
               <div style={{ fontSize: 16, fontWeight: 800, color: "#1A1A1A", marginBottom: 4 }}>
                 {separativeAndDirections.directionPartner2Seeking}
               </div>
               <div style={{ fontSize: 12, color: "#4A4238", lineHeight: 1.6 }}>
-                सप्तम भाव व मंगल की स्थिति उत्तर/दक्षिण धुरी का सामंजस्य दर्शाती है।
+                {separativeAndDirections.geographicAlignment}
               </div>
             </div>
 
             <div style={{ background: "#FAF7F2", border: "1px solid rgba(16,185,129,0.25)", borderRadius: 12, padding: "14px 16px" }}>
               <div style={{ fontSize: 11, fontWeight: 800, color: "#059669", marginBottom: 4 }}>संतान व उर्वरता स्थिति</div>
               <div style={{ fontSize: 16, fontWeight: 800, color: "#059669", marginBottom: 4 }}>
-                उर्वर राशियां (Fertile Alignment)
+                राशि उर्वरता एवं पृथकता परीक्षण
               </div>
               <div style={{ fontSize: 12, color: "#4A4238", lineHeight: 1.6 }}>
                 {separativeAndDirections.barrenSignAlert}
@@ -1017,10 +1067,10 @@ export default function MasterMarriageReportPanel({
           </h2>
 
           <p style={{ fontSize: 13, color: "#4A4238", lineHeight: 1.8, marginBottom: 16 }}>
-            ये उपाय किसी भारी दोष के निवारण हेतु नहीं, बल्कि इस अमृत मिलान की ऊर्जा को सदैव सकारात्मक, समृद्ध और प्रेमपूर्ण बनाए रखने के लिए हैं:
+            ये उपाय इस मिलान ({ashtakoot.tierTitleHindi}) की वैवाहिक ऊर्जा को सकारात्मक, संतुलित और सौहार्दपूर्ण बनाए रखने के लिए अनुशंसित हैं:
           </p>
 
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 14 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))", gap: 14 }}>
             {practicalRemedies.map((rem, idx) => (
               <div
                 key={idx}

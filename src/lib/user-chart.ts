@@ -52,7 +52,7 @@ export const EMPTY_BIRTH: BirthDetails = {
 };
 
 export function buildChart(birth: BirthDetails): ChartData {
-  return calculateChart(
+  const chart = calculateChart(
     birth.name,
     birth.dob,
     birth.tob,
@@ -61,6 +61,7 @@ export function buildChart(birth: BirthDetails): ChartData {
     birth.lon ?? undefined,
     birth.tz ?? undefined
   );
+  return birth.gender ? { ...chart, gender: birth.gender } : chart;
 }
 
 function isStoredChart(value: unknown): value is ChartData {
@@ -80,6 +81,7 @@ export function getBirthFromChart(chart: ChartData): BirthDetails {
     dob: chart.dob,
     tob: chart.tob,
     city: chart.city,
+    gender: chart.gender,
     lat: chart.lat,
     lon: chart.lon,
     tz: chart.tz,
@@ -122,6 +124,7 @@ export function getProfileBirth(profile: Record<string, unknown> | null): BirthD
     dob,
     tob,
     city,
+    gender: typeof profile.gender === "string" ? profile.gender : undefined,
     lat: typeof profile.lat === "number" ? profile.lat : null,
     lon: typeof profile.lon === "number" ? profile.lon : null,
     tz: typeof tzNumber === "number" && Number.isFinite(tzNumber) ? tzNumber : null,
@@ -144,6 +147,7 @@ function getChartRowBirth(row: Record<string, unknown> | null): BirthDetails | n
     dob,
     tob,
     city,
+    gender: typeof row.gender === "string" ? row.gender : undefined,
     lat: typeof row.lat === "number" ? row.lat : null,
     lon: typeof row.lon === "number" ? row.lon : null,
     tz: typeof tzNumber === "number" && Number.isFinite(tzNumber) ? tzNumber : null,
@@ -171,6 +175,7 @@ function getSavedChartRowBirth(row: Record<string, unknown> | null): BirthDetail
     dob,
     tob,
     city,
+    gender: typeof row.gender === "string" ? row.gender : undefined,
     lat: typeof latNumber === "number" && Number.isFinite(latNumber) ? latNumber : null,
     lon: typeof lonNumber === "number" && Number.isFinite(lonNumber) ? lonNumber : null,
     tz: typeof tzNumber === "number" && Number.isFinite(tzNumber) ? tzNumber : null,
@@ -195,6 +200,7 @@ function getLegacyChartRowBirth(row: Record<string, unknown> | null): BirthDetai
     dob,
     tob,
     city,
+    gender: typeof row.gender === "string" ? row.gender : undefined,
     lat: typeof latitude === "number" ? latitude : null,
     lon: typeof longitude === "number" ? longitude : null,
     tz: typeof tzNumber === "number" && Number.isFinite(tzNumber) ? tzNumber : null,
@@ -365,13 +371,13 @@ export async function loadSavedChart(chartId: string): Promise<ChartData | null>
     if (savedChartId(chartId)) {
       const { data, error } = await supabase
         .from("saved_charts")
-        .select("chart_payload,name,birth_date,birth_time,birth_place,latitude,longitude")
+        .select("chart_payload,name,birth_date,birth_time,birth_place,latitude,longitude,gender")
         .eq("id", stripSavedChartId(chartId))
         .eq("user_id", user.id)
         .maybeSingle();
 
       if (error || !data) return null;
-      if (data.chart_payload && isStoredChart(data.chart_payload)) return reviveChartDates(data.chart_payload);
+      if (data.chart_payload && isStoredChart(data.chart_payload)) return reviveChartDates({ ...data.chart_payload, gender: data.gender ?? data.chart_payload.gender });
       const birth = getSavedChartRowBirth(data);
       return birth ? buildChart(birth) : null;
     }
@@ -713,15 +719,7 @@ export async function updateSavedChart(
   input: UpdateChartInput
 ): Promise<{ ok: boolean; chart?: ChartData; error?: string }> {
   try {
-    const newChart = calculateChart(
-      input.name,
-      input.dob,
-      input.tob,
-      input.city,
-      input.lat ?? undefined,
-      input.lon ?? undefined,
-      input.tz ?? undefined
-    );
+    const newChart = buildChart({ ...input, gender: input.gender ?? undefined });
 
     const supabase = createClient();
     const { data: { user } } = await supabase.auth.getUser();

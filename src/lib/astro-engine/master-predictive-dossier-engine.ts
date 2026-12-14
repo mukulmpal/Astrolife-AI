@@ -500,7 +500,7 @@ export function generateMasterPredictiveDossier(chart: ChartData): MasterPredict
   // ══════════════════════════════════════════════════════════════════════════
   let marriageScan;
   try {
-    marriageScan = scanMarriageWindows(chart);
+    marriageScan = scanMarriageWindows(chart, undefined, new Date(), 24);
   } catch {
     marriageScan = null;
   }
@@ -511,11 +511,11 @@ export function generateMasterPredictiveDossier(chart: ChartData): MasterPredict
     titleHindi: "विवाह एवं वैवाहिक जीवन विश्लेषण",
     titleEnglish: "Marriage Timing, Spouse Persona & Relationship Dynamics",
     badge: "Pillar 11 · दांपत्य",
-    summary: `सप्तम भाव, दाराकारक और उपपद लग्न के आधार पर विवाह का स्वरूप और समय। सर्वश्रेष्ठ विवाह विंडो: ${marriageScan?.bestWindow?.month || "2027-2028"}।`,
+    summary: `सप्तम भाव, दाराकारक और उपपद लग्न के आधार पर विवाह का स्वरूप और समय। संभावित विवाह महीना (अनुमान): ${marriageScan?.monthly.ranked[0]?.month ?? "पर्याप्त संकेत नहीं"}।`,
     highlights: [
       { label: "दाराकारक (DK)", value: jaimini?.dkAnalysis?.dkPlanet || "—", note: jaimini?.dkAnalysis?.spousePersona || "जीवनसाथी का व्यक्तित्व" },
       { label: "विवाह का स्वरूप", value: "लव-कम-अरेंज्ड (पारिवारिक सहमति से प्रेम)", note: "परिपक्व और गरिमापूर्ण संबंध" },
-      { label: "सर्वश्रेष्ठ विवाह कालखंड", value: marriageScan?.bestWindow?.month || "2027 – 2028", note: "डबल ट्रांजिट व दशा अनुकूलता" },
+      { label: "संभावित विवाह महीना", value: marriageScan?.monthly.ranked[0]?.month ?? "पर्याप्त संकेत नहीं", note: "पूरे महीने के संकेतों पर आधारित अनुमान" },
       { label: "वैवाहिक स्थायित्व", value: "अत्यंत स्थिर व सुदृढ़", note: "2nd from UL सुरक्षित" },
     ],
     narrativeParagraphs: [
@@ -885,7 +885,7 @@ export function renderDossierHtml(dossier: MasterPredictiveDossier): string {
           .map((row) => `<tr>${row.map((c) => `<td>${c}</td>`).join("")}</tr>`)
           .join("");
         tableHtml = `
-        <div class="dossier-table-container">
+        <div class="dossier-table-container" style="max-width:100%;overflow-x:auto">
           <table class="dossier-table">
             <thead><tr>${ths}</tr></thead>
             <tbody>${trs}</tbody>
@@ -935,7 +935,7 @@ export function renderDossierHtml(dossier: MasterPredictiveDossier): string {
     .join("\n");
 
   return `
-  <div class="master-predictive-dossier-root">
+  <div class="master-predictive-dossier-root" style="min-width:0;overflow-wrap:anywhere">
     <header class="dossier-hero-header">
       <div class="hero-crown">✦ ASTROLIFE 20-PILLAR PREDICTIVE SAMHITA ✦</div>
       <h1 class="hero-native-name">${dossier.nativeName} — महा-कुंडली विश्लेषण</h1>

@@ -19,18 +19,24 @@ type Props = {
   label?: string;
   value?: CitySearchResult | null;
   onChange: (city: CitySearchResult | null) => void;
+  onQueryChange?: (query: string) => void;
+  initialQuery?: string;
   placeholder?: string;
   country?: string;
+  hideSelectedDetails?: boolean;
 };
 
 export default function CityAutocomplete({
   label = "Birth Place",
   value,
   onChange,
+  onQueryChange,
+  initialQuery = "",
   placeholder = "Search city, e.g. Delhi, Mumbai, London",
   country,
+  hideSelectedDetails = false,
 }: Props) {
-  const [query, setQuery] = useState(value?.displayName ?? "");
+  const [query, setQuery] = useState(value?.displayName ?? initialQuery);
   const [results, setResults] = useState<CitySearchResult[]>([]);
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
@@ -101,6 +107,7 @@ export default function CityAutocomplete({
 
   function selectCity(city: CitySearchResult) {
     onChange(city);
+    onQueryChange?.(city.displayName);
     setQuery(city.displayName);
     setOpen(false);
   }
@@ -116,6 +123,7 @@ export default function CityAutocomplete({
         onChange={(event) => {
           const nextValue = event.target.value;
           setQuery(nextValue);
+          onQueryChange?.(nextValue);
           setOpen(true);
           if (nextValue.trim().length < 2) {
             setResults([]);
@@ -163,7 +171,7 @@ export default function CityAutocomplete({
         </div>
       )}
 
-      {value && (
+      {value && !hideSelectedDetails && (
         <div className="mt-3 rounded-2xl border border-[rgba(184,134,11,0.2)] bg-[#FAF5EB] p-3 text-xs text-[#6B635B]">
           <div>
             Selected: <span className="font-semibold text-[#B8860B]">{value.displayName}</span>

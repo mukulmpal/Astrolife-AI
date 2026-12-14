@@ -45,6 +45,27 @@ function validateMarriageTimingBody(value: unknown): ValidationResult<Partial<Ma
   if (!isRecord(value)) return fail("Marriage timing payload must be an object.");
   const issues: string[] = [];
   if (!isRecord(value.knRaoTiming)) issues.push("knRaoTiming is required.");
+  else {
+    const timing = value.knRaoTiming;
+    if (timing.gender !== undefined && timing.gender !== "male" && timing.gender !== "female") {
+      issues.push("Invalid timing gender.");
+    }
+    const delay = timing.delay;
+    const validList = (list: unknown) => Array.isArray(list) && list.length <= 20 &&
+      list.every(text => typeof text === "string" && text.length <= 300);
+    if (delay !== undefined && (!isRecord(delay) ||
+      !["active", "clear", "mitigated"].includes(String(delay.status)) ||
+      !validList(delay.factors) || !validList(delay.mitigations))) issues.push("Invalid delay indicators.");
+    const pd = timing.pratyantardasha;
+    if (pd !== undefined && (!isRecord(pd) || typeof pd.lord !== "string" ||
+      typeof pd.start !== "string" || typeof pd.end !== "string" || !(Date.parse(pd.start) < Date.parse(pd.end)) ||
+      typeof pd.d9House !== "number" || !Number.isInteger(pd.d9House) || pd.d9House < 1 || pd.d9House > 12)) {
+      issues.push("Invalid Pratyantardasha.");
+    }
+    if (timing.planetsInSeventh !== undefined && !Array.isArray(timing.planetsInSeventh)) {
+      issues.push("Invalid seventh house occupants.");
+    }
+  }
   if (value.outputFormat !== undefined && !OUTPUT_FORMATS.includes(value.outputFormat as typeof OUTPUT_FORMATS[number])) {
     issues.push("Invalid outputFormat.");
   }

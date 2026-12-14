@@ -1,19 +1,26 @@
 "use client";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
+import TimingEvidencePanel from "./TimingEvidencePanel";
+import { buildTimingEvidence } from "@/lib/astro-engine/marriage-evidence";
 import { useState, useEffect, useMemo } from "react";
 import {
+  ianaToUtcOffset,
   listSavedCharts,
   loadSavedChart,
   type SavedChartSummary,
   useUserChart,
 } from "@/lib/user-chart";
 import { calculateChart, type ChartData } from "@/lib/astro-engine/calculations";
-import { calculateMilan, type MilanResult } from "@/lib/astro-engine/kundali-milan";
+import { getMilanMoon, calculateMilanPair } from "@/lib/astro-engine/kundali-milan";
 import CityAutocomplete, { type CitySearchResult } from "@/components/location/CityAutocomplete";
-import { buildJaiminiChart } from "@/lib/astro-engine/jaimini";
+import { calculateDivisional } from "@/lib/astro-engine/divisional";
+import type { ShodashvargaMarriageWisdom } from "@/lib/astro-engine/marriage-intelligence-v2";
+import { navamshaIndex, resolveMarriageGender } from "@/lib/astro-engine/marriage-inputs";
 import { buildMangalDoshaInsight, type MangalDoshaInsight } from "@/lib/astro-engine/mangal-dosha-adapter";
-import { scanMarriageWindows, type MarriageWindowScanResult, type MonthlyMarriageWindow } from "@/lib/astro-engine/marriage-window-scanner";
+import { rankMarriageMonths } from "@/lib/astro-engine/marriage-months";
+import { MarriageMonthPanel } from "./MarriageMonthPanel";
+import { scanMarriageWindowsAsync, createMarriageTimingBuilder, type MarriageWindowScanResult } from "@/lib/astro-engine/marriage-window-scanner";
 
 // ── Constants ─────────────────────────────────────────────────
 const SIGNS = [
@@ -26,39 +33,11 @@ const SIGN_LORDS: Record<string, string> = {
   Sagittarius:"Jupiter", Capricorn:"Saturn", Aquarius:"Saturn", Pisces:"Jupiter",
 };
 
-function houseFrom(base: string, target: string): number {
-  const b = SIGNS.indexOf(base), t = SIGNS.indexOf(target);
-  if (b < 0 || t < 0) return 1;
-  return ((t - b + 12) % 12) + 1;
-}
-
-function getD9LagnaNum(lon: number): number {
-  return Math.floor((lon % 360) / (360 / 108)) % 12;
-}
-
-function currentDT(tz: number) {
-  const now = new Date();
-  const shifted = new Date(now.getTime() + tz * 3600000);
-  const p = (n: number) => String(n).padStart(2, "0");
-  return {
-    date: `${shifted.getUTCFullYear()}-${p(shifted.getUTCMonth() + 1)}-${p(shifted.getUTCDate())}`,
-    time: `${p(shifted.getUTCHours())}:${p(shifted.getUTCMinutes())}`,
-  };
-}
-
 function scoreColor(s: number) {
   if (s >= 75) return "#22c55e";   // 6+/8
   if (s >= 63) return "#c8a030";   // 5/8
   if (s >= 50) return "#f97316";   // 4/8
   if (s >= 38) return "#60a5fa";   // 3/8
-  return "#6B635B";
-}
-
-function verdictColor(v: string) {
-  if (v === "very_strong") return "#22c55e";
-  if (v === "strong")      return "#c8a030";
-  if (v === "moderate")    return "#f97316";
-  if (v === "possible")    return "#60a5fa";
   return "#6B635B";
 }
 
@@ -70,22 +49,6 @@ function strengthDisplay(label: string) {
   return "Weak (<3/8)";
 }
 
-function commitmentUseCase(w: MonthlyMarriageWindow): string {
-  if (w.adjustedScore >= 75) return "Best for formal family discussion, engagement planning or final commitment review.";
-  if (w.adjustedScore >= 63) return "Best for serious proposal talks, compatibility review and practical family alignment.";
-  if (w.adjustedScore >= 50) return "Best for observation, conversations and clearing practical doubts before commitment.";
-  return "Use as a low-pressure month; avoid forcing decisions only because timing looks active.";
-}
-
-function commitmentCaution(w: MonthlyMarriageWindow): string {
-  const cautions: string[] = [];
-  if (w.antardashaChanged) cautions.push("Antardasha changes this month, so decisions may need extra emotional patience.");
-  if (w.jupiterSignChanged) cautions.push("Jupiter changes sign, so the relationship support pattern is shifting.");
-  if (w.activeParameterCount < 4) cautions.push("Core timing parameters are below strong threshold.");
-  if (w.bonusActiveCount > 0) cautions.push("Advanced observations support the window, but they are secondary to core promise.");
-  return cautions.join(" ") || "No major timing caution detected; still combine with compatibility and real-life readiness.";
-}
-
 type PartnerReadiness = {
   score: number;
   adjustment: number;
@@ -95,13 +58,13 @@ type PartnerReadiness = {
 };
 
 function partnerReadinessFromChart(chart: ChartData | null): PartnerReadiness | null {
-  if (!chart) return null;
+  if (!chart || !Number.isFinite(chart.lagnaLon) || !SIGNS.includes(chart.lagnaRashi)) return null;
 
-  const seventhSign = SIGNS[(chart.lagnaNum + 6) % 12] ?? "Libra";
-  const seventhLord = SIGN_LORDS[seventhSign] ?? "Venus";
+  const seventhSign = SIGNS[(SIGNS.indexOf(chart.lagnaRashi) + 6) % 12];
+  const seventhLord = SIGN_LORDS[seventhSign];
   const md = chart.dashas.find((entry) => entry.active)?.planet;
   const ad = chart.antardasha.find((entry) => entry.active)?.planet;
-  const d9LagnaNum = getD9LagnaNum(chart.lagnaLon);
+  const d9LagnaNum = navamshaIndex(chart.lagnaLon);
   const relationshipPlanets = ["Venus", "Jupiter", "Moon", seventhLord];
   const supportiveHouses = new Set([1, 4, 5, 7, 9, 10, 11]);
   const sensitiveHouses = new Set([6, 8, 12]);
@@ -134,7 +97,8 @@ function partnerReadinessFromChart(chart: ChartData | null): PartnerReadiness | 
   for (const planet of relationshipPlanets) {
     const data = chart.planets[planet];
     if (!data) continue;
-    const d9SignNum = Math.floor((data.lon % 360) / (360 / 108)) % 12;
+    if (!Number.isFinite(data.lon)) continue;
+    const d9SignNum = navamshaIndex(data.lon);
     const d9House = ((d9SignNum - d9LagnaNum + 12) % 12) + 1;
     if ([1, 5, 7, 9, 10, 11].includes(d9House)) {
       score += 3;
@@ -165,16 +129,6 @@ function partnerReadinessFromChart(chart: ChartData | null): PartnerReadiness | 
     signals: signals.slice(0, 5),
     cautions: cautions.slice(0, 4),
   };
-}
-
-function partnerFusionAdjustment(milan: MilanResult | null, readiness: PartnerReadiness | null = null) {
-  const readinessAdjustment = readiness?.adjustment ?? 0;
-  if (!milan) return 0;
-  if (milan.percentage >= 80) return 8 + readinessAdjustment;
-  if (milan.percentage >= 70) return 5 + readinessAdjustment;
-  if (milan.percentage >= 58) return 2 + readinessAdjustment;
-  if (milan.percentage >= 45) return -4 + readinessAdjustment;
-  return -10 + readinessAdjustment;
 }
 
 function clampScore(value: number) {
@@ -240,55 +194,6 @@ function mangalTimingAdjustment(insight: MangalDoshaInsight | null) {
   };
 }
 
-function partnerFusedScore(
-  w: MonthlyMarriageWindow,
-  milan: MilanResult | null,
-  readiness: PartnerReadiness | null = null,
-  marsAdjustment = 0,
-) {
-  return clampScore(w.adjustedScore + partnerFusionAdjustment(milan, readiness) + marsAdjustment);
-}
-
-function partnerFusionNote(milan: MilanResult | null, readiness: PartnerReadiness | null = null) {
-  if (!milan) return "Add partner chart to convert this from individual timing into partner-fusion timing.";
-  const readinessText = readiness ? ` Partner readiness: ${readiness.status} (${readiness.score}/100).` : "";
-  if (milan.percentage >= 80) return `Partner compatibility strongly supports this timing window.${readinessText}`;
-  if (milan.percentage >= 70) return `Partner compatibility adds useful support to this timing window.${readinessText}`;
-  if (milan.percentage >= 58) return `Partner compatibility is workable; use practical family alignment before final decisions.${readinessText}`;
-  if (milan.percentage >= 45) return `Partner compatibility is mixed; treat high timing months as discussion windows, not automatic commitment months.${readinessText}`;
-  return `Partner compatibility is sensitive; use timing only for clarity, counselling and careful review.${readinessText}`;
-}
-
-function moonMilanIndices(chart: ChartData) {
-  const moon = chart.planets.Moon;
-  if (!moon) return { nakIdx: 0, rashiIdx: 0 };
-  return {
-    nakIdx: Math.floor((moon.lon % 360) / (360 / 27)) % 27,
-    rashiIdx: Math.floor((moon.lon % 360) / 30) % 12,
-  };
-}
-
-function commitmentBreakdown(w: MonthlyMarriageWindow, milan: MilanResult | null) {
-  const dashaParams = w.parameters.filter(p => /dasha|mahadasha|antardasha/i.test(p.name));
-  const transitParams = w.parameters.filter(p => /transit|jupiter|saturn|venus/i.test(p.name));
-  const divisionalParams = w.parameters.filter(p => /d9|navamsha|jaimini|darakaraka|upapada|saham|seventh/i.test(p.name));
-  const average = (items: typeof w.parameters) => items.length
-    ? Math.round(items.reduce((sum, item) => sum + item.score, 0) / items.length)
-    : 0;
-  return [
-    { label: "Dasha", value: average(dashaParams), note: dashaParams.filter(p => p.isActive).length, placeholder: false },
-    { label: "Transit", value: average(transitParams), note: transitParams.filter(p => p.isActive).length, placeholder: false },
-    { label: "D9 / Promise", value: average(divisionalParams), note: divisionalParams.filter(p => p.isActive).length, placeholder: false },
-    {
-      label: "Compatibility",
-      value: milan?.percentage ?? 0,
-      note: milan?.totalScore ?? 0,
-      placeholder: !milan,
-    },
-  ];
-}
-
-// ── Score Ring ────────────────────────────────────────────────
 function ScoreRing({ score, size = 88 }: { score: number; size?: number }) {
   const r = size * 0.41, circ = 2 * Math.PI * r;
   const color = scoreColor(score);
@@ -310,16 +215,6 @@ function ScoreRing({ score, size = 88 }: { score: number; size?: number }) {
   );
 }
 
-// ── Mini Score Bar ────────────────────────────────────────────
-function ScoreBar({ score, color }: { score: number; color: string }) {
-  return (
-    <div style={{ flex:1, height:6, background:"#FFFFFF", borderRadius:3, overflow:"hidden" }}>
-      <div style={{ width:`${score}%`, height:"100%", background:color, borderRadius:3,
-        transition:"width 0.8s ease" }} />
-    </div>
-  );
-}
-
 // ── Types ─────────────────────────────────────────────────────
 type TabKey = "overview" | "windows" | "narrative" | "report";
 
@@ -328,23 +223,57 @@ interface AnalysisResult {
   userFacingNarrative: string;
   formats: { dashboardCard: any; pdfSection: any };
   overallIntegration?: any;
+  shodashvargaWisdom?: ShodashvargaMarriageWisdom[];
 }
 
 // ── Main Component ─────────────────────────────────────────────
 export function MarriageTimingAnalyzer() {
-  const { chart, hasUserChart } = useUserChart();
-  const [loading, setLoading]       = useState(false);
-  const [scanning, setScanning]     = useState(false);
-  const [error, setError]           = useState("");
-  const [result, setResult]         = useState<AnalysisResult | null>(null);
-  const [scanResult, setScanResult] = useState<MarriageWindowScanResult | null>(null);
-  const [activeTab, setActiveTab]   = useState<TabKey>("overview");
+  const { chart, hasUserChart, birth } = useUserChart();
+  const divs = useMemo(() => {
+    if (!hasUserChart) return [];
+    try {
+      return calculateDivisional(chart.planets, chart.lagnaNum, chart.lagnaLon)
+        .filter(d => ["D1", "D9"].includes(d.key) && d.planets.length >= 9);
+    } catch {
+      return [];
+    }
+  }, [chart, hasUserChart]);
+  const gender = resolveMarriageGender(chart?.gender ?? birth.gender);
+  const [refresh, setRefresh] = useState<{ chart: ChartData; asOf: Date; live: boolean } | null>(null);
+  const retry = () => setRefresh(refresh?.chart === chart && !refresh.live
+    ? { ...refresh } : { chart, asOf: new Date(), live: true });
+  const snapshot = useMemo(() => {
+    if (!chart || !hasUserChart) return null;
+    try {
+      const asOf = refresh?.chart === chart ? refresh.asOf : new Date();
+      const build = createMarriageTimingBuilder(chart, gender ?? null);
+      return { input: build(asOf), asOf, build, live: refresh?.chart !== chart || refresh.live };
+    } catch {
+      return null;
+    }
+  }, [chart, hasUserChart, gender, refresh]);
+  const params = snapshot?.input;
+
+  const [analysis, setAnalysis] = useState<{ snapshot: typeof snapshot; report?: AnalysisResult; error?: string }>();
+  const [scan, setScan] = useState<{ snapshot: typeof snapshot; report?: MarriageWindowScanResult; error?: string }>();
+  const [partnerError, setError] = useState("");
+  const loading = analysis?.snapshot !== snapshot;
+  const scanning = scan?.snapshot !== snapshot;
+  const result = loading ? null : analysis?.report;
+  const evidence = useMemo(() => {
+    if (!snapshot || !result?.backendJson?.parameters) return null;
+    return buildTimingEvidence(snapshot.build, result.backendJson.parameters, snapshot.asOf, chart.tz);
+  }, [snapshot, result, chart]);
+  const scanResult = scanning ? null : scan?.report;
+  const error = partnerError || (!loading && analysis?.error) || (!scanning && scan?.error);
+  const [activeTab, setActiveTab]   = useState<TabKey>("windows");
   const [partnerChart, setPartnerChart] = useState<ChartData | null>(null);
   const [partnerForm, setPartnerForm] = useState({
     name: "",
     dob: "",
     tob: "",
     city: "",
+    gender: "" as "" | "male" | "female",
     lat: null as number | null,
     lon: null as number | null,
     tz: null as number | null,
@@ -359,15 +288,12 @@ export function MarriageTimingAnalyzer() {
 
   const partnerMilan = useMemo(() => {
     if (!chart || !hasUserChart || !partnerChart) return null;
-    const self = moonMilanIndices(chart);
-    const partner = moonMilanIndices(partnerChart);
-    return calculateMilan(
-      chart.name,
-      self.nakIdx,
-      self.rashiIdx,
-      partnerChart.name,
-      partner.nakIdx,
-      partner.rashiIdx,
+    const self = getMilanMoon(chart.planets.Moon?.lon);
+    const partner = getMilanMoon(partnerChart.planets.Moon?.lon);
+    if (!self || !partner) return null;
+    return calculateMilanPair(
+      { name: chart.name, gender: chart.gender, ...self },
+      { name: partnerChart.name, gender: partnerChart.gender, ...partner },
     );
   }, [chart, hasUserChart, partnerChart]);
 
@@ -382,37 +308,55 @@ export function MarriageTimingAnalyzer() {
   }, [chart, hasUserChart]);
   const mangalTiming = useMemo(() => mangalTimingAdjustment(mangalInsight), [mangalInsight]);
 
-  const fusedWindows = useMemo(() => {
-    if (!scanResult) return [];
-    return scanResult.windows
-      .map((window) => ({
-        window,
-        fusedScore: partnerFusedScore(window, partnerMilan, partnerReadiness, mangalTiming.adjustment),
-        compatibilityDelta: partnerFusionAdjustment(partnerMilan, partnerReadiness),
-        marsDelta: mangalTiming.adjustment,
-      }))
-      .sort((a, b) => b.fusedScore - a.fusedScore);
-  }, [mangalTiming.adjustment, partnerMilan, partnerReadiness, scanResult]);
-
-  const bestFusionWindow = fusedWindows[0];
-  const highlightedFusionWindow = bestFusionWindow
-    ?? (scanResult?.bestWindow
-      ? { window: scanResult.bestWindow, fusedScore: clampScore(scanResult.bestWindow.score + mangalTiming.adjustment), compatibilityDelta: 0, marsDelta: mangalTiming.adjustment }
-      : null);
+  const [partnerRule, setPartnerRule] = useState<{ chart: ChartData; value: string }>();
+  const partnerGender = resolveMarriageGender(partnerRule?.chart === partnerChart ? partnerRule.value : partnerChart?.gender);
+  const [joint, setJoint] = useState<{ gender?: string; chart: ChartData; base: MarriageWindowScanResult;
+    months?: ReturnType<typeof rankMarriageMonths> }>();
+  useEffect(() => {
+    if (!partnerChart || !scanResult || !snapshot) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const timer = setTimeout(async () => {
+      try {
+        const partner = await scanMarriageWindowsAsync(partnerChart, partnerGender ?? null, snapshot.asOf, signal, 12);
+        if (!signal.aborted) setJoint({ gender: partnerGender, chart: partnerChart, base: scanResult,
+          months: rankMarriageMonths(scanResult.monthSamples, partner.monthSamples) });
+      } catch {
+        if (!signal.aborted) setJoint({ gender: partnerGender, chart: partnerChart, base: scanResult });
+      }
+    }, 0);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [partnerChart, partnerGender, scanResult, snapshot]);
+  const currentJoint = joint && joint.gender === partnerGender && joint.chart === partnerChart && joint.base === scanResult ? joint : undefined;
+  const outlook = partnerChart ? currentJoint?.months : scanResult?.monthly;
+  const monthPanel = outlook ? <MarriageMonthPanel outlook={outlook} couple={!!partnerChart} missingP6={!gender || (!!partnerChart && !partnerGender)} />
+    : <p>{currentJoint ? "Partner scan unavailable. Check the partner chart." : "Comparing both charts…"}</p>;
 
   const applyPartnerFromForm = () => {
-    if (!partnerForm.name || !partnerForm.dob || !partnerForm.tob || !partnerForm.city) return;
-    setPartnerChart(
-      calculateChart(
-        partnerForm.name,
-        partnerForm.dob,
-        partnerForm.tob,
-        partnerForm.city,
-        partnerForm.lat ?? undefined,
-        partnerForm.lon ?? undefined,
-        partnerForm.tz ?? undefined,
-      ),
-    );
+    if (!partnerForm.name || !partnerForm.dob || !partnerForm.tob || !partnerForm.city) {
+      setError("Please fill partner name, birth date, birth time, and birth city.");
+      return;
+    }
+    try {
+      setError("");
+      setPartnerChart(
+        calculateChart(
+          partnerForm.name,
+          partnerForm.dob,
+          partnerForm.tob,
+          partnerForm.city,
+          partnerForm.lat ?? undefined,
+          partnerForm.lon ?? undefined,
+          partnerForm.tz ?? undefined,
+        ),
+      );
+    } catch (e) {
+      setError(
+        e instanceof Error
+          ? e.message
+          : "Could not calculate partner chart. Please select a city from the dropdown.",
+      );
+    }
   };
 
   const applyPartnerFromSaved = async (chartId: string) => {
@@ -421,291 +365,38 @@ export function MarriageTimingAnalyzer() {
     if (loaded) setPartnerChart(loaded);
   };
 
-  // ── Extract ALL params from chart ───────────────────────────
-  const params = useMemo(() => {
-    if (!chart || !hasUserChart) return null;
-
-    // Dasha
-    const mahadasha  = chart.dashas.find((d: any) => d.active)?.planet ?? "Venus";
-    const antardasha = chart.antardasha.find((d: any) => d.active)?.planet ?? "Saturn";
-
-    // D1 natal
-    const lagnaSign    = chart.lagnaRashi;
-    const lagnaLord    = SIGN_LORDS[lagnaSign] ?? "Mars";
-    const h7Sign       = chart.houseCusps.find((h: any) => h.house === 7)?.sign ?? "Libra";
-    const d1SeventhLord= SIGN_LORDS[h7Sign] ?? "Venus";
-
-    // D9 computed
-    const d9LagnaNum   = getD9LagnaNum(chart.lagnaLon);
-    const d9LagnaSign  = SIGNS[d9LagnaNum] ?? "Aries";
-    const d9SeventhNum = (d9LagnaNum + 6) % 12;
-    const d9SeventhSign= SIGNS[d9SeventhNum] ?? "Libra";
-    const d9SeventhLord= SIGN_LORDS[d9SeventhSign] ?? "Venus";
-
-    // D9 planet positions via navamsha property
-    const venusD9Sign   = chart.planets.Venus?.navamsha   ?? "";
-    const jupiterD9Sign = chart.planets.Jupiter?.navamsha ?? "";
-    const venusD9House   = venusD9Sign   ? houseFrom(d9LagnaSign, venusD9Sign)   : 0;
-    const jupiterD9House = jupiterD9Sign ? houseFrom(d9LagnaSign, jupiterD9Sign) : 0;
-
-    // D9 dignity helper
-    const EXALT: Record<string,string> = { Sun:"Aries",Moon:"Taurus",Mars:"Capricorn",Mercury:"Virgo",Jupiter:"Cancer",Venus:"Pisces",Saturn:"Libra",Rahu:"Taurus",Ketu:"Scorpio" };
-    const DEBIT: Record<string,string> = { Sun:"Libra",Moon:"Scorpio",Mars:"Cancer",Mercury:"Pisces",Jupiter:"Capricorn",Venus:"Virgo",Saturn:"Aries" };
-    const OWN:   Record<string,string[]> = { Sun:["Leo"],Moon:["Cancer"],Mars:["Aries","Scorpio"],Mercury:["Gemini","Virgo"],Jupiter:["Sagittarius","Pisces"],Venus:["Taurus","Libra"],Saturn:["Capricorn","Aquarius"] };
-    const dignity = (p: string, sign: string) =>
-      EXALT[p]===sign ? "Exalted" : DEBIT[p]===sign ? "Debilitated" : OWN[p]?.includes(sign) ? "Own" : "—";
-
-    const venusD9Dignity   = venusD9Sign   ? dignity("Venus",   venusD9Sign)   : "—";
-    const jupiterD9Dignity = jupiterD9Sign ? dignity("Jupiter", jupiterD9Sign) : "—";
-
-    // D9 positions of current MD/AD lords
-    const mdLordD9Sign = chart.planets[mahadasha]?.navamsha  ?? "";
-    const adLordD9Sign = chart.planets[antardasha]?.navamsha ?? "";
-    const mdLordD9House = mdLordD9Sign ? houseFrom(d9LagnaSign, mdLordD9Sign) : 0;
-    const adLordD9House = adLordD9Sign ? houseFrom(d9LagnaSign, adLordD9Sign) : 0;
-    const mdLordD9Dignity = mdLordD9Sign ? dignity(mahadasha, mdLordD9Sign) : "—";
-    const adLordD9Dignity = adLordD9Sign ? dignity(antardasha, adLordD9Sign) : "—";
-    const mdVargottama = mdLordD9Sign !== "" && (chart.planets[mahadasha]?.sign === mdLordD9Sign);
-    const adVargottama = adLordD9Sign !== "" && (chart.planets[antardasha]?.sign === adLordD9Sign);
-
-    // Natal Venus/Jupiter reference
-    const natalVenusSign   = chart.planets.Venus?.sign   ?? "";
-    const natalVenusHouse  = chart.planets.Venus?.house  ?? 0;
-    const natalJupiterSign = chart.planets.Jupiter?.sign ?? "";
-    const natalJupiterHouse= chart.planets.Jupiter?.house ?? 0;
-
-    // Natal Moon (Chandra Lagna rules)
-    const natalMoonSign  = chart.planets.Moon?.sign  ?? "";
-    const natalMoonHouse = chart.planets.Moon?.house ?? 0;
-
-    // D1 dasha-link helpers (P1)
-    const h2Sign  = chart.houseCusps.find((h: any) => h.house === 2)?.sign  ?? "";
-    const h11Sign = chart.houseCusps.find((h: any) => h.house === 11)?.sign ?? "";
-    const d1SecondLord   = h2Sign  ? (SIGN_LORDS[h2Sign]  ?? "") : "";
-    const d1EleventhLord = h11Sign ? (SIGN_LORDS[h11Sign] ?? "") : "";
-    const planetsInSeventh = Object.entries(chart.planets)
-      .filter(([, p]: [string, any]) => p?.house === 7)
-      .map(([name]) => name);
-
-    // Full natal placements (for P1 connection web)
-    const natalPlanets: Record<string, { house: number; sign: string; nakshatraLord: string }> = {};
-    for (const [name, p] of Object.entries(chart.planets) as [string, any][]) {
-      if (p) natalPlanets[name] = { house: p.house, sign: p.sign, nakshatraLord: p.nakshatraLord };
-    }
-
-    // ── Jaimini inputs — static (natal) ─────────────────────
-    let charaDashaSign = "", charaAntardashaSign = "", darakarakaSign = "", darakarakaNavamsha = "";
-    let daraPadaSign = "", upapadaSign = "", upapadaLord = "";
-    try {
-      const jai = buildJaiminiChart(chart);
-      charaDashaSign      = jai.currentDasha?.sign ?? "";
-      charaAntardashaSign = (jai as any).activeAD?.adSign ?? "";
-      const dk = jai.karakas.find((k: any) => k.role === "DK");
-      if (dk) {
-        darakarakaSign     = (dk as any).sign;
-        darakarakaNavamsha = chart.planets[(dk as any).planet]?.navamsha ?? "";
-      }
-      daraPadaSign = jai.arudhas.find((a: any) => a.house === 7)?.sign  ?? "";
-      upapadaSign  = jai.arudhas.find((a: any) => a.house === 12)?.sign ?? "";
-      upapadaLord  = upapadaSign ? (SIGN_LORDS[upapadaSign] ?? "") : "";
-    } catch { /* jaimini inputs stay empty */ }
-
-    const seventhLordNakshatraLord = chart.planets[d1SeventhLord]?.nakshatraLord ?? "";
-
-    // Natal Mars (for P6 female)
-    const natalMarsSign  = chart.planets.Mars?.sign  ?? "";
-    const natalMarsHouse = chart.planets.Mars?.house ?? 0;
-
-    // Vivah Saham — Classical formula: (LL_lon + 7L_lon) mod 360 → sign
-    let vivahSahamSign = "";
-    const lagnaLordLon   = chart.planets[lagnaLord]?.lon     ?? 0;
-    const d17LordLon     = chart.planets[d1SeventhLord]?.lon ?? 0;
-    if (lagnaLordLon > 0 || d17LordLon > 0) {
-      const sahamLon   = ((lagnaLordLon + d17LordLon) % 360 + 360) % 360;
-      vivahSahamSign   = SIGNS[Math.floor(sahamLon / 30)] ?? "";
-    }
-
-    // Today's transits
-    let saturnHouse = 1,  jupiterHouse = 1, venusHouse = 1;
-    let saturnSign  = "", jupiterSign  = "", venusSign  = "";
-    let lagnaLordTransitHouse = 1, seventhLordTransitHouse = 1;
-    let lagnaLordTransitSign  = "", seventhLordTransitSign  = "";
-    const transitPlanetHouses: Record<string, number> = {};
-
-    try {
-      const { date, time } = currentDT(chart.tz ?? 5.5);
-      const tc = calculateChart("transit", date, time, chart.city, chart.lat, chart.lon, chart.tz);
-
-      saturnSign   = tc.planets.Saturn?.sign  ?? "";
-      jupiterSign  = tc.planets.Jupiter?.sign ?? "";
-      venusSign    = tc.planets.Venus?.sign   ?? "";
-      saturnHouse  = saturnSign  ? houseFrom(lagnaSign, saturnSign)  : (chart.planets.Saturn?.house  ?? 1);
-      jupiterHouse = jupiterSign ? houseFrom(lagnaSign, jupiterSign) : (chart.planets.Jupiter?.house ?? 1);
-      venusHouse   = venusSign   ? houseFrom(lagnaSign, venusSign)   : (chart.planets.Venus?.house   ?? 1);
-
-      // Transit lagna lord
-      lagnaLordTransitSign  = tc.planets[lagnaLord]?.sign ?? "";
-      lagnaLordTransitHouse = lagnaLordTransitSign ? houseFrom(lagnaSign, lagnaLordTransitSign) : 1;
-
-      // Transit 7th lord
-      seventhLordTransitSign  = tc.planets[d1SeventhLord]?.sign ?? "";
-      seventhLordTransitHouse = seventhLordTransitSign ? houseFrom(lagnaSign, seventhLordTransitSign) : 1;
-
-      // P7 — transit planet houses from natal lagna
-      for (const [name, planet] of Object.entries(tc.planets)) {
-        if (planet?.sign) transitPlanetHouses[name] = houseFrom(lagnaSign, planet.sign);
-      }
-
-    } catch {
-      saturnHouse  = chart.planets.Saturn?.house  ?? 1;
-      jupiterHouse = chart.planets.Jupiter?.house ?? 1;
-      venusHouse   = chart.planets.Venus?.house   ?? 1;
-    }
-
-    return {
-      // Dasha
-      mahadasha, antardasha,
-      // D1
-      lagnaSign, lagnaLord, h7Sign, d1SeventhLord,
-      // D9
-      d9LagnaSign, d9SeventhSign, d9SeventhLord,
-      d9Venus:   { house: venusD9House,   sign: venusD9Sign,   dignity: venusD9Dignity   },
-      d9Jupiter: { house: jupiterD9House, sign: jupiterD9Sign, dignity: jupiterD9Dignity },
-      d9MahadashaLordHouse:  mdLordD9House,
-      d9AntardashaLordHouse: adLordD9House,
-      d9MahadashaLordDignity:  mdLordD9Dignity,
-      d9AntardashaLordDignity: adLordD9Dignity,
-      mdVargottama, adVargottama,
-      // Natal Venus/Jupiter/Mars
-      natalVenusSign, natalVenusHouse, natalMarsSign, natalMarsHouse, natalJupiterSign, natalJupiterHouse,
-      // Natal Moon + dasha helpers
-      natalMoonSign, natalMoonHouse, d1SecondLord, d1EleventhLord, planetsInSeventh, natalPlanets,
-      // Jaimini inputs (P2, O2)
-      charaAntardashaSign, charaDashaSign, darakarakaSign, darakarakaNavamsha, daraPadaSign,
-      upapadaSign, upapadaLord, vivahSahamSign, seventhLordNakshatraLord,
-      // Transit
-      saturnHouse, saturnSign,
-      jupiterHouse, jupiterSign,
-      venusHouse, venusSign,
-      lagnaLordTransitHouse, lagnaLordTransitSign,
-      seventhLordTransitHouse, seventhLordTransitSign,
-      transitPlanetHouses,
-    };
-  }, [chart, hasUserChart]);
-
-  // ── Auto-run current analysis ────────────────────────────────
   useEffect(() => {
-    if (params) runCurrentAnalysis(params);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [params]);
-
-  // ── Run 9-month scan (on demand or auto) ────────────────────
-  useEffect(() => {
-    if (chart && hasUserChart) runWindowScan();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chart, hasUserChart]);
-
-  async function runCurrentAnalysis(p: typeof params) {
-    if (!p) return;
-    setLoading(true); setError(""); setResult(null);
-    try {
-      const res  = await fetch("/api/astro/marriage-timing", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          knRaoTiming: {
-            language: "hinglish",
-            // D1
-            d1LagnaSign:    p.lagnaSign,
-            d1LagnaLord:    p.lagnaLord,
-            d1Seventh:      p.h7Sign,
-            d1SeventhLord:  p.d1SeventhLord,
-            d1Venus:        { house: p.natalVenusHouse,   sign: p.natalVenusSign,   dignity: "—" },
-            d1Jupiter:      { house: p.natalJupiterHouse, sign: p.natalJupiterSign, dignity: "—" },
-            // D9
-            d9LagnaSign:    p.d9LagnaSign,
-            d9Seventh:      p.d9SeventhSign,
-            d9SeventhLord:  p.d9SeventhLord,
-            d9Venus:        p.d9Venus,
-            d9Jupiter:      p.d9Jupiter,
-            // D9 dasha lords
-            d9MahadashaLordHouse:    p.d9MahadashaLordHouse,
-            d9AntardashaLordHouse:   p.d9AntardashaLordHouse,
-            d9MahadashaLordDignity:  p.d9MahadashaLordDignity,
-            d9AntardashaLordDignity: p.d9AntardashaLordDignity,
-            mahadashaVargottama:     p.mdVargottama,
-            antardashaVargottama:    p.adVargottama,
-            // Dasha
-            currentMahadasha:  p.mahadasha,
-            currentAntardasha: p.antardasha,
-            // Transits
-            transitSaturn:        { sign: p.saturnSign,  house: p.saturnHouse },
-            transitJupiter:       { sign: p.jupiterSign, house: p.jupiterHouse },
-            transitVenus:         { sign: p.venusSign,   house: p.venusHouse },
-            transitLagnaLord:     { sign: p.lagnaLordTransitSign,   house: p.lagnaLordTransitHouse },
-            transitSeventhLord:   { sign: p.seventhLordTransitSign, house: p.seventhLordTransitHouse },
-            // Natal reference
-            natalAscendant:    p.lagnaSign,
-            natalSeventhSign:  p.h7Sign,
-            natalVenusSign:    p.natalVenusSign,
-            natalVenusHouse:   p.natalVenusHouse,
-            natalJupiterSign:  p.natalJupiterSign,
-            natalJupiterHouse: p.natalJupiterHouse,
-            natalMarsSign:     p.natalMarsSign,
-            natalMarsHouse:    p.natalMarsHouse,
-            natalMoonSign:     p.natalMoonSign,
-            natalMoonHouse:    p.natalMoonHouse,
-            // Dasha-link helpers (P1)
-            d1SecondLord:      p.d1SecondLord,
-            d1EleventhLord:    p.d1EleventhLord,
-            planetsInSeventh:  p.planetsInSeventh,
-            natalPlanets:      p.natalPlanets,
-            // Jaimini inputs (P2, O2)
-            charaAntardashaSign:       p.charaAntardashaSign,
-            charaDashaSign:            p.charaDashaSign,
-            darakarakaSign:            p.darakarakaSign,
-            darakarakaNavamsha:        p.darakarakaNavamsha,
-            daraPadaSign:              p.daraPadaSign,
-            upapadaSign:               p.upapadaSign,
-            upapadaLord:               p.upapadaLord,
-            vivahSahamSign:            p.vivahSahamSign,
-            seventhLordNakshatraLord:  p.seventhLordNakshatraLord,
-            // P7 transit cluster
-            transitPlanetHouses:       p.transitPlanetHouses,
-          },
-          outputFormat: "full",
-          partnerGunaMilan: partnerMilan
-            ? {
-                totalScore: partnerMilan.totalScore,
-                maxScore: partnerMilan.maxScore,
-                percentage: partnerMilan.percentage,
-                verdict: partnerMilan.verdict,
-                partnerName: partnerChart?.name,
-              }
-            : undefined,
-        }),
-      });
-      const data = await res.json();
-      if (!data.success) { setError(data.error ?? "Analysis failed"); return; }
-      setResult(data.report);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Something went wrong");
-    } finally { setLoading(false); }
-  }
-
-  function runWindowScan() {
-    if (!chart) return;
-    setScanning(true);
-    // Run synchronously in next tick to avoid blocking render
-    setTimeout(() => {
+    if (!snapshot || !chart) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    async function fetchAnalysis() {
       try {
-        const scanData = scanMarriageWindows(chart);
-        setScanResult(scanData);
+        const response = await fetch("/api/astro/marriage-timing", {
+          method: "POST", signal,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ knRaoTiming: snapshot?.input, divs, outputFormat: "full" }),
+        });
+        const data = await response.json();
+        if (signal.aborted) return;
+        setAnalysis(data.success ? { snapshot, report: data.report } : { snapshot, error: data.error ?? "Analysis failed" });
       } catch (e) {
-        console.error("Window scan failed:", e);
-      } finally { setScanning(false); }
+        if (!signal.aborted) setAnalysis({ snapshot, error: e instanceof Error ? e.message : "Analysis failed" });
+      }
+    }
+    void fetchAnalysis();
+    const timer = setTimeout(async () => {
+      try {
+        const report = await scanMarriageWindowsAsync(chart, gender ?? null, snapshot.asOf, signal, 12);
+        if (!signal.aborted) setScan({ snapshot, report });
+      } catch {
+        if (!signal.aborted) setScan({ snapshot, error: "Daily timing data is unavailable. Check your birth chart and retry." });
+      }
     }, 100);
-  }
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [chart, gender, snapshot, divs]);
 
   // ── Empty state ──────────────────────────────────────────────
   if (!chart || !hasUserChart) {
@@ -717,6 +408,9 @@ export function MarriageTimingAnalyzer() {
       </div>
     );
   }
+
+  if (!snapshot || !params) return <div className="empty" role="alert">Timing unavailable. Please check your birth time and chart location.
+    {refresh && <button type="button" onClick={() => setRefresh(null)}>Use current time</button>}</div>;
 
   const score    = result?.backendJson?.timingScore ?? 0;
   const active   = result?.backendJson?.activeParameterCount ?? 0;
@@ -731,8 +425,7 @@ export function MarriageTimingAnalyzer() {
 
   // ── TABS CONFIG ──────────────────────────────────────────────
   const TABS: [TabKey, string][] = [
-    ["overview",  "💍 Overview"],
-    ["windows",   "📅 9 Months"],
+    ["windows",   "📅 12 Months"],
     ["narrative", "📝 Analysis"],
     ["report",    "📋 Report"],
   ];
@@ -749,7 +442,7 @@ export function MarriageTimingAnalyzer() {
               <div style={{ fontSize:40, color:"#c8a030" }}>✦</div>
             </div>
           ) : result ? (
-            <ScoreRing score={score} />
+            <ScoreRing score={scan?.report?.peakScore ?? score} />
           ) : (
             <div style={{ width:88, height:88, borderRadius:"50%", border:"2px dashed #FFFFFF",
               display:"flex", alignItems:"center", justifyContent:"center" }}>
@@ -788,12 +481,12 @@ export function MarriageTimingAnalyzer() {
                 <div className="hstat-n" style={{ color:"#22c55e" }}>{active}/8</div>
                 <div className="hstat-l">FULFILLED</div>
               </div>
-              {scanResult && (
+              {outlook?.ranked[0] && (
                 <div className="hstat">
-                  <div className="hstat-n" style={{ color:scoreColor(scanResult.peakScore) }}>
-                    {scanResult.peakScore}
+                  <div className="hstat-n" style={{ color:scoreColor(Math.round(outlook.ranked[0].index)) }}>
+                    {Math.round(outlook.ranked[0].index)}
                   </div>
-                  <div className="hstat-l">PEAK 9M</div>
+                  <div className="hstat-l">MONTH INDEX</div>
                 </div>
               )}
             </div>
@@ -804,25 +497,54 @@ export function MarriageTimingAnalyzer() {
       {/* ── PARAMS CHIP STRIP ───────────────────────────────── */}
       {params && (
         <div className="summary-strip" style={{ marginBottom:16, fontSize:12, lineHeight:2 }}>
-          <span style={{ color:"#6B635B", marginRight:6 }}>Chart auto-linked:</span>
-          <span className="planet-pill" style={{ marginRight:6 }}>MD: {params.mahadasha}</span>
-          <span className="planet-pill" style={{ marginRight:6 }}>AD: {params.antardasha}</span>
+          {!gender && <span>P6 unavailable · </span>}
+          {gender && (
+            <span style={{ background: "#FAF7F2", border: "1px solid #D9CCB6", padding: "3px 9px", borderRadius: 999, marginRight: 8, fontWeight: 600 }}>
+              {gender === "male" ? "P6: Male · Venus" : "P6: Female · Mars"}
+            </span>
+          )}
+          <span className="planet-pill" style={{ marginRight:6 }}>MD: {params.currentMahadasha}</span>
+          <span className="planet-pill" style={{ marginRight:6 }}>AD: {params.currentAntardasha}</span>
+          <span className="planet-pill" style={{ marginRight:6 }}>PD: {params.pratyantardasha?.lord ?? "—"}</span>
           <span className="planet-pill" style={{ marginRight:6 }}>D1-7L: {params.d1SeventhLord}</span>
           <span className="planet-pill" style={{ marginRight:6 }}>D9-7L: {params.d9SeventhLord}</span>
-          <span className="planet-pill" style={{ marginRight:6 }}>♄ H{params.saturnHouse} {params.saturnSign}</span>
-          <span className="planet-pill" style={{ marginRight:6 }}>♃ H{params.jupiterHouse} {params.jupiterSign}</span>
-          <span className="planet-pill" style={{ marginRight:6 }}>♀ H{params.venusHouse} {params.venusSign}</span>
-          {params.mdVargottama && <span className="badge badge-gold" style={{ marginRight:6 }}>MD Vargottama</span>}
-          {params.adVargottama && <span className="badge badge-purple">AD Vargottama</span>}
+          <span className="planet-pill" style={{ marginRight:6 }}>♄ {params.transitSaturn ? "H" + params.transitSaturn.house + " " + params.transitSaturn.sign : "—"}</span>
+          <span className="planet-pill" style={{ marginRight:6 }}>♃ {params.transitJupiter ? "H" + params.transitJupiter.house + " " + params.transitJupiter.sign : "—"}</span>
+          <span className="planet-pill" style={{ marginRight:6 }}>♀ {params.transitVenus ? "H" + params.transitVenus.house + " " + params.transitVenus.sign : "—"}</span>
+          {params.mahadashaVargottama && <span className="badge badge-gold" style={{ marginRight:6 }}>MD Vargottama</span>}
+          {params.antardashaVargottama && <span className="badge badge-purple">AD Vargottama</span>}
         </div>
       )}
 
-      {/* ── PARTNER COMPATIBILITY ─────────────────────────── */}
-      <div className="card" style={{ marginBottom: 16 }}>
-        <div className="card-tag">PARTNER CHART (GUNA MILAN)</div>
-        <div className="card-title serif" style={{ marginBottom: 10 }}>
-          Optional partner compatibility
+      {/* ── ERROR ───────────────────────────────────────────── */}
+      {error && (
+        <div style={{ marginBottom:16, padding:"12px 16px", borderRadius:10,
+          background:"rgba(239,68,68,0.1)", border:"1px solid rgba(239,68,68,0.3)",
+          color:"#fca5a5", fontSize:13 }}>
+          ⚠️ {error}&nbsp;
+          <button onClick={retry} style={{ padding:"4px 10px",
+            borderRadius:6, border:"1px solid rgba(239,68,68,0.4)", background:"transparent",
+            color:"#fca5a5", cursor:"pointer", fontSize:11 }}>Retry</button>
         </div>
+      )}
+
+      {/* ── TABS ────────────────────────────────────────────── */}
+      <div className="tabs" style={{ marginBottom:20 }}>
+        {TABS.map(([key, label]) => (
+          <button key={key} className={`tab${activeTab === key ? " active" : ""}`}
+            onClick={() => setActiveTab(key)}>{label}</button>
+        ))}
+      </div>
+
+      {evidence && (activeTab === "overview" || activeTab === "report") && (
+        <div style={{ marginBottom: 14 }}><TimingEvidencePanel data={evidence} live={snapshot.live} /></div>
+      )}
+
+      {/* ── PARTNER COMPATIBILITY ─────────────────────────── */}
+      <details className="card" style={{ marginBottom: 16 }}>
+        <summary style={{ cursor: "pointer", fontWeight: 600 }}>
+          Partner compatibility · {partnerChart?.name || "Add or select a saved chart"}
+        </summary>
         <p style={{ fontSize: 12, color: "#6B635B", marginBottom: 12, lineHeight: 1.6 }}>
           Add a partner birth chart or pick a saved chart to score Ashtakoot (36-point) compatibility in commitment windows.
         </p>
@@ -834,7 +556,7 @@ export function MarriageTimingAnalyzer() {
               onChange={(e) => {
                 const id = e.target.value;
                 if (id) applyPartnerFromSaved(id);
-                else setPartnerChart(null);
+                else { setPartnerChart(null); setPartnerSavedId(""); }
               }}
               style={{
                 width: "100%",
@@ -875,19 +597,37 @@ export function MarriageTimingAnalyzer() {
             onChange={(e) => setPartnerForm((f) => ({ ...f, tob: e.target.value }))}
             style={{ background: "#FAF7F2", border: "1px solid rgba(184,134,11,0.2)", borderRadius: 8, padding: "10px 12px", color: "#1A1A1A", fontSize: 12 }}
           />
+          <select
+            value={partnerForm.gender}
+            onChange={(e) => {
+              const g = e.target.value as "" | "male" | "female";
+              setPartnerForm((f) => ({ ...f, gender: g }));
+              if (partnerChart) setPartnerRule({ chart: partnerChart, value: g });
+            }}
+            style={{ background: "#FAF7F2", border: "1px solid rgba(184,134,11,0.2)", borderRadius: 8, padding: "10px 12px", color: "#1A1A1A", fontSize: 12 }}
+          >
+            <option value="">Gender (P6)</option>
+            <option value="male">Male · Venus</option>
+            <option value="female">Female · Mars</option>
+          </select>
         </div>
         <div style={{ marginBottom: 10 }}>
           <CityAutocomplete
             label="Partner birth place"
             value={partnerCity}
+            onQueryChange={(q) => setPartnerForm((f) => ({ ...f, city: q }))}
             onChange={(city) => {
               setPartnerCity(city);
-              if (!city) return;
+              if (!city) {
+                setPartnerForm((f) => ({ ...f, lat: null, lon: null, tz: null }));
+                return;
+              }
               setPartnerForm((f) => ({
                 ...f,
                 city: city.displayName,
                 lat: city.latitude,
                 lon: city.longitude,
+                tz: ianaToUtcOffset(city.timezone, f.dob, f.tob),
               }));
             }}
           />
@@ -908,6 +648,16 @@ export function MarriageTimingAnalyzer() {
         >
           Calculate partner chart
         </button>
+        {partnerChart && <div style={{ marginTop:12 }}>
+          <label>Partner P6 timing rule{" "}
+            <select value={partnerGender ?? ""} onChange={e => setPartnerRule({ chart:partnerChart, value:e.target.value })}>
+              <option value="">Unspecified · P6 unavailable</option>
+              <option value="male">Male · Venus</option>
+              <option value="female">Female · Mars</option>
+            </select>
+          </label>
+          <button type="button" onClick={() => { setPartnerChart(null); setPartnerSavedId(""); }}>Clear partner</button>
+        </div>}
         {partnerMilan && (
           <div style={{ marginTop: 14, padding: "12px 14px", borderRadius: 10, border: `1px solid ${partnerMilan.verdictColor}44`, background: `${partnerMilan.verdictColor}10` }}>
             <div style={{ fontSize: 13, fontWeight: 700, color: partnerMilan.verdictColor }}>
@@ -936,27 +686,7 @@ export function MarriageTimingAnalyzer() {
             </div>
           </div>
         )}
-      </div>
-
-      {/* ── ERROR ───────────────────────────────────────────── */}
-      {error && (
-        <div style={{ marginBottom:16, padding:"12px 16px", borderRadius:10,
-          background:"rgba(239,68,68,0.1)", border:"1px solid rgba(239,68,68,0.3)",
-          color:"#fca5a5", fontSize:13 }}>
-          ⚠️ {error}&nbsp;
-          <button onClick={() => runCurrentAnalysis(params)} style={{ padding:"4px 10px",
-            borderRadius:6, border:"1px solid rgba(239,68,68,0.4)", background:"transparent",
-            color:"#fca5a5", cursor:"pointer", fontSize:11 }}>Retry</button>
-        </div>
-      )}
-
-      {/* ── TABS ────────────────────────────────────────────── */}
-      <div className="tabs" style={{ marginBottom:20 }}>
-        {TABS.map(([key, label]) => (
-          <button key={key} className={`tab${activeTab === key ? " active" : ""}`}
-            onClick={() => setActiveTab(key)}>{label}</button>
-        ))}
-      </div>
+      </details>
 
       {/* ══════════════════════ OVERVIEW TAB ══════════════════ */}
       {activeTab === "overview" && (
@@ -1035,6 +765,25 @@ export function MarriageTimingAnalyzer() {
                 </div>
               </div>
 
+              <details className="card">
+                <summary style={{ cursor: "pointer" }}>
+                  Timing evidence · PD {params.pratyantardasha?.lord ?? "unavailable"} · Punarbu {params.delay?.status ?? "unavailable"}
+                </summary>
+                {["D1", "D9"].map(key => {
+                  const layer = result.shodashvargaWisdom?.find(item => item.key === key);
+                  return layer && divs.some(d => d.key === key)
+                    ? <div key={key}><strong>{layer.title}</strong><p>{layer.indicators.join(" · ")}</p></div>
+                    : <p key={key}>{key} data unavailable</p>;
+                })}
+                {params.pratyantardasha && <p>
+                  {params.pratyantardasha.lord} · {params.pratyantardasha.start.slice(0, 10)} to {params.pratyantardasha.end.slice(0, 10)} UTC.
+                  {" "}{result.backendJson.pdSupport ? "Supports a tie-break." : "No independent tie-break."}
+                </p>}
+                <p>Punarbu is a traditional delay indicator. It does not determine a wedding date or change the score.</p>
+                {params.delay?.factors.map(f => <div key={f}>{f}</div>)}
+                {params.delay?.mitigations.map(f => <div key={f}>Mitigation · {f}</div>)}
+              </details>
+
               {/* 8-Parameter Breakdown */}
               {result.backendJson?.parameters && (
                 <div className="card">
@@ -1043,13 +792,13 @@ export function MarriageTimingAnalyzer() {
                     {active}/8 Fulfilled — {active >= 6 ? "Classical Threshold Met ✦" : active >= 4 ? "Moderate Support" : "Below Threshold"}
                   </div>
                   <div style={{ fontSize:11, color:"#6B635B", marginBottom:14 }}>
-                    √ = fulfilled (binary) · ~ = partial · × = not met · 6+/8 = strong commitment-support period per classical research
+                    √ fulfilled · ~ partial · × not met · — unavailable. Only fulfilled rules count toward the score.
                   </div>
                   <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
                     {Object.values(result.backendJson.parameters as Record<string, any>).map((p: any) => {
                       const isFulfilled = p.fulfilled === true;
-                      const isPartial   = !isFulfilled && p.score >= 50;
-                      const badge = isFulfilled ? "√" : isPartial ? "~" : "×";
+                      const isPartial   = p.status === "partial";
+                      const badge = p.status === "unavailable" ? "—" : isFulfilled ? "√" : isPartial ? "~" : "×";
                       const badgeCol = isFulfilled ? "#22c55e" : isPartial ? "#f97316" : "#6B635B";
                       const borderCol = isFulfilled ? "rgba(34,197,94,0.3)" : isPartial ? "rgba(249,115,22,0.2)" : "#FFFFFF";
                       const bg = isFulfilled ? "rgba(34,197,94,0.04)" : isPartial ? "rgba(249,115,22,0.03)" : "transparent";
@@ -1069,9 +818,9 @@ export function MarriageTimingAnalyzer() {
                             </div>
                             <div style={{ fontSize:11, color:"#6B635B" }}>{p.description}</div>
                             {p.evidence?.length > 0 && (
-                              <div style={{ fontSize:11, color: isFulfilled ? "#86efac" : isPartial ? "#fb923c" : "#6B635B",
+                              <div style={{ fontSize:11, color: isFulfilled ? "#166534" : isPartial ? "#92400e" : "#6B635B",
                                 marginTop:4, lineHeight:1.5 }}>
-                                {p.evidence[0]}
+                                {p.evidence.map((detail: string, index: number) => <div key={index}>{detail}</div>)}
                               </div>
                             )}
                           </div>
@@ -1146,7 +895,7 @@ export function MarriageTimingAnalyzer() {
         </div>
       )}
 
-      {/* ══════════════════════ 9-MONTH WINDOW TAB ═══════════ */}
+      {/* ══════════════════════ 18-MONTH WINDOW TAB ═══════════ */}
       {activeTab === "windows" && (
         <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
 
@@ -1154,174 +903,33 @@ export function MarriageTimingAnalyzer() {
             <div className="card" style={{ textAlign:"center", padding:40 }}>
               <div style={{ fontSize:32, color:"#c8a030", marginBottom:12 }}>📅</div>
               <div style={{ fontFamily:"Cormorant Garamond,serif", fontSize:18, color: "#1A1A1A", marginBottom:8 }}>
-                Scanning 9 Months...
+                Scanning 12 Months...
               </div>
               <div style={{ fontSize:12, color:"#6B635B" }}>
-                Calculating antardasha + transit positions for each month
+                Checking dasha periods and transits day by day
               </div>
             </div>
           )}
 
           {scanResult && !scanning && (
             <>
-              {/* Outlook Banner */}
-              <div className="summary-strip" style={{
-                borderColor:`${scoreColor(scanResult.peakScore)}44`,
-                color:"#4A4238" }}>
-                🔭 {scanResult.overallOutlook}
-              </div>
-
-              {/* Best Window Highlight */}
-              {highlightedFusionWindow && (
-                <div className="card" style={{ borderColor:"rgba(200,160,48,0.4)",
-                  background:"linear-gradient(135deg,rgba(200,160,48,0.06),rgba(232,121,249,0.04))" }}>
-                  <div className="card-tag">⭐ BEST PARTNER-FUSION SUPPORT WINDOW NEXT 9 MONTHS</div>
-                  <div style={{ display:"flex", alignItems:"center", gap:20, flexWrap:"wrap" }}>
-                    <ScoreRing score={highlightedFusionWindow.fusedScore} size={80} />
-                    <div style={{ flex:1 }}>
-                      <div style={{ fontFamily:"Cormorant Garamond,serif", fontSize:22, fontWeight:700,
-                        color:"#c8a030", marginBottom:4 }}>
-                        {highlightedFusionWindow.window.month}
-                      </div>
-                      <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
-                        <span className="badge badge-gold">MD: {highlightedFusionWindow.window.mahadasha}</span>
-                        <span className="badge badge-purple">AD: {highlightedFusionWindow.window.antardasha}</span>
-                        <span className="badge badge-blue">♄ H{highlightedFusionWindow.window.transitSaturnHouse}</span>
-                        <span className="badge badge-blue">♃ H{highlightedFusionWindow.window.transitJupiterHouse}</span>
-                        <span className="badge badge-green">{highlightedFusionWindow.window.activeParameterCount}/8 Active</span>
-                        {partnerMilan && (
-                          <span className="badge" style={{ color: partnerMilan.verdictColor, border: `1px solid ${partnerMilan.verdictColor}44`, background: `${partnerMilan.verdictColor}12` }}>
-                            Partner {partnerMilan.percentage}/100
-                          </span>
-                        )}
-                      </div>
-                      {highlightedFusionWindow.window.activeParams.length > 0 && (
-                        <div style={{ marginTop:10, fontSize:12, color:"#6B635B" }}>
-                          Active: {highlightedFusionWindow.window.activeParams.join(" · ")}
-                        </div>
-                      )}
-                      <div style={{ marginTop:10, fontSize:12, color:"#4A4238", lineHeight:1.7 }}>
-                        {commitmentUseCase(highlightedFusionWindow.window)} {partnerFusionNote(partnerMilan, partnerReadiness)}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              <div className="card">
-                <div className="card-tag">TOP 5 READINESS WINDOWS</div>
-                <div className="card-title serif" style={{ marginBottom:6 }}>
-                  Partner-Fusion Commitment Planner
-                </div>
-                <div style={{ fontSize:12, color:"#6B635B", marginBottom:14, lineHeight:1.6 }}>
-                  These are not fixed wedding dates. Ranking combines timing strength, partner compatibility and Mangal readiness.
-                </div>
-                <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
-                  {(fusedWindows.length ? fusedWindows : scanResult.windows.map((window) => ({
-                    window,
-                    fusedScore: clampScore(window.adjustedScore + mangalTiming.adjustment),
-                    compatibilityDelta: 0,
-                    marsDelta: mangalTiming.adjustment,
-                  })))
-                    .slice(0, 5)
-                    .map(({ window: w, fusedScore, compatibilityDelta, marsDelta }, index) => {
-                      const col = scoreColor(fusedScore);
-                      return (
-                        <div key={`top-window-${w.date}`} style={{ padding:"14px 16px", borderRadius:12, border:`1px solid ${col}33`, background: "#FAF7F2" }}>
-                          <div style={{ display:"flex", justifyContent:"space-between", gap:12, alignItems:"flex-start", marginBottom:8 }}>
-                            <div>
-                              <div style={{ fontSize:12, color:"#6B635B", marginBottom:2 }}>#{index + 1}</div>
-                              <div style={{ fontFamily:"Cormorant Garamond,serif", fontSize:18, fontWeight:700, color: "#1A1A1A" }}>{w.month}</div>
-                            </div>
-                            <span className="badge" style={{ background:`${col}18`, color:col, border:`1px solid ${col}44` }}>
-                              {fusedScore}/100
-                            </span>
-                          </div>
-                          <div style={{ fontSize:12, color:"#4A4238", lineHeight:1.65, marginBottom:10 }}>{commitmentUseCase(w)}</div>
-                          <div style={{ fontSize:11, color:partnerMilan ? partnerMilan.verdictColor : "#6B635B", lineHeight:1.6, marginBottom:10 }}>
-                            {partnerFusionNote(partnerMilan, partnerReadiness)}
-                            {partnerMilan && ` Partner-fusion adjustment: ${compatibilityDelta >= 0 ? "+" : ""}${compatibilityDelta} points.`}
-                            {` Mars readiness adjustment: ${marsDelta >= 0 ? "+" : ""}${marsDelta} points.`}
-                          </div>
-                          <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(130px,1fr))", gap:8, marginBottom:10 }}>
-                            {commitmentBreakdown(w, partnerMilan).map(item => (
-                              <div key={item.label} style={{ padding:"8px 10px", borderRadius:8, border: "1px solid rgba(184,134,11,0.2)", background:"rgba(255,255,255,0.02)" }}>
-                                <div style={{ fontSize:10, color:"#6B635B", textTransform:"uppercase", letterSpacing:1 }}>{item.label}</div>
-                                <div style={{ fontSize:13, color:item.placeholder ? "#6B635B" : scoreColor(item.value), fontWeight:700, marginTop:3 }}>
-                                  {item.placeholder ? "Add partner chart" : `${item.value}/100`}
-                                </div>
-                                {!item.placeholder && <div style={{ fontSize:10, color:"#6B635B" }}>{item.note} active signals</div>}
-                              </div>
-                            ))}
-                          </div>
-                          <div style={{ fontSize:11, color:"#6B635B", lineHeight:1.6 }}>{commitmentCaution(w)}</div>
-                        </div>
-                      );
-                    })}
-                </div>
-              </div>
-
-              {/* Month-by-Month Timeline */}
-              <div className="card">
-                <div className="card-tag">📅 MONTH-BY-MONTH TIMING SCAN</div>
-                <div className="card-title serif" style={{ marginBottom:16 }}>
-                  9-Month Readiness Window Timeline
-                </div>
-                <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
-                  {scanResult.windows.map((w) => (
-                    <MonthRow key={w.date} w={w} />
-                  ))}
-                </div>
-              </div>
-
-              {/* Key Events Legend */}
-              {(scanResult.jupiterSignChangeMonths.length > 0 || scanResult.antardashaChangeMonths.length > 0) && (
+              {monthPanel}
+              {scanResult.transitions.length > 0 && (
                 <div className="card">
-                  <div className="card-tag">⚡ KEY TRANSITIONS IN THIS PERIOD</div>
-                  <div style={{ display:"flex", flexDirection:"column", gap:10, marginTop:8 }}>
-                    {scanResult.antardashaChangeMonths.map(m => (
-                      <div key={m} style={{ display:"flex", alignItems:"center", gap:10,
-                        padding:"10px 14px", borderRadius:8,
-                        background:"rgba(232,121,249,0.08)", border:"1px solid rgba(232,121,249,0.25)" }}>
-                        <span style={{ fontSize:18 }}>✦</span>
-                        <div>
-                          <div style={{ fontSize:13, fontWeight:600, color:"#e879f9" }}>Antardasha Change</div>
-                          <div style={{ fontSize:11, color:"#6B635B" }}>{m} — new sub-period energy activates</div>
-                        </div>
-                      </div>
-                    ))}
-                    {scanResult.jupiterSignChangeMonths.map(m => (
-                      <div key={m} style={{ display:"flex", alignItems:"center", gap:10,
-                        padding:"10px 14px", borderRadius:8,
-                        background:"rgba(234,179,8,0.08)", border:"1px solid rgba(234,179,8,0.25)" }}>
-                        <span style={{ fontSize:18 }}>♃</span>
-                        <div>
-                          <div style={{ fontSize:13, fontWeight:600, color:"#eab308" }}>Jupiter Sign Change</div>
-                          <div style={{ fontSize:11, color:"#6B635B" }}>{m} — Jupiter enters new sign, marriage house changes</div>
-                        </div>
+                  <div className="card-tag">DASHA AND TRANSIT CHANGES</div>
+                  <div style={{ maxHeight:260, overflowY:"auto" }}>
+                    {scanResult.transitions.map(event => (
+                      <div key={event.date + event.kind} style={{ display:"flex", flexWrap:"wrap", gap:10, padding:"8px 0", fontSize:13 }}>
+                        <time dateTime={event.date}>{event.date}</time>
+                        <strong>{event.kind}</strong>
+                        <span>{event.from} → {event.to}</span>
                       </div>
                     ))}
                   </div>
                 </div>
               )}
 
-              {/* Score summary */}
-              <div style={{ display:"grid", gridTemplateColumns:"repeat(3,1fr)", gap:12 }}>
-                {[
-                  { label:"Peak Score", val:scanResult.peakScore,   sub:scanResult.strongestMonth },
-                  { label:"Avg Score",  val:scanResult.averageScore, sub:"9-month average" },
-                  { label:"Low Score",  val:scanResult.lowestScore,  sub:"weakest month" },
-                ].map(s => (
-                  <div key={s.label} className="idx-card" style={{
-                    borderColor:`${scoreColor(s.val)}33` }}>
-                    <div className="idx-n" style={{ color:scoreColor(s.val) }}>{s.val}</div>
-                    <div className="idx-l">{s.label}</div>
-                    <div style={{ fontSize:10, color:"#6B635B", marginTop:4 }}>{s.sub}</div>
-                  </div>
-                ))}
-              </div>
-
-              <button onClick={runWindowScan} style={{ padding:"8px 16px", borderRadius:8,
+              <button onClick={retry} style={{ padding:"8px 16px", borderRadius:8,
                 border:"1px solid rgba(200,160,48,0.3)", background:"rgba(200,160,48,0.06)",
                 color:"#c8a030", cursor:"pointer", fontSize:12, fontWeight:600, alignSelf:"flex-end" }}>
                 ↻ Re-Scan
@@ -1408,9 +1016,9 @@ export function MarriageTimingAnalyzer() {
                 <div className="card-title serif" style={{ marginBottom:16 }}>Classical Timing Parameter Analysis</div>
                 <div style={{ display:"flex", flexDirection:"column", gap:12 }}>
                   {(result.formats?.pdfSection?.parameters ?? []).map((p: any, i: number) => {
-                    const isFulfilled = p.score === 100;
-                    const isPartial   = p.score === 55;
-                    const badge = isFulfilled ? "√" : isPartial ? "~" : "×";
+                    const isFulfilled = p.status === "fulfilled";
+                    const isPartial   = p.status === "partial";
+                    const badge = p.status === "unavailable" ? "—" : isFulfilled ? "√" : isPartial ? "~" : "×";
                     const badgeCol = isFulfilled ? "#22c55e" : isPartial ? "#f97316" : "#6B635B";
                     return (
                     <div key={i} style={{ padding:"16px 18px", borderRadius:12,
@@ -1446,35 +1054,7 @@ export function MarriageTimingAnalyzer() {
                 </p>
               </div>
 
-              {/* 9-Month Readiness Summary in Report */}
-              {scanResult && (
-                <div className="card">
-                  <div className="card-tag">📅 9-MONTH OUTLOOK</div>
-                  <div className="card-title serif" style={{ marginBottom:12 }}>Future Readiness Preview</div>
-                  <p style={{ fontSize:13, color:"#4A4238", marginBottom:14, lineHeight:1.8 }}>
-                    {scanResult.overallOutlook}
-                  </p>
-                  <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
-                    {scanResult.windows.map(w => (
-                      <div key={w.date} style={{ display:"flex", alignItems:"center", gap:12,
-                        padding:"8px 12px", borderRadius:8,
-                        border:`1px solid ${w.isBest ? "rgba(200,160,48,0.4)" : "#FFFFFF"}`,
-                        background: w.isBest ? "rgba(200,160,48,0.04)" : "transparent" }}>
-                        <div style={{ width:48, fontSize:11, fontWeight:600,
-                          color: w.isBest ? "#c8a030" : "#6B635B" }}>
-                          {w.isBest ? "⭐ BEST" : w.month.split(" ")[0].slice(0,3)}
-                        </div>
-                        <div style={{ flex:1 }}>
-                          <ScoreBar score={w.score} color={verdictColor(w.verdict)} />
-                        </div>
-                        <div style={{ width:36, textAlign:"right", fontSize:13, fontWeight:700,
-                          color:verdictColor(w.verdict) }}>{w.score}</div>
-                        <div style={{ fontSize:11, color:"#6B635B", minWidth:100 }}>{w.month}</div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
+              {scanResult && monthPanel}
 
               {/* Safety Boundary */}
               <div style={{ padding:"14px 18px", borderRadius:10, background: "#FAF7F2",
@@ -1491,7 +1071,7 @@ export function MarriageTimingAnalyzer() {
       {/* ── Refresh button ───────────────────────────────────── */}
       {result && !loading && (
         <div style={{ marginTop:16, textAlign:"right" }}>
-          <button onClick={() => { runCurrentAnalysis(params); runWindowScan(); }}
+          <button onClick={retry}
             style={{ padding:"8px 16px", borderRadius:8,
               border:"1px solid rgba(200,160,48,0.3)", background:"rgba(200,160,48,0.06)",
               color:"#c8a030", cursor:"pointer", fontSize:12, fontWeight:600 }}>
@@ -1514,138 +1094,6 @@ function LoadingCard({ name }: { name: string }) {
       <div style={{ fontSize:12, color:"#6B635B" }}>
         Evaluating 8 timing parameters for {name}
       </div>
-    </div>
-  );
-}
-
-// ── Month Row Component ───────────────────────────────────────
-function MonthRow({ w }: { w: MonthlyMarriageWindow }) {
-  const [open, setOpen] = useState(false);
-  const col = verdictColor(w.verdict);
-
-  return (
-    <div onClick={() => setOpen(o => !o)} style={{
-      padding:"12px 16px", borderRadius:10, cursor:"pointer",
-      border:`1px solid ${w.isBest ? "rgba(200,160,48,0.5)" : "#FFFFFF"}`,
-      background: w.isBest
-        ? "linear-gradient(135deg,rgba(200,160,48,0.08),rgba(232,121,249,0.04))"
-        : open ? "rgba(255,255,255,0.02)" : "transparent",
-      transition:"all 0.2s",
-    }}>
-      <div style={{ display:"flex", alignItems:"center", gap:12 }}>
-        {/* Month + Best badge */}
-        <div style={{ minWidth:120 }}>
-          <div style={{ display:"flex", alignItems:"center", gap:6, marginBottom:2 }}>
-            {w.isBest && <span style={{ fontSize:14 }}>⭐</span>}
-            <span style={{ fontSize:13, fontWeight:600,
-              color: w.isBest ? "#B8860B" : "#1A1A1A" }}>{w.month}</span>
-          </div>
-          <div style={{ fontSize:10, color:"#6B635B" }}>MD:{w.mahadasha} · AD:{w.antardasha}</div>
-        </div>
-
-        {/* Score bar */}
-        <div style={{ flex:1, display:"flex", alignItems:"center", gap:8 }}>
-          <ScoreBar score={w.score} color={col} />
-          <span style={{ fontSize:14, fontWeight:700, color:col, minWidth:30,
-            textAlign:"right" }}>{w.score}</span>
-        </div>
-
-        {/* Strength label */}
-        <div style={{ minWidth:80, textAlign:"right" }}>
-          <span className="badge" style={{ background:`${col}18`, color:col,
-            border:`1px solid ${col}44`, fontSize:10 }}>
-            {strengthDisplay(w.strengthLabel)}
-          </span>
-        </div>
-
-        {/* Trend + Changes */}
-        <div style={{ display:"flex", gap:4, minWidth:60, justifyContent:"flex-end" }}>
-          {w.scoreTrend === "up"   && <span style={{ fontSize:10, color:"#22c55e" }}>↑</span>}
-          {w.scoreTrend === "down" && <span style={{ fontSize:10, color:"#ef4444" }}>↓</span>}
-          {w.antardashaChanged     && <span className="badge badge-purple" style={{ fontSize:8 }}>AD↑</span>}
-          {w.jupiterSignChanged    && <span className="badge badge-gold"   style={{ fontSize:8 }}>♃↑</span>}
-        </div>
-
-        <span style={{ fontSize:10, color: "#6B635B" }}>{open ? "▲" : "▼"}</span>
-      </div>
-
-      {open && (
-        <div style={{ marginTop:12, paddingTop:12, borderTop:"1px solid #FFFFFF",
-          display:"flex", flexDirection:"column", gap:8 }}>
-          <div style={{ fontSize:11, color:"#4A4238" }}>
-            <strong style={{ color:"#6B635B" }}>Key Factor:</strong> {w.keyFactor}
-          </div>
-          <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
-            <span style={{ fontSize:11, color:"#6B635B" }}>♄ {w.transitSaturnSign} H{w.transitSaturnHouse}</span>
-            <span style={{ fontSize:11, color:"#6B635B" }}>♃ {w.transitJupiterSign} H{w.transitJupiterHouse}</span>
-            <span style={{ fontSize:11, color:"#6B635B" }}>{w.activeParameterCount}/8 params active</span>
-            {w.bonusActiveCount > 0 && (
-              <span style={{ fontSize:11, color:"#38bdf8" }}>
-                +{w.bonusActiveCount} bonus → adj {w.adjustedScore}
-              </span>
-            )}
-          </div>
-          {w.activeParams.length > 0 && (
-            <div style={{ fontSize:11, color:"#c8a030" }}>
-              Active: {w.activeParams.join(" · ")}
-            </div>
-          )}
-
-          {/* Full 8 core parameters for this month */}
-          {w.parameters.length > 0 && (
-            <div style={{ marginTop:6 }}>
-              <div style={{ fontSize:9, color:"#6B635B", letterSpacing:1.2, marginBottom:6, fontWeight:700 }}>
-                8 CORE PARAMETERS — {w.month}
-              </div>
-              <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
-                {w.parameters.map(p => (
-                  <div key={p.id}>
-                    <div style={{ display:"flex", alignItems:"center", gap:8 }}>
-                      <span style={{ width:7, height:7, borderRadius:"50%", flexShrink:0,
-                        background: p.isActive ? "#c8a030" : "#262050",
-                        boxShadow: p.isActive ? "0 0 6px rgba(200,160,48,0.5)" : "none" }} />
-                      <span style={{ fontSize:10, color: p.isActive ? "#1A1A1A" : "#8079a8", minWidth:130, flexShrink:0 }}>{p.name}</span>
-                      <div style={{ flex:1 }}><ScoreBar score={p.score} color={p.isActive ? "#c8a030" : "#6B635B"} /></div>
-                      <span style={{ fontSize:11, fontWeight:700, minWidth:22, textAlign:"right",
-                        color: p.isActive ? "#c8a030" : "#6B635B" }}>{p.score}</span>
-                    </div>
-                    {p.evidence?.length > 0 && (
-                      <div style={{ fontSize:9.5, color:"#6B635B", marginLeft:15, marginTop:2, lineHeight:1.4 }}>
-                        {p.evidence.slice(0, 3).map((e, idx) => (
-                          <div key={idx}>{e}</div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Bonus layers for this month */}
-          {w.bonusLayers.length > 0 && (
-            <div style={{ marginTop:8 }}>
-              <div style={{ fontSize:9, color:"#38bdf8", letterSpacing:1.2, marginBottom:6, fontWeight:700 }}>
-                BONUS / ADVANCED LAYERS — +{w.bonusScore} nudge
-              </div>
-              <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
-                {w.bonusLayers.map(b => (
-                  <div key={b.id} style={{ display:"flex", alignItems:"center", gap:8 }}>
-                    <span style={{ width:7, height:7, borderRadius:"50%", flexShrink:0,
-                      background: b.isActive ? "#38bdf8" : "#262050" }} />
-                    <span style={{ fontSize:10, color: b.isActive ? "#1A1A1A" : "#8079a8", minWidth:130, flexShrink:0 }}>{b.name}</span>
-                    <div style={{ flex:1 }}>
-                      <ScoreBar score={b.maxBonus ? (b.points / b.maxBonus) * 100 : 0} color={b.isActive ? "#38bdf8" : "#6B635B"} />
-                    </div>
-                    <span style={{ fontSize:11, fontWeight:700, minWidth:30, textAlign:"right",
-                      color: b.isActive ? "#38bdf8" : "#6B635B" }}>+{b.points}/{b.maxBonus}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
     </div>
   );
 }

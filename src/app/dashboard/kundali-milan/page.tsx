@@ -8,8 +8,8 @@ import { useLanguage } from "@/lib/language-context";
 import CityAutocomplete, { type CitySearchResult } from "@/components/location/CityAutocomplete";
 import { calculateChart, type ChartData } from "@/lib/astro-engine/calculations";
 import {
-  calculateMilan, NAKSHATRAS_27, RASHIS_12,
-  type MilanResult, type KootScore,
+  calculateMilanPair, milanPersonFromChart, milanInputError, getMilanMoon, NAKSHATRAS_27, RASHIS_12,
+  type MilanResult, type KootScore, type MilanPerson,
 } from "@/lib/astro-engine/kundali-milan";
 import {
   analyzeRelationshipIntelligence,
@@ -56,31 +56,10 @@ function ianaToUtcOffset(timezone: string | null, dob: string, tob: string): num
   }
 }
 
-function getMoonNakshatraIndex(nakName?: string, lon?: number): number {
-  if (typeof lon === "number" && !isNaN(lon)) {
-    const idx = Math.floor((((lon % 360) + 360) % 360) / (360 / 27));
-    if (idx >= 0 && idx < 27) return idx;
-  }
-  if (!nakName) return 0;
-  const clean = nakName.toLowerCase().replace(/pada/g, "").trim();
-  const found = NAKSHATRAS_27.findIndex((n) => {
-    const nl = n.toLowerCase();
-    return nl === clean || nl.startsWith(clean) || clean.startsWith(nl);
-  });
-  return found >= 0 ? found : 0;
-}
+const emptyMoon = { nakIdx: -1, rashiIdx: -1 };
 
-function getMoonRashiIndex(signNum?: number, signName?: string): number {
-  if (typeof signNum === "number" && signNum >= 0 && signNum < 12) {
-    return signNum;
-  }
-  if (!signName) return 0;
-  const sLower = signName.toLowerCase();
-  const english = ["aries","taurus","gemini","cancer","leo","virgo","libra","scorpio","sagittarius","capricorn","aquarius","pisces"];
-  const engIdx = english.indexOf(sLower);
-  if (engIdx >= 0) return engIdx;
-  const rashiIdx = RASHIS_12.findIndex((r) => r.toLowerCase() === sLower);
-  return rashiIdx >= 0 ? rashiIdx : 0;
+function moonIndices(chart: ChartData) {
+  return { ...getMilanMoon(chart.planets.Moon?.lon) ?? emptyMoon, gender: chart.gender };
 }
 
 // ── Helpers ───────────────────────────────────────────────────
@@ -160,7 +139,7 @@ function KootCard({ k }: { k: KootScore }) {
 }
 
 // ── Input Form ────────────────────────────────────────────────
-interface PersonInput { name: string; nakIdx: number; rashiIdx: number; }
+type PersonInput = MilanPerson;
 type PartnerBirthForm = {
   name: string;
   dob: string;
@@ -192,12 +171,13 @@ function PersonForm({
             <div style={{ fontSize: 10, color: "#6B635B", marginBottom: 4, letterSpacing: "1px" }}>JANMA NAKSHATRA</div>
             <select
               value={value.nakIdx}
-              onChange={e => onChange({ ...value, nakIdx: Number(e.target.value) })}
+              onChange={e => onChange({ ...value, nakIdx: Number(e.target.value), pada: undefined, signHalf: undefined })}
               style={{
                 background: "#FAF7F2", border: "1px solid rgba(184,134,11,0.2)", borderRadius: 8, padding: "10px 12px",
                 color: "#1A1A1A", fontSize: 12, width: "100%", outline: "none", fontFamily: "Outfit,sans-serif",
               }}
             >
+              <option value={-1} disabled>Select…</option>
               {NAKSHATRAS_27.map((n, i) => <option key={i} value={i}>{n}</option>)}
             </select>
           </div>
@@ -205,16 +185,37 @@ function PersonForm({
             <div style={{ fontSize: 10, color: "#6B635B", marginBottom: 4, letterSpacing: "1px" }}>JANMA RASHI</div>
             <select
               value={value.rashiIdx}
-              onChange={e => onChange({ ...value, rashiIdx: Number(e.target.value) })}
+              onChange={e => onChange({ ...value, rashiIdx: Number(e.target.value), pada: undefined, signHalf: undefined })}
               style={{
                 background: "#FAF7F2", border: "1px solid rgba(184,134,11,0.2)", borderRadius: 8, padding: "10px 12px",
                 color: "#1A1A1A", fontSize: 12, width: "100%", outline: "none", fontFamily: "Outfit,sans-serif",
               }}
             >
+              <option value={-1} disabled>Select…</option>
               {RASHIS_12.map((r, i) => <option key={i} value={i}>{r}</option>)}
             </select>
           </div>
         </div>
+        <label>
+          Pada
+          <select value={value.pada ?? ""} onChange={e => onChange({ ...value, pada: Number(e.target.value) || undefined })}>
+            <option value="">Unknown</option>
+            {[1,2,3,4].map(n => <option key={n} value={n}>{n}</option>)}
+          </select>
+        </label>
+        {(value.rashiIdx === 8 || value.rashiIdx === 9) && <label>
+          Moon degree within sign
+          <select value={value.signHalf ?? ""} onChange={e => onChange({ ...value, signHalf: Number(e.target.value) || undefined })}>
+            <option value="">Unknown</option><option value={1}>Below 15°</option><option value={2}>15° or above</option>
+          </select>
+        </label>}
+        <label>
+          Gender for directional scoring
+          <select value={value.gender?.toLowerCase() ?? ""} onChange={e => onChange({ ...value, gender: e.target.value })}>
+            <option value="">Use input order</option><option value="male">Male</option><option value="female">Female</option>
+          </select>
+        </label>
+        {milanInputError(value) && <small role="status">{milanInputError(value)}</small>}
       </div>
     </div>
   );
@@ -1236,22 +1237,16 @@ function RelationshipStoryPanel({
 }
 
 export default function KundaliMilanPage() {
-  const { chart } = useUserChart();
+  const { chart: currentChart, hasUserChart } = useUserChart();
+  const chart = hasUserChart ? currentChart : null;
   const { t, lang } = useLanguage();
 
   // Ashtakoot inputs
   const [p1, setP1] = useState<PersonInput>(() => {
-    if (chart?.planets?.Moon) {
-      const m = chart.planets.Moon;
-      return {
-        name: chart.name || "Self",
-        nakIdx: getMoonNakshatraIndex(m.nakshatra, m.lon),
-        rashiIdx: getMoonRashiIndex(m.signNum, m.sign),
-      };
-    }
-    return { name: "", nakIdx: 0, rashiIdx: 0 };
+    return chart ? { name: chart.name || "Self", ...moonIndices(chart) } : { name: "", ...emptyMoon };
   });
-  const [p2, setP2] = useState<PersonInput>({ name: "", nakIdx: 0, rashiIdx: 0 });
+  const [p2, setP2] = useState<PersonInput>({ name: "", ...emptyMoon });
+  const ready = [p1, p2].every(person => !milanInputError(person));
   const [partnerBirth, setPartnerBirth] = useState<PartnerBirthForm>({ name: "", dob: "", tob: "", city: "", lat: null, lon: null, tz: null });
   const [partnerCity, setPartnerCity] = useState<CitySearchResult | null>(null);
   const [partnerChart, setPartnerChart] = useState<ChartData | null>(null);
@@ -1304,13 +1299,9 @@ export default function KundaliMilanPage() {
       const chartKey = `${effectiveChart1.name || ""}-${effectiveChart1.dob || ""}-${effectiveChart1.tob || ""}`;
       if (lastChartRef.current !== chartKey) {
         lastChartRef.current = chartKey;
-        const m = effectiveChart1.planets.Moon;
-        const nakIdx = getMoonNakshatraIndex(m.nakshatra, m.lon);
-        const rashiIdx = getMoonRashiIndex(m.signNum, m.sign);
         setP1(prev => ({
           name: prev.name && prev.name !== "Self" && prev.name !== "You" ? prev.name : (effectiveChart1.name || "Self"),
-          nakIdx,
-          rashiIdx,
+          ...moonIndices(effectiveChart1),
         }));
       }
     }
@@ -1368,6 +1359,7 @@ export default function KundaliMilanPage() {
   }, [effectiveChart1, partnerChart, targetWeddingDate]);
 
   async function handleSelectPerson1(chartId: string) {
+    setMilanResult(null);
     setPerson1SavedId(chartId);
     if (!chartId) {
       setSelectedChart1(null);
@@ -1376,19 +1368,15 @@ export default function KundaliMilanPage() {
 
     if (chartId === "self" && chart) {
       setSelectedChart1(null);
-      const m = chart.planets.Moon;
-      const nakIdx = getMoonNakshatraIndex(m?.nakshatra, m?.lon);
-      const rashiIdx = getMoonRashiIndex(m?.signNum, m?.sign);
+      const { nakIdx } = moonIndices(chart);
       setP1({
         name: chart.name || "Self",
-        nakIdx,
-        rashiIdx,
+        ...moonIndices(chart),
       });
       if (partnerChart) {
-        const pm = partnerChart.planets.Moon;
-        const pnakIdx = getMoonNakshatraIndex(pm?.nakshatra, pm?.lon);
-        const prashiIdx = getMoonRashiIndex(pm?.signNum, pm?.sign);
-        setMilanResult(calculateMilan(chart.name || "Self", nakIdx, rashiIdx, partnerChart.name, pnakIdx, prashiIdx));
+        const { nakIdx: pnakIdx } = moonIndices(partnerChart);
+        if (nakIdx < 0 || pnakIdx < 0) return;
+        setMilanResult(calculateMilanPair(milanPersonFromChart(chart), milanPersonFromChart(partnerChart)));
         setActiveTab("master");
       }
       return;
@@ -1412,29 +1400,27 @@ export default function KundaliMilanPage() {
 
     if (loaded) {
       setSelectedChart1(loaded);
-      const m = loaded.planets.Moon;
-      const nakIdx = getMoonNakshatraIndex(m?.nakshatra, m?.lon);
-      const rashiIdx = getMoonRashiIndex(m?.signNum, m?.sign);
+      const { nakIdx } = moonIndices(loaded);
       setP1({
         name: loaded.name,
-        nakIdx,
-        rashiIdx,
+        ...moonIndices(loaded),
       });
 
       if (partnerChart) {
-        const pm = partnerChart.planets.Moon;
-        const pnakIdx = getMoonNakshatraIndex(pm?.nakshatra, pm?.lon);
-        const prashiIdx = getMoonRashiIndex(pm?.signNum, pm?.sign);
-        setMilanResult(calculateMilan(loaded.name, nakIdx, rashiIdx, partnerChart.name, pnakIdx, prashiIdx));
+        const { nakIdx: pnakIdx } = moonIndices(partnerChart);
+        if (nakIdx < 0 || pnakIdx < 0) return;
+        setMilanResult(calculateMilanPair(milanPersonFromChart(loaded), milanPersonFromChart(partnerChart)));
         setActiveTab("master");
       }
     }
   }
 
   async function handleSelectPerson2(chartId: string) {
+    setMilanResult(null);
     setPerson2SavedId(chartId);
     if (!chartId) {
       setPartnerChart(null);
+      setP2({ name: "", ...emptyMoon });
       return;
     }
 
@@ -1465,21 +1451,17 @@ export default function KundaliMilanPage() {
         lon: loaded.lon,
         tz: loaded.tz,
       });
-      const m = loaded.planets.Moon;
-      const nakIdx = getMoonNakshatraIndex(m?.nakshatra, m?.lon);
-      const rashiIdx = getMoonRashiIndex(m?.signNum, m?.sign);
+      const { nakIdx } = moonIndices(loaded);
       setP2({
         name: loaded.name,
-        nakIdx,
-        rashiIdx,
+        ...moonIndices(loaded),
       });
 
       const p1Source = effectiveChart1;
       if (p1Source) {
-        const p1m = p1Source.planets.Moon;
-        const p1nakIdx = getMoonNakshatraIndex(p1m?.nakshatra, p1m?.lon);
-        const p1rashiIdx = getMoonRashiIndex(p1m?.signNum, p1m?.sign);
-        setMilanResult(calculateMilan(p1Source.name || "Person 1", p1nakIdx, p1rashiIdx, loaded.name, nakIdx, rashiIdx));
+        const { nakIdx: p1nakIdx } = moonIndices(p1Source);
+        if (nakIdx < 0 || p1nakIdx < 0) return;
+        setMilanResult(calculateMilanPair(milanPersonFromChart(p1Source), milanPersonFromChart(loaded)));
         setActiveTab("master");
       }
     }
@@ -1546,10 +1528,8 @@ export default function KundaliMilanPage() {
   }
 
   function calculate() {
-    const r = calculateMilan(
-      p1.name || "Person 1", p1.nakIdx, p1.rashiIdx,
-      p2.name || "Person 2", p2.nakIdx, p2.rashiIdx,
-    );
+    if (!ready) return;
+    const r = calculateMilanPair(p1, p2);
     setMilanResult(r);
     setActiveTab("koots");
   }
@@ -1572,6 +1552,8 @@ export default function KundaliMilanPage() {
         partnerBirth.tz ?? undefined,
       );
       setPartnerChart(nextChart);
+      setP2({ name: nextChart.name, ...moonIndices(nextChart) });
+      setMilanResult(null);
       setActiveTab("master");
     } catch (error) {
       setPartnerError(error instanceof Error ? error.message : "Could not generate partner chart.");
@@ -1796,7 +1778,7 @@ export default function KundaliMilanPage() {
               {/* Person 1 Selector */}
               <div style={{ background: "#FFFFFF", border: "1px solid rgba(184,134,11,0.25)", borderRadius: 12, padding: "14px 16px" }}>
                 <label style={{ fontSize: 11, fontWeight: 800, textTransform: "uppercase", letterSpacing: "1px", color: "#B8860B", display: "block", marginBottom: 6 }}>
-                  👨 वर (Person 1 / स्वयं)
+                  Partner 1 / पहला व्यक्ति
                 </label>
                 <select
                   value={person1SavedId}
@@ -1836,7 +1818,7 @@ export default function KundaliMilanPage() {
               {/* Person 2 Selector */}
               <div style={{ background: "#FFFFFF", border: "1px solid rgba(232,121,249,0.35)", borderRadius: 12, padding: "14px 16px" }}>
                 <label style={{ fontSize: 11, fontWeight: 800, textTransform: "uppercase", letterSpacing: "1px", color: "#a855f7", display: "block", marginBottom: 6 }}>
-                  👩 कन्या (Person 2 / जीवनसाथी)
+                  Partner 2 / दूसरा व्यक्ति
                 </label>
                 <select
                   value={person2SavedId}
@@ -1875,19 +1857,20 @@ export default function KundaliMilanPage() {
               label={chart?.planets?.Moon ? `Person 1 (${chart.name || "Your Chart"} · Auto-filled)` : "Person 1 (Self / You)"}
               color="#c8a030"
               value={p1}
-              onChange={setP1}
+              onChange={value => { setP1(value); setMilanResult(null); }}
             />
             <PersonForm
               label="Person 2 (Partner)"
               color="#e879f9"
               value={p2}
-              onChange={setP2}
+              onChange={value => { setP2(value); setMilanResult(null); }}
             />
           </div>
 
           <button
             onClick={calculate}
-            style={{
+            disabled={!ready}
+            style={{ opacity: ready ? 1 : 0.5,
               width: "100%", padding: "14px", borderRadius: 12, border: "none", cursor: "pointer",
               background: "linear-gradient(135deg,#c8a030,#a06820)", color: "#FAF7F2",
               fontFamily: "Cormorant Garamond,serif", fontSize: 16, fontWeight: 700,
@@ -1967,7 +1950,7 @@ export default function KundaliMilanPage() {
             </div>
 
             <div style={{ fontSize: 13, color: "#B8860B", fontWeight: 700, background: "rgba(184,134,11,0.08)", border: "1px solid rgba(184,134,11,0.25)", borderRadius: 10, padding: "12px 20px", display: "inline-block" }}>
-              👉 ऊपर दिए गए <strong>&quot;📂 सेव की गई कुंडलियां&quot;</strong> से वर और कन्या दोनों की प्रोफाइल चुनें, या नीचे पार्टनर का जन्म विवरण दर्ज करें।
+              👉 ऊपर दिए गए <strong>&quot;📂 सेव की गई कुंडलियां&quot;</strong> से दोनों व्यक्तियों की प्रोफाइल चुनें, या नीचे पार्टनर का जन्म विवरण दर्ज करें।
             </div>
           </div>
         )
@@ -2054,6 +2037,8 @@ export default function KundaliMilanPage() {
           </div>
           <div className="summary-strip" style={{ marginBottom: 8, borderColor: `${milanResult.verdictColor}44`, color: "#4A4238" }}>
             {milanResult.verdictIcon} {milanResult.recommendation}
+            <p>{milanResult.scoringOrder}</p>
+            {milanResult.pariharas.map(reason => <p key={reason}>{reason} Raw points remain unchanged.</p>)}
           </div>
           {/* Score bar */}
           <div className="card" style={{ marginBottom: 4 }}>
@@ -2128,7 +2113,7 @@ export default function KundaliMilanPage() {
                   { koot:"Graha Maitri", psych:"Mental Friendship", desc:"Intellectual alignment and mutual thought-pattern support." },
                   { koot:"Gana", psych:"Temperament Type", desc:"Deva, Manushya, Rakshasa — day-to-day friction or harmony." },
                   { koot:"Bhakut", psych:"Emotional Direction", desc:"Emotional energy flow toward or away from each other." },
-                  { koot:"Nadi", psych:"Biological Compatibility", desc:"DNA-level compatibility, health factors in offspring." },
+                  { koot:"Nadi", psych:"Traditional Nadi Classification", desc:"A traditional matching rule based on the Moon nakshatras." },
                 ].map(item => (
                   <div key={item.koot} style={{ display: "flex", gap: 12, paddingBottom: 10, borderBottom: "1px solid #FFFFFF" }}>
                     <div style={{ fontFamily: "Cormorant Garamond,serif", fontSize: 13, fontWeight: 600, color: "#c8a030", minWidth: 90 }}>{item.koot}</div>
@@ -2280,14 +2265,14 @@ export default function KundaliMilanPage() {
             <div style={{ fontSize: 12, color: "#4A4238", lineHeight: 1.9 }}>
               Marriage events typically manifest during the dashas of planets connected to houses 2, 7, and 11 — especially Venus, Jupiter, Rahu (for unconventional), and the 7th lord. The current dasha period influences your relationship readiness, timing of proposals, and marriage manifestation windows.
             </div>
-            {chart && (
+            {effectiveChart1 && (
               <div style={{ marginTop: 12, display: "flex", gap: 10, flexWrap: "wrap" }}>
-                {chart.dashas?.filter((d: { active?: boolean }) => d.active).map((d: { planet: string }, i: number) => (
+                {effectiveChart1.dashas?.filter((d: { active?: boolean }) => d.active).map((d: { planet: string }, i: number) => (
                   <div key={i} style={{ background: "rgba(200,160,48,0.08)", border: "1px solid rgba(200,160,48,0.25)", borderRadius: 8, padding: "6px 12px", fontSize: 12, color: "#c8a030" }}>
                     MD: {d.planet}
                   </div>
                 ))}
-                {chart.antardasha?.filter((d: { active?: boolean }) => d.active).map((d: { planet: string }, i: number) => (
+                {effectiveChart1.antardasha?.filter((d: { active?: boolean }) => d.active).map((d: { planet: string }, i: number) => (
                   <div key={i} style={{ background: "rgba(232,121,249,0.08)", border: "1px solid rgba(232,121,249,0.25)", borderRadius: 8, padding: "6px 12px", fontSize: 12, color: "#e879f9" }}>
                     AD: {d.planet}
                   </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import type { ChartData } from "@/lib/astro-engine/calculations";
 import {
   generateMasterPredictiveDossier,
@@ -20,9 +20,7 @@ export const MasterPredictiveDossierCard: React.FC<MasterPredictiveDossierCardPr
   className = "",
   defaultCollapsed = false,
 }) => {
-  const [dossier] = useState<MasterPredictiveDossier>(() =>
-    generateMasterPredictiveDossier(chart)
-  );
+  const dossier = useMemo<MasterPredictiveDossier>(() => generateMasterPredictiveDossier(chart), [chart]);
   const [copied, setCopied] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(defaultCollapsed);
   const [activeTab, setActiveTab] = useState<number | "all">("all");
