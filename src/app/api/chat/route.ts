@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getServerAiUsageState, incrementServerAiUsage } from "@/lib/server-usage";
 import { monitor } from "@/lib/server-monitoring";
 import { buildUnifiedAstroLifeChatPrompt } from "@/lib/ai-chat/astrolife-unified-context";
+import { searchJyotishKnowledge } from "@/lib/astro-engine/jyotishKnowledge";
 import { NextRequest, NextResponse } from "next/server";
 import { checkRateLimitDistributed, rateLimitResponse } from "@/lib/rate-limit";
 import {
@@ -587,12 +588,19 @@ export async function POST(req: NextRequest) {
     const requestUrl = new URL(req.url);
     const palmSessionId = body.palmSessionId ?? requestUrl.searchParams.get("palmSessionId");
 
+    const latestUserMsg = [...messages].reverse().find((m) => m.role === "user")?.content ?? "";
+    const kbMatches = searchJyotishKnowledge(latestUserMsg, 3);
+    const kbContext = kbMatches.length
+      ? `\nSHASTRIC KNOWLEDGE BASE REFERENCE:\n${kbMatches.map((m) => `- Q: ${m.question}\n  A: ${m.answer}`).join("\n")}`
+      : "";
+
     const existingSystemPrompt = [
       agent.system,
       chartContext   ? `\nUSER'S BIRTH CHART:\n${chartContext}` : "",
       vargaContext   ? `\nSHODASHA VARGA INTELLIGENCE:\n${vargaContext}` : "",
       transitContext ? `\nCURRENT TRANSITS:\n${transitContext}` : "",
       dailyFeedContext ? `\nDAILY FEED:\n${dailyFeedContext}` : "",
+      kbContext,
       `\nStyle: Premium Hinglish. Use structured sections with clear insight, key placements, and practical guidance. Aim for 450-650 words. Use ✦ bullets and short paragraphs. IMPORTANT: Ensure every sentence is 100% complete and never stop mid-sentence. Always provide full self-contained answers with a closing blessing or follow-up question. Sign off as: "${agent.emoji} ${agent.name}"`,
     ].join("");
 

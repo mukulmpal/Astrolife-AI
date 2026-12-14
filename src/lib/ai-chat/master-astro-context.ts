@@ -682,9 +682,11 @@ ${vedhaAlerts ? `- Active Gochar Vedha Signals:\n  ✦ ${vedhaAlerts}` : ""}`);
     sections.push(`### 16. CLASSICAL 8-PARAMETER MARRIAGE & RELATIONSHIP TIMING
 - Research Study Model: 8 Core Parameters (Vimshottari PAC in D1/D9, Chara Dasha DK/UL, Double Transit Jupiter+Saturn on 1/7 axis, Vivah Saham, Piya Milan connection)
 - Overall Timing Outlook: ${outlook}
-- Peak Marriage Timing Score: ${marriageScan.peakScore}/100 across 9-month horizon
-- Best Marriage Window: ${bestWin ? `${bestWin.month} (Score: ${bestWin.adjustedScore}/100, ${bestWin.verdict.toUpperCase()}) — ${bestWin.keyFactor}` : "Scanning ongoing"}
-- Double Transit Status: ${bestWin?.activeParams.includes("P4: Double transit Jupiter + Saturn") ? "Jupiter & Saturn double transit confirms active relationship manifestation." : "Double transit preparing alignment in upcoming months."}`);
+- Daily samples ranked: ${marriageScan.daysRanked}/${marriageScan.daysScanned}
+- Peak sample (planning only): ${bestWin ? `${bestWin.date} (core ${bestWin.score}/100, adjusted ${bestWin.adjustedScore}/100) — ${bestWin.keyFactor}` : "Unavailable"}
+- Missing inputs: ${bestWin?.missingInputs.join(", ") || (bestWin ? "None" : "Insufficient data")}
+- Sampled PD: ${bestWin?.pratyantardasha?.lord ?? "unavailable"}
+- Double Transit Status: ${bestWin?.parameters.find(p => p.id === "P4_double_transit")?.status ?? "unavailable"}`);
   } catch (err) {
     console.warn("[MasterAstroContext] Classical Marriage Timing error:", err);
   }

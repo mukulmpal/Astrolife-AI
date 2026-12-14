@@ -27,9 +27,6 @@ const nextConfig: NextConfig = {
       "./node_modules/puppeteer-core/**",
     ],
   },
-  typescript: {
-    ignoreBuildErrors: true,
-  },
   async redirects() {
     return [
       {
