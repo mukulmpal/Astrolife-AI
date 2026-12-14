@@ -63,6 +63,7 @@ export interface ChartProvenance {
 }
 
 export interface ChartData {
+  gender?: string;
   name: string;
   dob: string;
   tob: string;
@@ -415,8 +416,10 @@ export function computePlanets(jd: number, jdTTOverride?: number): Record<string
 
 // ── Retrograde detection ──────────────────────────────────────
 export function computeRetro(jd: number): Record<string, boolean> {
-  const p1 = computePlanets(jd - 0.5);
-  const p2 = computePlanets(jd + 0.5);
+  return retrogradeFromPositions(computePlanets(jd - 0.5), computePlanets(jd + 0.5));
+}
+
+export function retrogradeFromPositions(p1: Record<string, number>, p2: Record<string, number>): Record<string, boolean> {
   const res: Record<string, boolean> = { Sun: false, Moon: false };
   ['Mars','Mercury','Jupiter','Venus','Saturn','Rahu','Ketu'].forEach(p => {
     let d2 = p2[p] - p1[p];
@@ -579,7 +582,7 @@ export const CITY_COORDS: Record<string, { lat: number; lon: number; tz: number 
   "Singapore":       { lat: 1.3521, lon: 103.8198, tz: 8.0 },
 };
 
-function resolveChartLocation(
+export function resolveChartLocation(
   city: string,
   customLat?: number,
   customLon?: number,

@@ -6,3 +6,6 @@ backups/
 untitled folder/
 *.log
 .logs/
+scratch/
+data/kundlis/
+.env*

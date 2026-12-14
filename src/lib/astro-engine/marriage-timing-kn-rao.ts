@@ -3,14 +3,15 @@
  *
  * Based on an 8-parameter research study across 218 charts.
  *
+ * Percentages below describe the reference study, not measured model accuracy.
  * 8 Core Parameters (binary √ / ×):
- * P1: Vimshottari MD/AD ↔ Lagna/LL or 7H/7L by PAC in D1 + D9  — 100% hit rate
+ * P1: Vimshottari MD/AD ↔ marriage axis across D1 and D9, or both lords on the D1 axis
  * P2: Chara Antardasha ↔ DK / DKN / Dara Pada / Upapada         — 96%
  * P3: Transit Jupiter on Vivah Saham (LL_lon + 7L_lon mod 360)   — 77%
- * P4: Double Transit Jupiter + Saturn on Lagna/LL or 7H/7L       — 85%
+ * P4: Double Transit on Lagna/LL, 7H/7L or Vivah Saham       — 85%
  * P5: Piya Milan — transit LL and transit 7L connect             — 98%
  * P6: Transit Jupiter ↔ natal Venus (male) / natal Mars (female) — 68%
- * P7: Sun + planet cluster near Lagna zone or 7H zone            — 70%
+ * P7: At least four of nine planets near the 1/7 axis            — 70%
  * P8: Transit LL near 7H  OR  transit 7L near Lagna              — 59%
  *
  * Scoring: timingScore = round(fulfilledCount / 8 × 100)
@@ -21,12 +22,19 @@
  * O3: Active MD / AD lord in 5th or 11th house of D9
  */
 
+import { navamshaIndex } from "./marriage-inputs";
+import { doesSignAspect } from "./jaimini";
+import { RASHIS, VEDIC_PLANETS } from "./calculations";
+
 export type Language = "hinglish" | "hindi" | "english";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // INPUT
 // ─────────────────────────────────────────────────────────────────────────────
+export type RecentTransit = Pick<MarriageTimingInput, "transitJupiter" | "transitLagnaLord" | "transitSeventhLord"> & { daysBefore: number };
+
 export interface MarriageTimingInput {
+  recentTransits?: RecentTransit[];
   language?: Language;
 
   // ── D1 natal ──────────────────────────────────────────────────────────────
@@ -39,6 +47,7 @@ export interface MarriageTimingInput {
 
   // ── D9 navamsha ───────────────────────────────────────────────────────────
   d9LagnaSign?: string;
+  d9Planets?: Record<string, { house: number; sign: string }>;
   d9Seventh?: string;
   d9SeventhLord?: string;
   d9Venus?: { house: number; sign: string; dignity: string };
@@ -47,6 +56,8 @@ export interface MarriageTimingInput {
   // ── Vimshottari Dasha ─────────────────────────────────────────────────────
   currentMahadasha?: string;
   currentAntardasha?: string;
+  pratyantardasha?: { lord: string; start: string; end: string; d9House: number };
+  delay?: { status: "clear" | "active" | "mitigated"; factors: string[]; mitigations: string[] };
 
   // ── D9 dasha lord data (P1 D9 check, O3) ─────────────────────────────────
   d9MahadashaLordHouse?: number;
@@ -60,10 +71,10 @@ export interface MarriageTimingInput {
   transitSaturn?: { sign: string; house: number; retrograde?: boolean; lon?: number };
   transitJupiter?: { sign: string; house: number; retrograde?: boolean; lon?: number };
   transitVenus?: { sign: string; house: number };         // kept for compatibility
-  transitLagnaLord?: { sign: string; house: number };
-  transitSeventhLord?: { sign: string; house: number };
+  transitLagnaLord?: { sign: string; house: number; retrograde?: boolean; lon?: number };
+  transitSeventhLord?: { sign: string; house: number; retrograde?: boolean; lon?: number };
   transitPlanetHouses?: Record<string, number>;           // P7: planet→house from natal lagna
-  transitMoon?: { sign: string; house: number };          // O1: wedding day Moon transit
+  transitMoon?: { sign: string; house: number; lon?: number };          // O1: wedding day Moon transit
 
   // ── Natal references ──────────────────────────────────────────────────────
   natalAscendant?: string;
@@ -100,16 +111,19 @@ export interface MarriageTimingInput {
   vivahSahamSign?: string;
 
   // ── Gender (P6) ───────────────────────────────────────────────────────────
-  gender?: "male" | "female";      // default "male" → checks natal Venus
+  gender?: "male" | "female";      // Leave P6 unavailable when unspecified.
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
 // OUTPUT
 // ─────────────────────────────────────────────────────────────────────────────
 export interface TimingParameter {
+  specificity?: number;
+  priorHitDaysBefore?: number;
   id: string;
   name: string;
   description: string;
+  status: "fulfilled" | "partial" | "not_met" | "unavailable";
   fulfilled: boolean;    // Classical binary √ = true, × = false
   score: number;         // 100 = fulfilled √ | 55 = partial ~ | 0 = not met ×
   isActive: boolean;     // score >= 50 (used for UI highlighting)
@@ -130,6 +144,7 @@ export interface MarriageTimingResult {
   system: string;
   language: Language;
   timingScore: number;
+  pdSupport: boolean;
   activeParameterCount: number;     // count of fulfilled (√) params only
   totalParameterCount: number;
   strengthLabel: string;
@@ -146,6 +161,10 @@ export interface MarriageTimingResult {
     activeParameterCount: number;
     totalParameterCount: number;
     strengthLabel: string;
+    missingInputs: string[];
+    pdSupport: boolean;
+    delay?: MarriageTimingInput["delay"];
+    pratyantardasha?: MarriageTimingInput["pratyantardasha"];
     headline: string;
     narrative: string;
     strongestEvidence: string[];
@@ -172,7 +191,7 @@ export interface MarriageTimingResult {
     strength: string;
     activeParameters: string;
     narrative: string;
-    parameters: Array<{ name: string; score: number; explanation: string; evidence: string[] }>;
+    parameters: Array<{ name: string; status: TimingParameter["status"]; score: number; explanation: string; evidence: string[] }>;
     interpretation: string;
   };
   chatContext: string;
@@ -181,27 +200,33 @@ export interface MarriageTimingResult {
 // ─────────────────────────────────────────────────────────────────────────────
 // CONSTANTS & HELPERS
 // ─────────────────────────────────────────────────────────────────────────────
-const SIGNS = [
-  "Aries","Taurus","Gemini","Cancer","Leo","Virgo",
-  "Libra","Scorpio","Sagittarius","Capricorn","Aquarius","Pisces",
-];
-
+const SIGNS: readonly string[] = RASHIS;
 const SIGN_IDX: Record<string, number> = Object.fromEntries(SIGNS.map((s, i) => [s, i]));
-
-// Jaimini Rashi Drishti — movable signs aspect fixed (not adjacent); fixed aspect movable; etc.
-const RASHI_DRISHTI: Record<number, number[]> = {
-  0:[4,7,10], 1:[0,6,9], 2:[5,8,11], 3:[1,7,10],
-  4:[0,3,9],  5:[2,8,11], 6:[1,4,10], 7:[0,3,6],
-  8:[2,5,11], 9:[1,4,7],  10:[3,6,9], 11:[2,5,8],
+const SIGN_LORDS_MAP: Record<string, string> = {
+  Aries:"Mars", Taurus:"Venus", Gemini:"Mercury", Cancer:"Moon",
+  Leo:"Sun",   Virgo:"Mercury", Libra:"Venus",   Scorpio:"Mars",
+  Sagittarius:"Jupiter", Capricorn:"Saturn", Aquarius:"Saturn", Pisces:"Jupiter",
 };
+
+function isHouse(house: unknown): boolean {
+  return typeof house === "number" && Number.isInteger(house) && house >= 1 && house <= 12;
+}
+
+function validTransit(p?: { sign: string; house: number }): boolean {
+  return !!p && SIGNS.includes(p.sign) && isHouse(p.house);
+}
+
+function validLord(value?: string): boolean {
+  return VEDIC_PLANETS.some(planet => planet === value);
+}
 
 /** Two signs "connect" if same sign, 1-7 axis, or Jaimini rashi drishti. */
 function signsConnect(a: string, b: string): { ok: boolean; how: string } {
   const x = SIGN_IDX[a], y = SIGN_IDX[b];
-  if (x === undefined || y === undefined) return { ok: false, how: "" };
+  if (!Number.isInteger(x) || !Number.isInteger(y)) return { ok: false, how: "" };
   if (x === y) return { ok: true, how: "same sign" };
   if (((y - x + 12) % 12) === 6) return { ok: true, how: "1-7 axis" };
-  if (RASHI_DRISHTI[x]?.includes(y) || RASHI_DRISHTI[y]?.includes(x))
+  if (doesSignAspect(x, y))
     return { ok: true, how: "Jaimini rashi drishti" };
   return { ok: false, how: "" };
 }
@@ -231,20 +256,20 @@ function aspects(
  * it casts its aspects and effects not only from its occupied sign/house,
  * but ALSO from the preceding sign/house (Validated across classical research cases).
  */
-function getTransitPositions(p?: { sign: string; house: number; retrograde?: boolean; lon?: number }): Array<{ sign: string; house: number; isSandhiOrRetro: boolean }> {
-  if (!p || !p.sign) return [];
-  const res: Array<{ sign: string; house: number; isSandhiOrRetro: boolean }> = [
+function getTransitPositions(p?: { sign: string; house: number; retrograde?: boolean; lon?: number }): Array<{ sign: string; house: number; isSandhiOrRetro: boolean; sandhiDirection?: "preceding" | "next" }> {
+  if (!p || !validTransit(p)) return [];
+  const res: Array<{ sign: string; house: number; isSandhiOrRetro: boolean; sandhiDirection?: "preceding" | "next" }> = [
     { sign: p.sign, house: p.house, isSandhiOrRetro: false }
   ];
   const sIdx = SIGN_IDX[p.sign];
+  const degInSign = Number.isFinite(p.lon) ? ((p.lon! % 30) + 30) % 30 : NaN;
   const isRetro = p.retrograde === true;
-  const isSandhi = p.lon !== undefined && (p.lon % 30 < 2.0 || p.lon % 30 > 28.5);
-  if (isRetro || isSandhi) {
-    if (sIdx !== undefined && p.house > 0) {
-      const precSign = SIGNS[(sIdx - 1 + 12) % 12];
-      const precHouse = ((p.house - 2 + 12) % 12) + 1;
-      res.push({ sign: precSign, house: precHouse, isSandhiOrRetro: true });
-    }
+  const isEntrySandhi = degInSign < 2.0;
+
+  if ((isRetro || isEntrySandhi) && sIdx !== undefined && p.house > 0) {
+    const precSign = SIGNS[(sIdx - 1 + 12) % 12];
+    const precHouse = ((p.house - 2 + 12) % 12) + 1;
+    res.push({ sign: precSign, house: precHouse, isSandhiOrRetro: true, sandhiDirection: "preceding" });
   }
   return res;
 }
@@ -288,176 +313,179 @@ function strengthText(lang: Language | undefined, score: number): string {
 
 // ─────────────────────────────────────────────────────────────────────────────
 // P1 — VIMSHOTTARI DASHA PAC WITH MARRIAGE AXIS (D1 + D9)
-// Classical rule: MD or AD must have PAC with 7H/7L, Venus, Jupiter, or LL/Lagna
-// in BOTH D1 and D9.  Hit rate: 100%
-// ─────────────────────────────────────────────────────────────────────────────
-function evalP1(input: MarriageTimingInput): { fulfilled: boolean; score: number; evidence: string[] } {
-  const ev: string[] = [];
-  const md  = input.currentMahadasha  ?? "";
-  const ad  = input.currentAntardasha ?? "";
-  const d17L = input.d1SeventhLord    ?? "";
-  const LL   = input.d1LagnaLord      ?? "";
-  const d12L = input.d1SecondLord     ?? "";
-  const d11L = input.d1EleventhLord   ?? "";
-  const np   = input.natalPlanets     ?? {};
-  const in7  = input.planetsInSeventh ?? [];
+// Only MD and AD may combine their D1 and D9 evidence. PD is support only.
+function dashaLinks(i: MarriageTimingInput) {
+  const d1 = i.natalPlanets ?? {};
+  const d9 = i.d9Planets ?? {};
+  const opposite = (asc: string) => SIGNS[(SIGN_IDX[asc] + 6) % 12];
+  const asc1 = i.d1LagnaSign ?? i.natalAscendant ?? "";
+  const asc9 = i.d9LagnaSign ?? "";
+  const ll1 = i.d1LagnaLord ?? SIGN_LORDS_MAP[asc1];
+  const seventh1 = i.d1SeventhLord ?? SIGN_LORDS_MAP[i.d1Seventh ?? opposite(asc1)];
+  const ll9 = SIGN_LORDS_MAP[asc9];
+  const seventh9 = i.d9SeventhLord ?? SIGN_LORDS_MAP[i.d9Seventh ?? opposite(asc9)];
 
-  // ── D1 marriage-axis connection ──────────────────────────────────────────
-  // Primary: MD/AD IS a marriage lord (Venus, Jupiter, 7L, LL)
-  const primary = new Set(["Venus", "Jupiter", d17L, LL].filter(Boolean));
-  const mdPrimary = primary.has(md);
-  const adPrimary = primary.has(ad);
+  function pac(lord: string, placements: NonNullable<MarriageTimingInput["d9Planets"]>,
+               ll?: string, seventh?: string, fallbackHouse?: number) {
+    const targets = new Set([ll, seventh, "Venus"]);
+    function direct(name: string, house = placements[name]?.house) {
+      const reasons: string[] = [];
+      if (name === ll) reasons.push("Lagna lord");
+      if (name === seventh) reasons.push("7th lord");
+      if (!isHouse(house)) return { reasons, axisPac: reasons.length > 0 };
+      for (const axis of [1, 7]) {
+        if (house === axis) reasons.push("H" + axis + " occupant");
+        else if (aspects(aspType(name), house, axis)) reasons.push("aspects H" + axis);
+      }
+      let axisPac = reasons.length > 0;
+      for (const target of targets) {
+        if (!target || target === name || !validLord(target)) continue;
+        const other = placements[target]?.house;
+        if (!isHouse(other)) continue;
+        if (house === other) reasons.push("conjunct " + target);
+        else if (aspects(aspType(name), house, other)) reasons.push("aspects " + target);
+        else if (aspects(aspType(target), other, house)) reasons.push("aspected by " + target);
+        else continue;
+        if (target === ll || target === seventh) axisPac = true;
+      }
+      return { reasons, axisPac };
+    }
 
-  // Secondary: placed in 7th house, or aspects 7th house
-  const mdIn7   = in7.includes(md) || np[md]?.house === 7;
-  const adIn7   = in7.includes(ad) || np[ad]?.house === 7;
-  const mdAsp7  = np[md]?.house ? aspects(aspType(md), np[md].house, 7) : false;
-  const adAsp7  = np[ad]?.house ? aspects(aspType(ad), np[ad].house, 7) : false;
+    const placement = placements[lord];
+    const { reasons, axisPac } = direct(lord, placement?.house ?? fallbackHouse);
+    if (lord === "Rahu" || lord === "Ketu") {
+      const dispositor = SIGN_LORDS_MAP[placement?.sign];
+      if (dispositor === "Venus") reasons.push("Venus sign " + placement.sign);
+      else if (dispositor && validTransit(placements[dispositor])) {
+        // One hop only. A node's name or dignity is never evidence by itself.
+        const via = direct(dispositor).reasons;
+        if (via.length) reasons.push("dispositor " + dispositor + " (" + via.join(", ") + ")");
+      }
+    }
+    return { reasons, axisPac };
+  }
 
-  // Supportive: 2nd or 11th lord
-  const mdSupport = md === d12L || md === d11L;
-  const adSupport = ad === d12L || ad === d11L;
-
-  const d1Strong    = mdPrimary || adPrimary || mdIn7 || adIn7;
-  const d1Moderate  = mdAsp7  || adAsp7 || mdSupport || adSupport;
-  const d1Hit = d1Strong || d1Moderate;
-
-  if (mdPrimary) ev.push(`Mahadasha: ${md} is a primary marriage lord (Venus/Jupiter/7L/LL)`);
-  if (adPrimary) ev.push(`Antardasha: ${ad} is a primary marriage lord`);
-  if (mdIn7 && !mdPrimary)   ev.push(`MD lord ${md} placed in natal 7th house (D1)`);
-  if (adIn7 && !adPrimary)   ev.push(`AD lord ${ad} placed in natal 7th house (D1)`);
-  if (mdAsp7 && !mdIn7 && !mdPrimary) ev.push(`MD lord ${md} aspects natal 7th house from H${np[md]?.house}`);
-  if (adAsp7 && !adIn7 && !adPrimary) ev.push(`AD lord ${ad} aspects natal 7th house from H${np[ad]?.house}`);
-  if ((mdSupport || adSupport) && !d1Strong) ev.push(`${mdSupport ? md : ad} is 2nd/11th lord — secondary marriage support`);
-
-  // ── D9 confirmation ──────────────────────────────────────────────────────
-  const mdD9H = input.d9MahadashaLordHouse  ?? 0;
-  const adD9H = input.d9AntardashaLordHouse ?? 0;
-  const mdDig = input.d9MahadashaLordDignity  ?? "—";
-  const adDig = input.d9AntardashaLordDignity ?? "—";
-  const mdVg  = input.mahadashaVargottama  ?? false;
-  const adVg  = input.antardashaVargottama ?? false;
-
-  const hasD9Data = mdD9H > 0 || adD9H > 0 || mdVg || adVg;
-
-  // "Connected" in D9 = 7th/1st/5th/9th/11th house, OR vargottama, OR exalted/own
-  const D9_GOOD = [1, 5, 7, 9, 11];
-  const mdD9Ok = D9_GOOD.includes(mdD9H) || mdVg || ["Exalted","Own"].includes(mdDig);
-  const adD9Ok = D9_GOOD.includes(adD9H) || adVg || ["Exalted","Own"].includes(adDig);
-  const d9Hit  = mdD9Ok || adD9Ok;
-
-  if (mdD9Ok) ev.push(`MD lord ${md} in D9 H${mdD9H}${mdVg ? " (vargottama)" : mdDig !== "—" ? ` (${mdDig})` : ""} — D9 supports`);
-  if (adD9Ok) ev.push(`AD lord ${ad} in D9 H${adD9H}${adVg ? " (vargottama)" : adDig !== "—" ? ` (${adDig})` : ""} — D9 confirms`);
-
-  if (!d1Hit) ev.push(`${md}/${ad} not connected to marriage axis in D1 — weak dasha period for marriage`);
-  if (d1Hit && !hasD9Data) ev.push("D9 data unavailable — D1 connection found but D9 confirmation pending");
-  if (d1Hit && hasD9Data && !d9Hit) ev.push(`${md}/${ad} in unfavourable D9 position — D9 doesn't confirm D1 connection`);
-
-  const fulfilled = d1Strong && d9Hit;                           // strict: primary D1 + D9 both
-  const score = fulfilled ? 100 : (d1Hit && !hasD9Data) ? 55    // D1 ok, D9 unknown
-              : (d1Hit && !d9Hit) ? 55                           // D1 ok, D9 weak
-              : d1Moderate ? 55 : 0;                             // only secondary D1
-
-  return { fulfilled, score, evidence: ev };
+  function check(level: string, lord = "", house?: number, dignity?: string, vargottama?: boolean) {
+    const h9 = d9[lord]?.house ?? house;
+    const usable = validLord(lord) && isHouse(h9);
+    const d1Link = usable ? pac(lord, d1, ll1, seventh1,
+      i.planetsInSeventh?.includes(lord) ? 7 : undefined) : undefined;
+    const natal = d1Link?.reasons ?? [];
+    const actualNatalPac = natal.length > 0;
+    const nav = usable ? pac(lord, d9, ll9, seventh9, h9).reasons : [];
+    if (usable && lord === "Venus") natal.push("Venus");
+    const secondary = usable && [i.d1SecondLord, i.d1EleventhLord].includes(lord);
+    // Older saved inputs supplied only the dasha houses, without the D9 planet map.
+    const legacy = usable && !i.d9Planets && lord !== "Rahu" && lord !== "Ketu";
+    if (legacy && lord === "Jupiter") natal.push("karaka");
+    const legacySupport = legacy && (vargottama === true || dignity === "Own" || dignity === "Exalted" || h9 === 9);
+    const legacy511 = legacy && (h9 === 5 || h9 === 11);
+    const primary = natal.some(reason => reason !== "aspects H7");
+    const independent = (natal.length > 0 && nav.length > 0) || (primary && legacySupport);
+    const confirmed = independent || (primary && legacy511);
+    const reasons = [...natal, ...(secondary ? ["H2/H11 lord (secondary)"] : [])];
+    const evidence = usable ? level + " " + lord + " · D1 " + (reasons.join(", ") || "no axis link") +
+      " · D9 H" + h9 + " " + (nav.join(", ") || (legacySupport || legacy511 ? "legacy support" : "no axis link"))
+      : level + " unavailable";
+    return { lord, confirmed, linked: reasons.length > 0, independent, evidence,
+      natalPac: natal.length > 0, navPac: nav.length > 0, actualNatalPac };
+  }
+  const md = check("MD", i.currentMahadasha, i.d9MahadashaLordHouse, i.d9MahadashaLordDignity, i.mahadashaVargottama);
+  const ad = check("AD", i.currentAntardasha, i.d9AntardashaLordHouse, i.d9AntardashaLordDignity, i.antardashaVargottama);
+  const pd = check("PD", i.pratyantardasha?.lord, i.pratyantardasha?.d9House);
+  const acrossCharts = (md.natalPac && ad.navPac) || (ad.natalPac && md.navPac);
+  // Require distinct lords with placement evidence before adding generic karaka labels.
+  const bothOnD1Axis = md.lord !== ad.lord && md.actualNatalPac && ad.actualNatalPac;
+  if (!md.confirmed && !ad.confirmed && (acrossCharts || bothOnD1Axis)) {
+    for (const link of [md, ad]) {
+      link.confirmed = link.independent = true;
+      link.evidence += acrossCharts ? " · paired MD/AD" : " · paired MD/AD on D1 axis";
+    }
+  }
+  for (const link of [md, ad, pd]) link.evidence += link.confirmed ? " · confirmed" : " · unconfirmed";
+  return [md, ad, pd];
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// P2 — CHARA ANTARDASHA ↔ DK / DKN / DARA PADA / UPAPADA
-// Classical rule: current Chara Antardasha sign must connect (signsConnect) to at
-// least one of: DK (Darakaraka), DKN (DK-navamsha), A7 (Dara Pada), A12 (Upapada)
-// Hit rate: 96%
-// ─────────────────────────────────────────────────────────────────────────────
+function evalP1([md, ad, pd]: ReturnType<typeof dashaLinks>) {
+  const fulfilled = md.confirmed || ad.confirmed;
+  const evidence = [md, ad].sort((a, b) => Number(b.confirmed) - Number(a.confirmed)).map(l => l.evidence);
+  evidence.push(pd.evidence + " · supporting only");
+  return { fulfilled, score: fulfilled ? 100 : md.linked || ad.linked ? 55 : 0, evidence };
+}
+
+function p2Targets(i: MarriageTimingInput) {
+  const targets = new Map<string, string[]>();
+  for (const [label, sign] of [
+    ["Darakaraka", i.darakarakaSign], ["DK Navamsha", i.darakarakaNavamsha],
+    ["Dara Pada A7", i.daraPadaSign], ["Upapada UL", i.upapadaSign],
+    ["D1 7L", i.natalPlanets?.[i.d1SeventhLord ?? SIGN_LORDS_MAP[i.d1Seventh ?? ""]]?.sign],
+    ["D9 7L", i.d9Planets?.[i.d9SeventhLord ?? SIGN_LORDS_MAP[i.d9Seventh ?? ""]]?.sign],
+  ] as const) {
+    if (sign && SIGNS.includes(sign)) targets.set(sign, [...(targets.get(sign) ?? []), label]);
+  }
+  return targets;
+}
+
 function evalP2(input: MarriageTimingInput): { fulfilled: boolean; score: number; evidence: string[] } {
   const ev: string[] = [];
   // Use charaAntardashaSign first; fall back to charaDashaSign (MD sign)
-  const charaAD = input.charaAntardashaSign ?? input.charaDashaSign ?? "";
+  const charaAD = input.charaAntardashaSign ?? "";
 
   if (!charaAD) {
     ev.push("Chara Antardasha sign not available — Jaimini data required for P2");
     return { fulfilled: false, score: 0, evidence: ev };
   }
 
-  const dk  = input.darakarakaSign      ?? "";
-  const dkN = input.darakarakaNavamsha  ?? "";
-  const a7  = input.daraPadaSign        ?? "";
-  const ul  = input.upapadaSign         ?? "";
-
-  if (!dk && !a7 && !ul) {
-    ev.push("Jaimini marriage axis data not available (DK/A7/UL needed)");
-    return { fulfilled: false, score: 0, evidence: ev };
+  const targets = p2Targets(input);
+  let fulfilled = false;
+  for (const [sign, labels] of targets) {
+    const c = signsConnect(charaAD, sign);
+    const detail = "Chara AD " + charaAD + " ↔ " + labels.join(" / ") + " " + sign + " · " + (c.how || "no connection");
+    if (c.ok) ev.unshift(detail);
+    else ev.push(detail);
+    fulfilled ||= c.ok;
   }
-
-  let hits = 0;
-  if (dk)  { const c = signsConnect(charaAD, dk);  if (c.ok) { hits++; ev.push(`Chara AD ${charaAD} ↔ Darakaraka ${dk} (${c.how})`); } }
-  if (dkN) { const c = signsConnect(charaAD, dkN); if (c.ok) { hits++; ev.push(`Chara AD ${charaAD} ↔ DK-Navamsha ${dkN} (${c.how})`); } }
-  if (a7)  { const c = signsConnect(charaAD, a7);  if (c.ok) { hits++; ev.push(`Chara AD ${charaAD} ↔ Dara Pada A7 ${a7} (${c.how})`); } }
-  if (ul)  { const c = signsConnect(charaAD, ul);  if (c.ok) { hits++; ev.push(`Chara AD ${charaAD} ↔ Upapada UL ${ul} (${c.how})`); } }
-
-  if (hits === 0) ev.push(`Chara AD ${charaAD} not connecting to DK(${dk||"?"}), A7(${a7||"?"}), or UL(${ul||"?"})`);
-
-  const fulfilled = hits >= 1;
   return { fulfilled, score: fulfilled ? 100 : 0, evidence: ev };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
 // P3 — TRANSIT JUPITER ON VIVAH SAHAM
 // Vivah Saham = (Lagna Lord longitude + 7th Lord longitude) mod 360 → sign
-// (NOT the classical Arabic lot formula — classical formula specific formula)
 // Hit rate: 77%
 // ─────────────────────────────────────────────────────────────────────────────
-function evalP3(input: MarriageTimingInput): { fulfilled: boolean; score: number; evidence: string[] } {
-  const ev: string[] = [];
-  const vs  = input.vivahSahamSign ?? "";
-  const jPositions = getTransitPositions(input.transitJupiter);
+function transitLabel(pos: ReturnType<typeof getTransitPositions>[number]) {
+  const source = pos.sandhiDirection === "next" ? " via exit sandhi" :
+    pos.isSandhiOrRetro ? " via preceding sign (retro/sandhi)" : "";
+  return pos.sign + " H" + pos.house + source;
+}
 
-  if (!vs) {
-    ev.push("Vivah Saham not computed — ensure scanner uses (LL_lon + 7L_lon) % 360 formula");
-    return { fulfilled: false, score: 0, evidence: ev };
+// P3 and P6 use the same sign-based aspects, including alternate transit positions.
+function jupiterContact(input: MarriageTimingInput, sign: string, target: string, allowJaimini: boolean) {
+  const positions = getTransitPositions(input.transitJupiter);
+  const hit = positions.find(p => p.sign === sign) ??
+    positions.find(p => aspects("Jupiter", SIGN_IDX[p.sign] + 1, SIGN_IDX[sign] + 1));
+  if (hit) {
+    const distance = (SIGN_IDX[sign] - SIGN_IDX[hit.sign] + 12) % 12 + 1;
+    const how = distance === 1 ? "conjunct" : distance + "th aspect on";
+    return { fulfilled: true, score: 100, specificity: distance === 1 ? 3 : 1, evidence: ["Transit Jupiter in " + transitLabel(hit) + " · " + how + " " + target + " in " + sign] };
   }
-  if (jPositions.length === 0) {
-    ev.push(`Vivah Saham in ${vs}; Jupiter transit data unavailable`);
-    return { fulfilled: false, score: 0, evidence: ev };
-  }
+  const soft = allowJaimini && positions.find(p => signsConnect(p.sign, sign).ok);
+  return { fulfilled: false, score: soft ? 55 : 0, evidence: [
+    "Transit Jupiter " + (soft ? transitLabel(soft) + " · Jaimini connection only to " : "does not activate ") + target + " in " + sign,
+  ] };
+}
 
-  // Check direct conjunction in any active transit position (direct or retro/sandhi)
-  for (const pos of jPositions) {
-    if (pos.sign === vs) {
-      ev.push(`Transit Jupiter ${pos.isSandhiOrRetro ? "(acting from preceding sign via retro/sandhi) " : ""}conjunct Vivah Saham in ${vs} — direct marriage Saham activation`);
-      return { fulfilled: true, score: 100, evidence: ev };
-    }
-  }
-
-  // Check aspects
-  for (const pos of jPositions) {
-    const vsIdx = SIGN_IDX[vs] ?? -1;
-    const jIdx  = SIGN_IDX[pos.sign] ?? -1;
-    if (vsIdx >= 0 && jIdx >= 0) {
-      const asp5 = SIGNS[(jIdx + 4) % 12];
-      const asp7 = SIGNS[(jIdx + 6) % 12];
-      const asp9 = SIGNS[(jIdx + 8) % 12];
-      if (vs === asp5 || vs === asp7 || vs === asp9) {
-        ev.push(`Transit Jupiter in ${pos.sign}${pos.isSandhiOrRetro ? " (retrograde/sandhi influence)" : ""} aspects Vivah Saham ${vs} — Saham partially activated`);
-        return { fulfilled: false, score: 55, evidence: ev };
-      }
-      const c = signsConnect(pos.sign, vs);
-      if (c.ok) {
-        ev.push(`Transit Jupiter (${pos.sign}${pos.isSandhiOrRetro ? " retro/sandhi" : ""}) connects to Vivah Saham ${vs} via ${c.how}`);
-        return { fulfilled: false, score: 55, evidence: ev };
-      }
-    }
-  }
-
-  ev.push(`Transit Jupiter in ${input.transitJupiter?.sign ?? "—"} — Vivah Saham ${vs} not activated this period`);
-  return { fulfilled: false, score: 0, evidence: ev };
+function evalP3(input: MarriageTimingInput) {
+  return jupiterContact(input, input.vivahSahamSign!, "Vivah Saham", true);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
 // P4 — DOUBLE TRANSIT: JUPITER + SATURN ON LAGNA/LL  OR  7H/7L
 // Classical rule: Both outer planets must simultaneously activate the marriage axis
-// (houses 1 or 7, or where the lagna lord / 7th lord sit natally).
+// Each may reach a different target, including Vivah Saham.
 // Hit rate: 85%
 // ─────────────────────────────────────────────────────────────────────────────
-function evalP4(input: MarriageTimingInput): { fulfilled: boolean; score: number; evidence: string[] } {
+function evalP4(input: MarriageTimingInput) {
   const ev: string[] = [];
   const jPositions = getTransitPositions(input.transitJupiter);
   const sPositions = getTransitPositions(input.transitSaturn);
@@ -470,196 +498,82 @@ function evalP4(input: MarriageTimingInput): { fulfilled: boolean; score: number
     return { fulfilled: false, score: 0, evidence: ev };
   }
 
-  // Natal house of Lagna Lord and 7th Lord (for expanded axis)
-  const llNatalH = np[LL]?.house  ?? 0;
-  const slNatalH = np[d17L]?.house ?? 0;
-
-  function activatesAxis(planet: "Jupiter"|"Saturn", pos: { sign: string; house: number; isSandhiOrRetro: boolean }): { ok: boolean; what: string; note: string } {
-    const trHouse = pos.house;
-    const note = pos.isSandhiOrRetro ? ` (acting from H${trHouse} / ${pos.sign} via retro/sandhi)` : ` (H${trHouse})`;
-    if (aspects(planet, trHouse, 1)) return { ok: true, what: `H1 (Lagna)`, note };
-    if (aspects(planet, trHouse, 7)) return { ok: true, what: `H7 (7th house)`, note };
-    if (llNatalH > 0 && aspects(planet, trHouse, llNatalH)) return { ok: true, what: `H${llNatalH} (${LL}'s house)`, note };
-    if (slNatalH > 0 && aspects(planet, trHouse, slNatalH)) return { ok: true, what: `H${slNatalH} (${d17L}'s house)`, note };
-    return { ok: false, what: "", note: "" };
+  const targets = new Map<number, string[]>([[1, ["Lagna"]], [7, ["7th"]]]);
+  for (const lord of new Set([LL, d17L])) {
+    const h = np[lord]?.house;
+    if (validLord(lord) && isHouse(h)) targets.set(h, [...(targets.get(h) ?? []), lord]);
   }
-
-  let jAct = { ok: false, what: "", note: "" };
-  for (const pos of jPositions) {
-    const act = activatesAxis("Jupiter", pos);
-    if (act.ok) { jAct = act; break; }
+  const asc = SIGN_IDX[input.d1LagnaSign ?? input.natalAscendant ?? ""] ??
+    (SIGN_IDX[jPositions[0].sign] - jPositions[0].house + 13) % 12;
+  const vs = SIGN_IDX[input.vivahSahamSign ?? ""];
+  if (Number.isInteger(vs)) {
+    const h = (vs - asc + 12) % 12 + 1;
+    targets.set(h, [...(targets.get(h) ?? []), "Vivah Saham"]);
   }
-
-  let sAct = { ok: false, what: "", note: "" };
-  for (const pos of sPositions) {
-    const act = activatesAxis("Saturn", pos);
-    if (act.ok) { sAct = act; break; }
+  const describe = (h: number) => "H" + h + " (" + targets.get(h)?.join(", ") + ")";
+  function hits(planet: "Jupiter" | "Saturn", positions: ReturnType<typeof getTransitPositions>) {
+    const result = new Map<number, string>();
+    for (const pos of positions) {
+      for (const h of targets.keys()) {
+        if (result.has(h) || !aspects(planet, pos.house, h)) continue;
+        const source = "H" + pos.house + (pos.isSandhiOrRetro ? " via retro/sandhi" : "");
+        result.set(h, source + " → " + describe(h));
+      }
+    }
+    ev.push(planet + " · " + ([...result.values()].join(", ") || "no axis contact"));
+    return result;
   }
-
-  if (jAct.ok) ev.push(`Jupiter${jAct.note} activates ${jAct.what}`);
-  else ev.push(`Jupiter (H${input.transitJupiter?.house}) — not activating marriage axis`);
-
-  if (sAct.ok) ev.push(`Saturn${sAct.note} activates ${sAct.what}`);
-  else ev.push(`Saturn (H${input.transitSaturn?.house}) — not activating marriage axis`);
-
-  if (jAct.ok && sAct.ok) {
-    ev.push("DOUBLE TRANSIT COMPLETE — Jupiter + Saturn both activate marriage axis simultaneously");
-    return { fulfilled: true, score: 100, evidence: ev };
-  }
-  if (jAct.ok || sAct.ok) {
-    return { fulfilled: false, score: 55, evidence: ev };
-  }
-  return { fulfilled: false, score: 0, evidence: ev };
+  const j = hits("Jupiter", jPositions);
+  const s = hits("Saturn", sPositions);
+  const common = [...j.keys()].filter(h => s.has(h));
+  const fulfilled = j.size > 0 && s.size > 0;
+  if (common.length) ev.unshift("Double transit on " + common.map(describe).join(", "));
+  else if (fulfilled) ev.unshift("Double transit on separate marriage targets");
+  const sharedDirect = common.some(h => aspects("Jupiter", jPositions[0].house, h) &&
+    aspects("Saturn", sPositions[0].house, h));
+  return { fulfilled, specificity: sharedDirect ? 2 : common.length ? 1 : 0, score: fulfilled ? 100 : j.size || s.size ? 55 : 0, evidence: ev };
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// P5 — PIYA MILAN: TRANSIT LAGNA LORD + TRANSIT 7TH LORD CONNECT
-// Classical rule: The two lord-rulers of self (LL) and partner (7L) must come
-// together in transit — by conjunction, 1-7 axis, or Jaimini signs connection.
-// Hit rate: 98%
-// ─────────────────────────────────────────────────────────────────────────────
-function evalP5(input: MarriageTimingInput): { fulfilled: boolean; score: number; evidence: string[] } {
-  const ev: string[] = [];
-  const tLL = input.transitLagnaLord;
-  const t7L = input.transitSeventhLord;
-
-  if (!tLL || !t7L) {
-    ev.push("Transit lagna lord / 7th lord positions not available — P5 cannot be evaluated");
-    return { fulfilled: false, score: 0, evidence: ev };
+// P5 measures a relationship between two lords. P8 owns individual house visits.
+function evalP5(input: MarriageTimingInput) {
+  const first = getTransitPositions(input.transitLagnaLord);
+  const seventh = getTransitPositions(input.transitSeventhLord);
+  let jaimini = "";
+  for (const ll of first) {
+    for (const sl of seventh) {
+      const pair = "LL " + transitLabel(ll) + " · 7L " + transitLabel(sl);
+      const forward = aspects(aspType(input.d1LagnaLord), ll.house, sl.house);
+      const reverse = aspects(aspType(input.d1SeventhLord), sl.house, ll.house);
+      if (forward || reverse) {
+        const how = ll.house === sl.house ? "conjunction" : forward && reverse ? "mutual aspect" :
+          forward ? "LL aspects 7L" : "7L aspects LL";
+        return { fulfilled: true, score: 100, evidence: [pair + " · " + how] };
+      }
+      if (!jaimini && signsConnect(ll.sign, sl.sign).ok) jaimini = pair + " · Jaimini rashi drishti";
+    }
   }
-
-  const llH = tLL.house, l7H = t7L.house;
-  const llS = tLL.sign,  l7S = t7L.sign;
-
-  // Strong: conjunction or 1-7 axis or one in the other's natal house
-  const conjunct   = llH > 0 && l7H > 0 && llH === l7H;
-  const axis17     = (llH === 1 && l7H === 7) || (llH === 7 && l7H === 1);
-  const llIn7H     = llH === 7;
-  const l7InLagna  = l7H === 1;
-
-  if (conjunct)  { ev.push(`Piya Milan: transit LL + 7L conjunct in H${llH} — peak marriage trigger`); }
-  if (axis17)    { ev.push(`Piya Milan: LL in H${llH} ↔ 7L in H${l7H} — 1-7 axis complete`); }
-  if (llIn7H && !axis17)   ev.push(`Transit Lagna lord in natal 7th house`);
-  if (l7InLagna && !axis17) ev.push(`Transit 7th lord in natal Lagna`);
-
-  const strong = conjunct || axis17 || llIn7H || l7InLagna;
-
-  // Mild: signs connect by Jaimini, or mutual special aspect
-  const c = signsConnect(llS, l7S);
-  const llAsp = aspType(input.d1LagnaLord);
-  const l7Asp = aspType(input.d1SeventhLord);
-  const mutualAsp = llH > 0 && l7H > 0 &&
-    (aspects(llAsp, llH, l7H) || aspects(l7Asp, l7H, llH));
-
-  if (!strong && c.ok)       ev.push(`Transit LL (${llS}) ↔ 7L (${l7S}) — ${c.how} (Piya Milan soft connection)`);
-  if (!strong && mutualAsp)  ev.push(`Transit LL (H${llH}) and 7L (H${l7H}) in mutual planetary aspect`);
-
-  const mild = c.ok || mutualAsp;
-
-  if (!strong && !mild)
-    ev.push(`Transit LL H${llH} (${llS}) and 7L H${l7H} (${l7S}) — not connecting this period`);
-
-  // Any connection counts as fulfilled (98% hit rate means the bar is broad)
-  const fulfilled = strong || mild;
-  const score = strong ? 100 : mild ? 55 : 0;
-  return { fulfilled, score, evidence: ev };
+  return { fulfilled: !!jaimini, score: jaimini ? 100 : 0, evidence: [jaimini || "Transit LL and 7L do not connect"] };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
 // P6 — TRANSIT JUPITER ↔ NATAL VENUS (MALE) / NATAL MARS (FEMALE)
-// Classical rule: Jupiter must transit over the gender-specific romance karaka.
-// Male: natal Venus.  Female: natal Mars.  Hit rate: 68%
-// ─────────────────────────────────────────────────────────────────────────────
-function evalP6(input: MarriageTimingInput): { fulfilled: boolean; score: number; evidence: string[] } {
-  const ev: string[] = [];
-  const jPositions = getTransitPositions(input.transitJupiter);
-
-  if (jPositions.length === 0) {
-    ev.push("Jupiter transit data unavailable — P6 cannot be evaluated");
-    return { fulfilled: false, score: 0, evidence: ev };
-  }
-
-  const isFemale = input.gender === "female";
-  const targetSign = isFemale ? (input.natalMarsSign ?? "") : (input.natalVenusSign ?? "");
-  const targetHouse = isFemale ? (input.natalMarsHouse ?? 0) : (input.natalVenusHouse ?? 0);
-  const karaka = isFemale ? "natal Mars" : "natal Venus";
-
-  if (!targetSign && !targetHouse) {
-    ev.push(`${isFemale ? "Natal Mars" : "Natal Venus"} data not available — P6 cannot be evaluated`);
-    return { fulfilled: false, score: 0, evidence: ev };
-  }
-
-  // Direct conjunction: Jupiter in same sign as natal Venus/Mars
-  for (const pos of jPositions) {
-    if (targetSign && pos.sign === targetSign) {
-      ev.push(`Transit Jupiter ${pos.isSandhiOrRetro ? "(acting from preceding sign via retro/sandhi) " : ""}conjunct ${karaka} in ${targetSign} — romance karaka directly activated`);
-      return { fulfilled: true, score: 100, evidence: ev };
-    }
-  }
-
-  // Jupiter's special aspects (5th/7th/9th) on natal Venus/Mars house
-  for (const pos of jPositions) {
-    if (pos.house > 0 && targetHouse > 0 && aspects("Jupiter", pos.house, targetHouse)) {
-      ev.push(`Transit Jupiter (H${pos.house}${pos.isSandhiOrRetro ? " retro/sandhi" : ""}) aspects ${karaka} (H${targetHouse}) — karaka aspected`);
-      return { fulfilled: false, score: 55, evidence: ev };
-    }
-  }
-
-  ev.push(`Transit Jupiter (${input.transitJupiter?.sign} H${input.transitJupiter?.house}) not activating ${karaka}${targetSign ? ` in ${targetSign}` : ""}`);
-  return { fulfilled: false, score: 0, evidence: ev };
+function evalP6(input: MarriageTimingInput) {
+  return input.gender === "female"
+    ? jupiterContact(input, input.natalMarsSign!, "natal Mars", false)
+    : jupiterContact(input, input.natalVenusSign!, "natal Venus", false);
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// P7 — SUN + PLANET CLUSTER NEAR LAGNA ZONE OR 7H ZONE
-// Classical rule: Sun and most transiting planets should cluster in or around the
-// Lagna (houses 12-1-2) or 7th house (houses 6-7-8) at marriage time.
-// Hit rate: 70%
-// ─────────────────────────────────────────────────────────────────────────────
-function evalP7(input: MarriageTimingInput): { fulfilled: boolean; score: number; evidence: string[] } {
-  const ev: string[] = [];
-  const tph = input.transitPlanetHouses ?? {};
-
-  const PLANET_LIST = ["Sun","Moon","Mars","Mercury","Jupiter","Venus","Saturn"];
-  const sunH = tph["Sun"] ?? 0;
-
-  if (!sunH && Object.keys(tph).length === 0) {
-    ev.push("Transit planet houses not provided — P7 cannot be evaluated");
-    return { fulfilled: false, score: 0, evidence: ev };
-  }
-
-  const LAGNA_ZONE   = [12, 1, 2];
-  const SEVENTH_ZONE = [6, 7, 8];
-
-  const inLagna  = PLANET_LIST.filter(p => LAGNA_ZONE.includes(tph[p]   ?? 0));
-  const inSeventh= PLANET_LIST.filter(p => SEVENTH_ZONE.includes(tph[p] ?? 0));
-  const maxZone  = Math.max(inLagna.length, inSeventh.length);
-  const bestZone = inLagna.length >= inSeventh.length ? "lagna zone" : "7th zone";
-  const bestPlanets = inLagna.length >= inSeventh.length ? inLagna : inSeventh;
-
-  const sunInLagna  = LAGNA_ZONE.includes(sunH);
-  const sunIn7th    = SEVENTH_ZONE.includes(sunH);
-  const sunInZone   = sunInLagna || sunIn7th;
-  const sunZone     = sunInLagna ? "lagna zone" : "7th zone";
-
-  if (sunInZone) ev.push(`Sun in ${sunZone} (H${sunH}) — leading indicator met`);
-  else ev.push(`Sun in H${sunH} — not in lagna zone or 7th zone (P7 weak)`);
-
-  if (maxZone > 0) ev.push(`${maxZone} planets in ${bestZone}: ${bestPlanets.join(", ")}`);
-
-  // fulfilled: Sun in zone AND 4+ planets (Sun + 3 others = "most")
-  if (sunInZone && maxZone >= 4) {
-    ev.push(`Cluster confirmed — ${maxZone}/7 planets in ${bestZone} with Sun`);
-    return { fulfilled: true, score: 100, evidence: ev };
-  }
-  if (sunInZone && maxZone >= 3) {
-    ev.push(`Partial cluster — ${maxZone}/7 planets in ${bestZone} (need 4+)`);
-    return { fulfilled: false, score: 55, evidence: ev };
-  }
-
-  return { fulfilled: false, score: 0, evidence: ev };
+// P7 — Count each planet once across the combined Lagna and seventh-house zones.
+function evalP7(input: MarriageTimingInput) {
+  const zone = [12, 1, 2, 6, 7, 8];
+  const cluster = VEDIC_PLANETS.filter(name => zone.includes(input.transitPlanetHouses![name]));
+  const fulfilled = cluster.length >= 4;
+  return {
+    fulfilled, specificity: cluster.length >= 5 ? 1 : 0, score: fulfilled ? 100 : cluster.length === 3 ? 55 : 0,
+    evidence: [cluster.length + "/9 planets in H" + zone.join("/") + " · " + cluster.join(", ")],
+  };
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
 // P8 — TRANSIT LL NEAR 7H  OR  TRANSIT 7L NEAR LAGNA
 // Classical rule: Lagna lord transiting near the 7th house, or 7th lord transiting
 // near the Lagna — the two axis lords cross-visit each other's domain.
@@ -702,14 +616,14 @@ function evalP8(input: MarriageTimingInput): { fulfilled: boolean; score: number
 
 // ─────────────────────────────────────────────────────────────────────────────
 // O1 — ROLE OF MOON ON MARRIAGE DAY
-// Classical rule: Transiting Moon on marriage day connects to natal Moon
+// Classical rule: Transiting Moon on marriage day connects to H1, H7, natal Moon
 // (Janma Rashi), RK axis, Karakamsha (KL), Darakaraka Navamsha (DKN), or transit LL/7L.
 // ─────────────────────────────────────────────────────────────────────────────
 function evalO1(input: MarriageTimingInput): { points: number; evidence: string[] } {
   const ev: string[] = [];
   const tMoon = input.transitMoon;
 
-  if (!tMoon?.sign) {
+  if (!tMoon || !validTransit(tMoon)) {
     ev.push("Transit Moon data not provided (evaluated for exact wedding muhurat day)");
     return { points: 0, evidence: ev };
   }
@@ -723,6 +637,10 @@ function evalO1(input: MarriageTimingInput): { points: number; evidence: string[
   const t7LSign = input.transitSeventhLord?.sign ?? "";
 
   let hits = 0;
+  if (tMoon.house === 1 || tMoon.house === 7) {
+    hits++;
+    ev.push("Transit Moon on the marriage axis in H" + tMoon.house);
+  }
   if (natalMoon && tmS === natalMoon) {
     hits++;
     ev.push(`Transit Moon in ${tmS} over Janma Rashi (natal Moon) — supreme classical wedding trigger`);
@@ -757,46 +675,52 @@ function evalO1(input: MarriageTimingInput): { points: number; evidence: string[
 // ─────────────────────────────────────────────────────────────────────────────
 function evalO2(input: MarriageTimingInput): { points: number; evidence: string[] } {
   const ev: string[] = [];
-  const satS = input.transitSaturn?.sign ?? "";
-  const dk   = input.darakarakaSign      ?? "";
-
-  if (!satS) { ev.push("Saturn transit sign unavailable"); return { points: 0, evidence: ev }; }
-  if (!dk)   { ev.push("Darakaraka sign unavailable");    return { points: 0, evidence: ev }; }
-
-  const c = signsConnect(satS, dk);
-  if (c.ok) {
-    ev.push(`Transit Saturn (${satS}) ↔ Darakaraka (${dk}) — ${c.how} — Saturn pressures spouse karaka`);
-    return { points: 1, evidence: ev };
+  const dk = input.darakarakaSign ?? "";
+  const positions = getTransitPositions(input.transitSaturn);
+  if (!positions.length || !SIGNS.includes(dk)) return { points: 0, evidence: ["Saturn or Darakaraka unavailable"] };
+  for (const pos of positions) {
+    const c = signsConnect(pos.sign, dk);
+    if (c.ok) {
+      ev.push("Transit Saturn " + transitLabel(pos) + " ↔ Darakaraka " + dk + " · " + c.how);
+      return { points: 1, evidence: ev };
+    }
   }
-  ev.push(`Transit Saturn (${satS}) not connecting to Darakaraka (${dk})`);
-  return { points: 0, evidence: ev };
+  return { points: 0, evidence: ["Transit Saturn does not connect to Darakaraka " + dk] };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
 // O3 — MD / AD LORD IN 5TH OR 11TH HOUSE OF D9
 // ─────────────────────────────────────────────────────────────────────────────
-function evalO3(input: MarriageTimingInput): { points: number; evidence: string[] } {
+function evalO3(input: MarriageTimingInput, links: ReturnType<typeof dashaLinks>): { points: number; evidence: string[] } {
   const ev: string[] = [];
   const md    = input.currentMahadasha  ?? "";
   const ad    = input.currentAntardasha ?? "";
-  const mdD9H = input.d9MahadashaLordHouse  ?? 0;
-  const adD9H = input.d9AntardashaLordHouse ?? 0;
+  const mdD9H = input.d9Planets?.[md]?.house ?? input.d9MahadashaLordHouse ?? 0;
+  const adD9H = input.d9Planets?.[ad]?.house ?? input.d9AntardashaLordHouse ?? 0;
 
-  if (!mdD9H && !adD9H) {
-    ev.push("D9 dasha lord positions not available");
+  const asc = SIGNS.indexOf(input.d9LagnaSign ?? "");
+  const pd = input.pratyantardasha?.lord ?? "";
+  const houses = [mdD9H, adD9H, input.d9Planets?.[pd]?.house ?? input.pratyantardasha?.d9House ?? 0];
+  const hits = [md, ad, pd].map((lord, index) => {
+    if (!validLord(lord)) return false;
+    const from = houses[index];
+    const reasons: string[] = [];
+    for (const h of [5, 11]) {
+      if (asc >= 0 && SIGN_LORDS_MAP[SIGNS[(asc + h - 1) % 12]] === lord) reasons.push("rules H" + h);
+      if (isHouse(from) && aspects(aspType(lord), from, h)) reasons.push((from === h ? "in H" : "aspects H") + h);
+    }
+    if (reasons.length) ev.push(["MD", "AD", "PD"][index] + " " + lord + " D9 " + reasons.join(", "));
+    return reasons.length > 0;
+  });
+  if (!hits.some(Boolean)) return { points: 0, evidence: ["No supported D9 5/11 link"] };
+  const core = links.slice(0, 2);
+  const usedByP1 = !core.some(l => l.independent) && core.some(l => l.confirmed);
+  const separate = hits.some((hit, index) => hit && !core.some(l => l.confirmed && l.lord === links[index].lord));
+  if (usedByP1 && !separate) {
+    ev.push("D9 placement already counted in P1");
     return { points: 0, evidence: ev };
   }
-
-  const md5_11 = mdD9H === 5 || mdD9H === 11;
-  const ad5_11 = adD9H === 5 || adD9H === 11;
-
-  if (md5_11) ev.push(`MD lord ${md} in D9 H${mdD9H} — 5/11 fulfillment axis in navamsha`);
-  if (ad5_11) ev.push(`AD lord ${ad} in D9 H${adD9H} — 5/11 fulfillment axis in navamsha`);
-
-  if (!md5_11 && !ad5_11)
-    ev.push(`MD ${md} in D9 H${mdD9H||"?"}, AD ${ad} in D9 H${adD9H||"?"} — not in 5-11 axis`);
-
-  return { points: (md5_11 || ad5_11) ? 1 : 0, evidence: ev };
+  return { points: 1, evidence: ev };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -805,42 +729,42 @@ function evalO3(input: MarriageTimingInput): { points: number; evidence: string[
 const PARAM_META: Record<string, { name: string; description: string }> = {
   P1_vimshottari: {
     name: "P1 — Vimshottari Dasha PAC (D1+D9)",
-    description: "MD/AD lord connected to 7H/7L, Venus, Jupiter, or LL by PAC in BOTH D1 and D9. Most fundamental timing filter (100% hit rate in his research).",
+    description: "MD or AD connects across D1 and D9, individually or together, or two distinct MD and AD lords directly link to the D1 marriage axis. PD is supporting evidence.",
   },
   P2_chara_antardasha: {
     name: "P2 — Chara Antardasha (Jaimini)",
-    description: "Current Chara Antardasha sign connects with Darakaraka (DK), DK-navamsha, Dara Pada (A7), or Upapada (UL). Jaimini layer with 96% hit rate.",
+    description: "Current Chara Antardasha sign connects with Darakaraka (DK), DK-navamsha, Dara Pada (A7), Upapada (UL), or the sign occupied by the corresponding D1 or D9 seventh lord.",
   },
   P3_vivah_saham: {
     name: "P3 — Jupiter on Vivah Saham",
-    description: "Transit Jupiter in the Vivah Saham sign [= (LL_longitude + 7L_longitude) mod 360]. 77% hit rate — often the final 'yes' trigger before marriage.",
+    description: "Transit Jupiter occupies or aspects Vivah Saham [= (LL_longitude + 7L_longitude) mod 360].",
   },
   P4_double_transit: {
     name: "P4 — Double Transit (Jupiter + Saturn)",
-    description: "Jupiter AND Saturn simultaneously activate Lagna/LL or 7H/7L by transit or special aspect. Classic outer-planet double transit rule (85%).",
+    description: "Jupiter and Saturn each reach H1, H7, a natal axis lord or Vivah Saham. Their targets can differ.",
   },
   P5_piya_milan: {
     name: "P5 — Piya Milan (Transit LL ↔ 7L)",
-    description: "Transit Lagna lord and transit 7th lord meet — by conjunction, 1-7 axis, or Jaimini connection. The event-trigger parameter with 98% hit rate.",
+    description: "Transit Lagna lord and transit 7th lord meet — by conjunction, one-way or mutual aspect, or Jaimini connection.",
   },
   P6_jupiter_karaka: {
     name: "P6 — Jupiter on Venus/Mars (Karaka)",
-    description: "Transit Jupiter over natal Venus (male) or natal Mars (female) — the gender-specific romance karaka. 68% hit rate; confirms emotional readiness.",
+    description: "Transit Jupiter occupies or aspects natal Venus (male) or natal Mars (female) — the gender-specific romance karaka.",
   },
   P7_sun_cluster: {
-    name: "P7 — Sun + Planet Cluster (Lagna/7H Zone)",
-    description: "Sun and majority of transiting planets clustered in lagna zone (H12-1-2) or 7th zone (H6-7-8). 70% hit rate — astrological 'gathering energy'.",
+    name: "P7 — Nine-planet cluster (Lagna/7H axis)",
+    description: "Four or more of nine transiting planets occupy H12, H1, H2, H6, H7 or H8 combined.",
   },
   P8_ll_near_7h: {
     name: "P8 — LL near 7H or 7L near Lagna",
-    description: "Transit Lagna lord in or adjacent to 7th house, OR transit 7th lord in or adjacent to Lagna. Axis lords cross-visiting each other's domain (59%).",
+    description: "LL in H7 or 7L in H1 on the selected date counts fully. Adjacent houses provide partial support only.",
   },
 };
 
 const OBS_META: Record<string, { name: string; rule: string; maxBonus: number }> = {
   O1_moon_day: {
     name: "O1 — Wedding Day Moon Transit",
-    rule: "Transiting Moon on marriage day connects to natal Moon (Janma Rashi), RK axis, Karakamsha (KL), Darakaraka Navamsha (DKN), or transit LL/7L.",
+    rule: "Transiting Moon on marriage day connects to H1, H7, natal Moon (Janma Rashi), RK axis, Karakamsha (KL), Darakaraka Navamsha (DKN), or transit LL/7L.",
     maxBonus: 1,
   },
   O2_saturn_dk: {
@@ -849,8 +773,8 @@ const OBS_META: Record<string, { name: string; rule: string; maxBonus: number }>
     maxBonus: 1,
   },
   O3_d9_511: {
-    name: "O3 — MD/AD in D9 5th or 11th",
-    rule: "Active Mahadasha or Antardasha lord in 5th or 11th house of D9 — fulfillment axis active in navamsha.",
+    name: "O3 — MD/AD/PD links to D9 H5 or H11",
+    rule: "MD, AD or PD lord occupies, rules or aspects D9 H5 or H11. Count at most one point.",
     maxBonus: 1,
   },
 };
@@ -858,12 +782,19 @@ const OBS_META: Record<string, { name: string; rule: string; maxBonus: number }>
 // ─────────────────────────────────────────────────────────────────────────────
 // MAIN FUNCTION
 // ─────────────────────────────────────────────────────────────────────────────
+// Exploratory horizons supplied for the 150-chart review. Never promote a prior hit.
+const priorLimits: Record<string, number> = {
+  P3_vivah_saham: 365, P5_piya_milan: 180, P6_jupiter_karaka: 180, P8_ll_near_7h: 60,
+};
+
 export function analyzeMarriageTimingKNRao(input: MarriageTimingInput): MarriageTimingResult {
   const language = input.language ?? "hinglish";
 
   // ── Evaluate all 8 parameters ────────────────────────────────────────────
-  const evaluators: Record<string, (i: MarriageTimingInput) => { fulfilled: boolean; score: number; evidence: string[] }> = {
-    P1_vimshottari:     evalP1,
+  const links = dashaLinks(input);
+  const pdSupport = links[2].confirmed && !links.slice(0, 2).some(l => l.lord === links[2].lord);
+  const evaluators: Record<string, (i: MarriageTimingInput) => { fulfilled: boolean; score: number; evidence: string[]; specificity?: number }> = {
+    P1_vimshottari:     () => evalP1(links),
     P2_chara_antardasha: evalP2,
     P3_vivah_saham:     evalP3,
     P4_double_transit:  evalP4,
@@ -873,13 +804,64 @@ export function analyzeMarriageTimingKNRao(input: MarriageTimingInput): Marriage
     P8_ll_near_7h:      evalP8,
   };
 
+  // Missing evidence stays out of the fulfilled count. Never scale a sparse
+  // result up to 100 by shrinking the eight-rule denominator.
+  const blockers: Record<string, string[]> = {};
+  function requireInput(id: string, available: boolean, label: string) {
+    if (!available) (blockers[id] ??= []).push(label);
+  }
+  requireInput("P1_vimshottari", validLord(input.currentMahadasha) && validLord(input.currentAntardasha), "Vimshottari MD and AD");
+  requireInput("P1_vimshottari", isHouse(input.d9Planets?.[links[0].lord]?.house ?? input.d9MahadashaLordHouse) &&
+    isHouse(input.d9Planets?.[links[1].lord]?.house ?? input.d9AntardashaLordHouse), "D9 dasha placements");
+  requireInput("P2_chara_antardasha", SIGNS.includes(input.charaAntardashaSign ?? ""), "Chara Antardasha");
+  requireInput("P2_chara_antardasha", p2Targets(input).size > 0, "Jaimini marriage axis");
+  requireInput("P3_vivah_saham", SIGNS.includes(input.vivahSahamSign ?? ""), "Vivah Saham");
+  for (const id of ["P3_vivah_saham", "P4_double_transit", "P6_jupiter_karaka"]) {
+    requireInput(id, validTransit(input.transitJupiter), "Jupiter transit");
+  }
+  requireInput("P4_double_transit", validTransit(input.transitSaturn), "Saturn transit");
+  for (const id of ["P5_piya_milan", "P8_ll_near_7h"]) {
+    requireInput(id, validTransit(input.transitLagnaLord), "Lagna lord transit");
+    requireInput(id, validTransit(input.transitSeventhLord), "7th lord transit");
+  }
+  if (input.gender === "male" || input.gender === "female") {
+    const female = input.gender === "female";
+    const sign = female ? input.natalMarsSign : input.natalVenusSign;
+    requireInput("P6_jupiter_karaka", SIGNS.includes(sign ?? ""), female ? "Natal Mars" : "Natal Venus");
+  } else {
+    requireInput("P6_jupiter_karaka", false, "P6 gender setting");
+  }
+  requireInput("P7_sun_cluster", VEDIC_PLANETS.every(p => isHouse(input.transitPlanetHouses?.[p])), "Nine transit houses");
+  const missingInputs = [...new Set(Object.values(blockers).flat())];
   const parameters: Record<string, TimingParameter> = {};
   for (const [id, fn] of Object.entries(evaluators)) {
-    const { fulfilled, score, evidence } = fn(input);
+    const missing = blockers[id];
+    const { fulfilled, score, evidence, specificity } = missing
+      ? { fulfilled: false, score: 0, evidence: missing.map(label => label + " unavailable") }
+      : fn(input);
     const meta = PARAM_META[id]!;
+    const limit = priorLimits[id];
+    let priorHitDaysBefore: number | undefined;
+    if (limit && !missing && input.recentTransits) {
+      for (const t of input.recentTransits) {
+        const n = t.daysBefore;
+        if (!Number.isInteger(n) || n < 1 || n > limit || n >= (priorHitDaysBefore ?? Infinity)) continue;
+        if (id.startsWith("P3") || id.startsWith("P6")) {
+          if (!validTransit(t.transitJupiter)) continue;
+        } else if (!validTransit(t.transitLagnaLord) || !validTransit(t.transitSeventhLord)) continue;
+        if (fn({ ...input, transitJupiter: t.transitJupiter, transitLagnaLord: t.transitLagnaLord,
+          transitSeventhLord: t.transitSeventhLord }).fulfilled) priorHitDaysBefore = n;
+        if (priorHitDaysBefore === 1) break;
+      }
+    }
+    // Heuristic tie-break for daily diagnostics only. Prior contacts earn nothing.
+    const fixed = id === "P6_jupiter_karaka" ? 3 : id === "P8_ll_near_7h" ? 2 : id === "P5_piya_milan" ? 1 : undefined;
     parameters[id] = {
+      specificity: fulfilled ? fixed ?? specificity ?? 0 : 0,
+      ...(priorHitDaysBefore ? { priorHitDaysBefore } : {}),
       id,
       name: meta.name,
+      status: missing ? "unavailable" : fulfilled ? "fulfilled" : score > 0 ? "partial" : "not_met",
       description: meta.description,
       fulfilled,
       score,
@@ -899,7 +881,7 @@ export function analyzeMarriageTimingKNRao(input: MarriageTimingInput): Marriage
   // ── Observations ─────────────────────────────────────────────────────────
   const o1 = evalO1(input);
   const o2 = evalO2(input);
-  const o3 = evalO3(input);
+  const o3 = evalO3(input, links);
   const bonusLayers: BonusLayer[] = [
     {
       id: "O1_moon_day",
@@ -939,13 +921,6 @@ export function analyzeMarriageTimingKNRao(input: MarriageTimingInput): Marriage
   const strongestEvidence = fulfilledParams
     .flatMap(p => p.evidence.slice(0, 2));
 
-  const missingInputs: string[] = [];
-  if (!input.charaAntardashaSign && !input.charaDashaSign) missingInputs.push("Chara Antardasha sign (P2)");
-  if (!input.vivahSahamSign)   missingInputs.push("Vivah Saham sign (P3)");
-  if (!input.transitJupiter)   missingInputs.push("Jupiter transit");
-  if (!input.transitSaturn)    missingInputs.push("Saturn transit");
-  if (!input.transitLagnaLord) missingInputs.push("Transit Lagna lord (P5/P8)");
-
   // ── Headline ─────────────────────────────────────────────────────────────
   const headline = langText(language,
     `Marriage Timing: ${fulfilledCount}/8 √ fulfilled · ${sText} · Marriage Research Engine`,
@@ -972,14 +947,20 @@ ${p1.fulfilled ? `✦ P1 Dasha (√): ${p1.evidence[0] ?? "Active"}` : `○ P1 D
 ${p4.fulfilled ? `✦ P4 Double Transit (√): ${p4.evidence[0] ?? "Active"}` : `○ P4 Double Transit (×): ${p4.evidence[0] ?? "Not met"}`}
 ${p5.fulfilled ? `✦ P5 Piya Milan (√): ${p5.evidence[0] ?? "Active"}` : `○ P5 Piya Milan (×): ${p5.evidence[0] ?? "Not triggered"}`}
 
-${fulfilledCount >= 6 ? "6+ parameters fulfilled — timing threshold met. Strong marriage window confirmed." : fulfilledCount >= 5 ? "5 parameters fulfilled — strong support. Watch for P4/P5 activation to cross threshold." : fulfilledCount >= 4 ? "4 parameters active — moderate support. Use 9-month scan to find a stronger window." : "Fewer than 4 parameters — patience needed. Next strong window visible in 9-month scan."}
+${fulfilledCount >= 6 ? "6+ parameters fulfilled — timing threshold met. Several timing indicators overlap." : fulfilledCount >= 5 ? "5 parameters fulfilled — strong support. Watch for P4/P5 activation to cross threshold." : fulfilledCount >= 4 ? "4 parameters active — moderate support. Use monthly scan to find a stronger window." : "Fewer than 4 parameters — patience needed. Review the daily scan for changes."}
 
 Note: This engine gives timing confidence, not fixed destiny. Combine with D1 promise, D9 quality, and practical readiness.`,
     `${sText} विंडो — ${fulfilledCount}/8 पैरामीटर पूर्ण।`,
-    `${sText} window — ${fulfilledCount}/8 parameters fulfilled. ${fulfilledCount >= 6 ? "timing threshold met (6+/8)." : "Use 9-month scan for stronger window."}`,
+    `${sText} window — ${fulfilledCount}/8 parameters fulfilled. ${fulfilledCount >= 6 ? "timing threshold met (6+/8)." : "Use monthly scan for stronger window."}`,
   );
 
   // ── Dashboard card ────────────────────────────────────────────────────────
+  const context = [
+    links[2].evidence,
+    "Punarbu · " + (input.delay?.status ?? "unavailable"),
+    ...(input.delay?.factors ?? []),
+    ...(input.delay?.mitigations ?? []).map(f => "Mitigation · " + f),
+  ].join("\n");
   const dashboardCard = {
     emoji: "💍",
     title: langText(language, "Marriage Window", "विवाह विंडो", "Marriage Window"),
@@ -1000,17 +981,18 @@ Note: This engine gives timing confidence, not fixed destiny. Combine with D1 pr
     score: timingScore,
     strength: sText,
     activeParameters: `${fulfilledCount}/8`,
-    narrative: backendNarrative,
+    narrative: backendNarrative + "\n" + context,
     parameters: paramArray.map(p => ({
       name: p.name,
       score: p.score,
       explanation: p.description,
+      status: p.status,
       evidence: p.evidence,
     })),
     interpretation: langText(language,
-      `${fulfilledCount}/8 parameters fulfilled — ${sText} (${timingScore}/100). ${fulfilledCount >= 6 ? "timing threshold (6+/8) met — high confidence window." : fulfilledCount >= 4 ? "Moderate support — confirm with D1 promise and compatibility." : "Weak timing — use 9-month scanner."}`,
+      `${fulfilledCount}/8 parameters fulfilled — ${sText} (${timingScore}/100). ${fulfilledCount >= 6 ? "timing threshold (6+/8) met — rule overlap." : fulfilledCount >= 4 ? "Moderate support — confirm with D1 promise and compatibility." : "Weak timing — use monthly scanner."}`,
       `${fulfilledCount}/8 पूर्ण — ${sText} (${timingScore}/100)।`,
-      `${fulfilledCount}/8 fulfilled — ${sText} (${timingScore}/100). ${fulfilledCount >= 6 ? "timing threshold met." : "Use 9-month scanner for stronger period."}`,
+      `${fulfilledCount}/8 fulfilled — ${sText} (${timingScore}/100). ${fulfilledCount >= 6 ? "timing threshold met." : "Use monthly scanner for stronger period."}`,
     ),
   };
 
@@ -1020,6 +1002,7 @@ Score: ${timingScore}/100 (${fulfilledCount}/8 fulfilled) | Strength: ${sText}
 Fulfilled: ${fulfilledParams.map(p => p.id).join(", ") || "none"}
 Partial: ${paramArray.filter(p => p.score === 55).map(p => p.id).join(", ") || "none"}
 Missing inputs: ${missingInputs.join(", ") || "none"}
+${context}
 Language: ${language}
 Rules: No fixed destiny. Combine with D1 promise, D9 quality, Ashtakoot, KP 2-7-11, life readiness.`;
 
@@ -1027,6 +1010,7 @@ Rules: No fixed destiny. Combine with D1 promise, D9 quality, Ashtakoot, KP 2-7-
     system: "AstroLife Marriage Timing Validator — Marriage Timing Engine v3",
     language,
     timingScore,
+    pdSupport,
     activeParameterCount: fulfilledCount,
     totalParameterCount: 8,
     strengthLabel: sLabel,
@@ -1044,6 +1028,10 @@ Rules: No fixed destiny. Combine with D1 promise, D9 quality, Ashtakoot, KP 2-7-
       totalParameterCount: 8,
       strengthLabel: sLabel,
       headline,
+      pdSupport,
+      delay: input.delay,
+      pratyantardasha: input.pratyantardasha,
+      missingInputs,
       narrative: backendNarrative,
       strongestEvidence,
       parameters,
@@ -1053,7 +1041,7 @@ Rules: No fixed destiny. Combine with D1 promise, D9 quality, Ashtakoot, KP 2-7-
       bonusTotalCount,
       adjustedScore,
     },
-    userFacingNarrative: userNarrative,
+    userFacingNarrative: userNarrative + "\n\n" + context,
     dashboardCard,
     pdfSection,
     chatContext,
@@ -1079,45 +1067,30 @@ export function detectConditionalDashas(chart: {
   planets: Record<string, { house: number; sign: string; lon?: number }>;
   d9LagnaSign?: string;
 }): ConditionalDashaDetection[] {
-  const SIGNS_LIST = [
-    "Aries","Taurus","Gemini","Cancer","Leo","Virgo",
-    "Libra","Scorpio","Sagittarius","Capricorn","Aquarius","Pisces",
-  ];
-  const SIGN_LORDS_MAP: Record<string, string> = {
-    Aries:"Mars", Taurus:"Venus", Gemini:"Mercury", Cancer:"Moon",
-    Leo:"Sun",   Virgo:"Mercury", Libra:"Venus",   Scorpio:"Mars",
-    Sagittarius:"Jupiter", Capricorn:"Saturn", Aquarius:"Saturn", Pisces:"Jupiter",
-  };
-
   const lSign = chart.lagnaRashi;
-  const lIdx = SIGNS_LIST.indexOf(lSign);
-  const ll = SIGN_LORDS_MAP[lSign] ?? "";
-  const s7Sign = SIGNS_LIST[(lIdx + 6) % 12];
-  const l7 = SIGN_LORDS_MAP[s7Sign] ?? "";
-  const s10Sign = SIGNS_LIST[(lIdx + 9) % 12];
-  const l10 = SIGN_LORDS_MAP[s10Sign] ?? "";
+  const lIdx = SIGNS.indexOf(lSign);
+  const validLagna = lIdx >= 0;
+  const lordAt = (offset: number) => validLagna ? SIGN_LORDS_MAP[SIGNS[(lIdx + offset) % 12]] : "";
+  const ll = lordAt(0);
+  const l7 = lordAt(6);
+  const l10 = lordAt(9);
 
   const llHouse = chart.planets[ll]?.house ?? 0;
   const l7House = chart.planets[l7]?.house ?? 0;
   const l10House = chart.planets[l10]?.house ?? 0;
   const sunHouse = chart.planets.Sun?.house ?? 0;
 
-  // D9 Lagna
-  const lagnaLon = chart.lagnaLon ?? 0;
-  const d9Num = Math.floor((lagnaLon % 360) / (360 / 108)) % 12;
-  const d9Lagna = chart.d9LagnaSign ?? SIGNS_LIST[d9Num] ?? "";
-
-  // Hora & Paksha calculation
-  const degInSign = lagnaLon % 30;
-  const isOddSign = lIdx % 2 === 0;
-  const horaLord = isOddSign
-    ? (degInSign < 15 ? "Sun" : "Moon")
-    : (degInSign < 15 ? "Moon" : "Sun");
-
-  const sunLon = chart.planets.Sun?.lon ?? 0;
-  const moonLon = chart.planets.Moon?.lon ?? 0;
-  const tithiDiff = (moonLon - sunLon + 360) % 360;
-  const isKrishnaPaksha = tithiDiff >= 180;
+  // Prefer a computed D9. Only the Hora/Paksha rule also needs both luminaries.
+  const lagnaLon = chart.lagnaLon;
+  const sunLon = chart.planets.Sun?.lon;
+  const moonLon = chart.planets.Moon?.lon;
+  const hasLagnaLon = validLagna && Number.isFinite(lagnaLon);
+  const d9Lagna = hasLagnaLon ? SIGNS[navamshaIndex(lagnaLon!)]
+    : validLagna && SIGNS.includes(chart.d9LagnaSign ?? "") ? chart.d9LagnaSign : undefined;
+  const hasShod = hasLagnaLon && Number.isFinite(sunLon) && Number.isFinite(moonLon);
+  const firstHalf = hasShod && ((lagnaLon! % 30) + 30) % 30 < 15;
+  const horaLord = firstHalf === (lIdx % 2 === 0) ? "Sun" : "Moon";
+  const isKrishnaPaksha = hasShod && ((moonLon! - sunLon!) % 360 + 360) % 360 >= 180;
 
   // 1. Dwisaptati Sama (72 years)
   // LL in 7H OR 7L in Lagna OR (LL in Lagna && 7L in 7H)
@@ -1133,7 +1106,7 @@ export function detectConditionalDashas(chart: {
 
   // 4. Shodashottari (116 years)
   // Moon hora in Krishna Paksha OR Sun hora in Shukla Paksha
-  const shodashottariMet = (horaLord === "Moon" && isKrishnaPaksha) || (horaLord === "Sun" && !isKrishnaPaksha);
+  const shodashottariMet = hasShod && ((horaLord === "Moon") === isKrishnaPaksha);
 
   // 5. Shasti Hayani (60 years)
   // Sun in Lagna (1st house)
@@ -1143,7 +1116,7 @@ export function detectConditionalDashas(chart: {
   // Vargottama Lagna
   const shatabdikaMet = (lSign === d9Lagna);
 
-  return [
+  const conditions = [
     {
       dashaName: "Dwisaptati Sama Dasha (72 yrs)",
       cycleYears: 72,
@@ -1162,14 +1135,14 @@ export function detectConditionalDashas(chart: {
       dashaName: "Dwadashottari Dasha (112 yrs)",
       cycleYears: 112,
       isApplicable: dwadashottariMet,
-      conditionDescription: `Navamsha (D9) Lagna is Taurus or Libra (${d9Lagna})`,
+      conditionDescription: !d9Lagna ? "D9 Lagna unavailable" : `Navamsha (D9) Lagna is Taurus or Libra (${d9Lagna})`,
       researchRule: "Applicable when Navamsha Lagna is ruled by Venus (Taurus or Libra).",
     },
     {
       dashaName: "Shodashottari Dasha (116 yrs)",
       cycleYears: 116,
       isApplicable: shodashottariMet,
-      conditionDescription: `Lagna in ${horaLord} Hora during ${isKrishnaPaksha ? "Krishna" : "Shukla"} Paksha`,
+      conditionDescription: !hasShod ? "Longitude data unavailable for Lagna, Sun or Moon" : `Lagna in ${horaLord} Hora during ${isKrishnaPaksha ? "Krishna" : "Shukla"} Paksha`,
       researchRule: "Applicable in Moon hora (dark fortnight) or Sun hora (bright fortnight). Tested across ~50% of eligible charts.",
     },
     {
@@ -1183,8 +1156,24 @@ export function detectConditionalDashas(chart: {
       dashaName: "Shatabdika Dasha (100 yrs)",
       cycleYears: 100,
       isApplicable: shatabdikaMet,
-      conditionDescription: `Vargottama Lagna (D1 ${lSign} === D9 ${d9Lagna})`,
+      conditionDescription: !d9Lagna ? "D9 Lagna unavailable" : `Vargottama Lagna (D1 ${lSign} === D9 ${d9Lagna})`,
       researchRule: "Applicable when natal Lagna is Vargottama.",
     },
   ];
+  return validLagna ? conditions : conditions.map(condition => ({
+    ...condition, isApplicable: false, conditionDescription: "Lagna sign unavailable",
+  }));
+}
+
+// Recheck only the expandable transit rules at the actual occupied signs.
+export function directTransitCount(input: MarriageTimingInput, params: Record<string, TimingParameter>) {
+  const actual = <T extends { lon?: number; retrograde?: boolean }>(p?: T) =>
+    p && { ...p, lon: undefined, retrograde: false };
+  const i = { ...input, recentTransits: undefined, transitJupiter:actual(input.transitJupiter),
+    transitSaturn:actual(input.transitSaturn), transitLagnaLord:actual(input.transitLagnaLord),
+    transitSeventhLord:actual(input.transitSeventhLord) };
+  const checks: Record<string,(input:MarriageTimingInput) => { fulfilled:boolean }> = {
+    P3_vivah_saham:evalP3, P4_double_transit:evalP4, P5_piya_milan:evalP5, P6_jupiter_karaka:evalP6,
+  };
+  return Object.values(params).filter(p => p.fulfilled && (checks[p.id]?.(i).fulfilled ?? true)).length;
 }

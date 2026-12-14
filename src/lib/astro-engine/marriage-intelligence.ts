@@ -16,7 +16,8 @@
  * ============================================================================
  */
 
-import type { ChartData } from "./calculations";
+import { VEDIC_PLANETS, type ChartData } from "./calculations";
+import { navamshaIndex, resolveMarriageGender } from "./marriage-inputs";
 import { resolveActiveDashaPeriods } from "./dasha";
 import { runKPEngine } from "./kp";
 
@@ -214,6 +215,21 @@ const SIGN_LORDS: Record<string, string> = {
   Leo:"Sun",   Virgo:"Mercury", Libra:"Venus",   Scorpio:"Mars",
   Sagittarius:"Jupiter", Capricorn:"Saturn", Aquarius:"Saturn", Pisces:"Jupiter",
 };
+
+function marriageHouseSign(chart: ChartData, house: 7 | 12) {
+  const sign = chart.houseCusps?.find(cusp => cusp.house === house)?.sign;
+  if (sign && SIGNS.includes(sign)) return sign;
+  if (!Number.isInteger(chart.lagnaNum) || !SIGNS[chart.lagnaNum]) {
+    throw new RangeError("A valid ascendant is required to derive missing marriage house signs.");
+  }
+  return SIGNS[(chart.lagnaNum + house - 1) % 12];
+}
+
+function inCombustionRange(sun: number, planet: number, orb: number) {
+  if (!Number.isFinite(sun) || !Number.isFinite(planet)) return false;
+  const difference = Math.abs(sun - planet) % 360;
+  return Math.min(difference, 360 - difference) <= orb;
+}
 
 const DUAL_SIGNS = [3, 6, 9, 12]; // Gemini, Virgo, Sagittarius, Pisces
 
@@ -418,10 +434,11 @@ const KALPURUSH_7TH_HOUSE_MAP: Record<number, Kalpurush7thMeta> = {
 };
 
 export function evaluateKalpurush7thRashiAnchor(chart: ChartData): Kalpurush7thRashiAnchor {
-  const lagnaNum = typeof chart.lagnaNum === "number" ? chart.lagnaNum : 0;
+  const lagnaNum = SIGNS.indexOf(chart.lagnaRashi);
+  if (lagnaNum < 0) throw new RangeError("Invalid ascendant sign.");
   const d1House = ((6 - lagnaNum + 12) % 12) + 1;
 
-  const d9LagnaSignNum = getNavamshaSignNum(chart.lagnaLon);
+  const d9LagnaSignNum = navamshaIndex(chart.lagnaLon);
   const d9House = ((6 - d9LagnaSignNum + 12) % 12) + 1;
 
   const d1Occupants: string[] = [];
@@ -437,7 +454,7 @@ export function evaluateKalpurush7thRashiAnchor(chart: ChartData): Kalpurush7thR
   if (chart.planets) {
     Object.entries(chart.planets).forEach(([pName, pData]) => {
       if (pData) {
-        const pD9Sign = getNavamshaSignNum(pData.lon);
+        const pD9Sign = navamshaIndex(pData.lon);
         if (pD9Sign === 6) {
           d9Occupants.push(pName);
         }
@@ -514,7 +531,7 @@ const SEVENTH_OCCUPANT_NL_HOUSE_MAP: Record<number, {
   },
   6: {
     title: "छठा भाव (Ripu / Rina / Seva) — कार्यक्षेत्र जुड़ाव, अंधा विश्वास व सेवा",
-    narrative: "सप्तम भाव के ग्रह का नक्षत्र स्वामी छठे भाव में है। ज्योतिष शास्त्र में छठा भाव सप्तम से १२वां (व्यय भाव) होता है। इसका अर्थ है कि साथी से परिचय या जुड़ाव ऑफिस, रोज़गार या किसी सेवा क्षेत्र के माध्यम से होता है। यहाँ सबसे बड़ा खतरा यह होता है कि दोनों में से कोई एक रोज़मर्रा की आदतों में मीन-मेख निकालने लगता है।\\n\\nशास्त्रीय विशेष सूत्र: '६ठे भाव में अंधा विश्वास (Blind Faith) ही दांपत्य को अमर बनाता है।' यदि आप साथी पर पूर्ण विश्वास रखेंगे और शक नहीं करेंगे, तो यह योग अद्भुत सफलता देगा।",
+    narrative: "सप्तम भाव के ग्रह का नक्षत्र स्वामी छठे भाव में है। ज्योतिष शास्त्र में छठा भाव सप्तम से १२वां (व्यय भाव) होता है। इसका अर्थ है कि साथी से परिचय या जुड़ाव ऑफिस, रोज़गार या किसी सेवा क्षेत्र के माध्यम से होता है। यहाँ सबसे बड़ा खतरा यह होता है कि दोनों में से कोई एक रोज़मर्रा की आदतों में मीन-मेख निकालने लगता है।\n\nशास्त्रीय विशेष सूत्र: '६ठे भाव में अंधा विश्वास (Blind Faith) ही दांपत्य को अमर बनाता है।' यदि आप साथी पर पूर्ण विश्वास रखेंगे और शक नहीं करेंगे, तो यह योग अद्भुत सफलता देगा।",
     karmicAdvice: "रोजमर्रा के घरेलू या वित्तीय मामलों में बाल की खाल न निकालें। साथी की छोटी गलतियों को अनदेखा करें।",
     remedy: "शास्त्रीय अचूक उपाय: घर या बगीचे में जीवित पेड़-पौधे (विशेषकर शमी, तुलसी या नीम) लगाएं और नित्य उनकी सेवा व सींचन करें। यह छठे भाव के कलह को शांत करता है।",
   },
@@ -546,7 +563,7 @@ const SEVENTH_OCCUPANT_NL_HOUSE_MAP: Record<number, {
   },
   12: {
     title: "द्वादश भाव (Vyaya / Moksha) — दूरस्थ वास, शयन सुख व गरीब विवाह दान",
-    narrative: "सप्तम भाव के ग्रह का नक्षत्र स्वामी द्वादश भाव (विदेश, त्याग व शयन सुख) में बैठा है। इसका शास्त्रीय फल यह है कि यदि विवाह जन्मस्थान से दूर, किसी अन्य प्रांत या विदेश में हो, तो यह अत्यधिक शुभ और सफल रहता है। यदि जन्मस्थान में ही रहें, तो कई बार बेडरूम में दूरियां या काम के सिलसिले में एक-दूसरे से अलग रहने की परिस्थितियां बनती हैं।\\n\\nशास्त्रीय विशेष सूत्र: '१२वें भाव पर कभी अंधा भरोसा मत करो; १२वां भाव दान मांगता है। यदि आप स्वेच्छा से दान नहीं करेंगे, तो वह अस्पताल या अनपेक्षित खर्चों से धन निकाल लेगा।' ",
+    narrative: "सप्तम भाव के ग्रह का नक्षत्र स्वामी द्वादश भाव (विदेश, त्याग व शयन सुख) में बैठा है। इसका शास्त्रीय फल यह है कि यदि विवाह जन्मस्थान से दूर, किसी अन्य प्रांत या विदेश में हो, तो यह अत्यधिक शुभ और सफल रहता है। यदि जन्मस्थान में ही रहें, तो कई बार बेडरूम में दूरियां या काम के सिलसिले में एक-दूसरे से अलग रहने की परिस्थितियां बनती हैं।\n\nशास्त्रीय विशेष सूत्र: '१२वें भाव पर कभी अंधा भरोसा मत करो; १२वां भाव दान मांगता है। यदि आप स्वेच्छा से दान नहीं करेंगे, तो वह अस्पताल या अनपेक्षित खर्चों से धन निकाल लेगा।' ",
     karmicAdvice: "निजी शयनकक्ष को सदा शांत, सुवासित और इलेक्ट्रॉनिक गैजेट्स से मुक्त रखें। साथी के साथ नियमित रूप से परोपकार के कार्य करें।",
     remedy: "शास्त्रीय अचूक उपाय: किसी गरीब, अनाथ या जरूरतमंद कन्या/बालक के विवाह में आर्थिक सहयोग, वस्त्र या राशन का दान करें। ऐसा करने से १२वें भाव का व्यय शांत होकर दांपत्य में असीम शयन सुख और प्रेम की स्थिरता आ जाती है।",
   },
@@ -554,78 +571,39 @@ const SEVENTH_OCCUPANT_NL_HOUSE_MAP: Record<number, {
 
 export function evaluateSeventhHouseOccupantsNL(
   chart: ChartData,
-  kpResult?: ReturnType<typeof runKPEngine>
+  _kpResult?: ReturnType<typeof runKPEngine>
 ): SeventhHouseOccupantNLAnalysis {
-  const occupantsList = Object.entries(chart.planets || {})
-    .filter(([_, p]) => p && (p.house === 7 || (kpResult?.rows.find(r => r.name === _ && r.bhavaHouse === 7))))
-    .map(([pName, pData]) => ({ name: pName, data: pData }));
+  // Retain the optional argument for existing callers. This reading is whole-sign D1 only.
+  void _kpResult;
+  const occupantsList = Object.entries(chart.planets)
+    .filter(([, p]) => p?.house === 7)
+    .map(([name, data]) => ({ name, data }));
 
   const hasOccupants = occupantsList.length > 0;
   const items: SeventhHouseOccupantNLItem[] = [];
 
-  if (hasOccupants) {
-    for (const occ of occupantsList) {
-      const pName = occ.name;
-      const pData = occ.data;
-      const nakshatra = pData.nakshatra || "Ashwini";
-      const nakshatraLord = pData.nakshatraLord || "Ketu";
-
-      const nlKpRow = kpResult?.rows.find(r => r.name === nakshatraLord);
-      const nlPlanetData = chart.planets[nakshatraLord];
-      const nlHouse = nlKpRow?.bhavaHouse || nlPlanetData?.house || 7;
-      const nlSign = nlPlanetData?.sign || "Aries";
-
-      const meta = SEVENTH_OCCUPANT_NL_HOUSE_MAP[nlHouse] || SEVENTH_OCCUPANT_NL_HOUSE_MAP[7];
-
-      items.push({
-        planet: pName,
-        isOccupant: true,
-        planetSign: pData.sign || "Libra",
-        nakshatra,
-        nakshatraLord,
-        nakshatraLordHouse: nlHouse,
-        nakshatraLordSign: nlSign,
-        titleHinglish: `${pName} (${nakshatra} - स्वामी: ${nakshatraLord}) ➔ भाव ${nlHouse}`,
-        narrativeHinglish: meta.narrative,
-        karmicAdviceHinglish: meta.karmicAdvice,
-        remedyHinglish: meta.remedy,
-      });
+  const seventhLord = SIGN_LORDS[SIGNS[(chart.lagnaNum + 6) % 12]];
+  const sources = hasOccupants ? occupantsList : [{ name: seventhLord, data: chart.planets[seventhLord] }];
+  for (const { name, data } of sources) {
+    const lord = data?.nakshatraLord;
+    const placement = chart.planets[lord];
+    const meta = SEVENTH_OCCUPANT_NL_HOUSE_MAP[placement?.house];
+    if (!data?.nakshatra || !lord || !placement || !meta) {
+      throw new RangeError("Missing seventh-house nakshatra lord placement.");
     }
-  } else {
-    // Fallback to 7th House Lord (सप्तमेश)
-    const h7CuspSign = chart.houseCusps.find(h => h.house === 7)?.sign || RASHIS[((chart.lagnaNum || 0) + 6) % 12];
-    const lord7Name = SIGN_LORDS[h7CuspSign] || "Venus";
-    const lord7Data = chart.planets[lord7Name];
-
-    const nakshatra = lord7Data?.nakshatra || "Bharani";
-    const nakshatraLord = lord7Data?.nakshatraLord || "Venus";
-
-    const nlKpRow = kpResult?.rows.find(r => r.name === nakshatraLord);
-    const nlPlanetData = chart.planets[nakshatraLord];
-    const nlHouse = nlKpRow?.bhavaHouse || nlPlanetData?.house || 7;
-    const nlSign = nlPlanetData?.sign || "Taurus";
-
-    const meta = SEVENTH_OCCUPANT_NL_HOUSE_MAP[nlHouse] || SEVENTH_OCCUPANT_NL_HOUSE_MAP[7];
-
+    const title = (hasOccupants ? name : "सप्तमेश " + name) + " (" + data.nakshatra + " — स्वामी " + lord + ") ➔ भाव " + placement.house;
     items.push({
-      planet: lord7Name,
-      isOccupant: false,
-      planetSign: lord7Data?.sign || h7CuspSign,
-      nakshatra,
-      nakshatraLord,
-      nakshatraLordHouse: nlHouse,
-      nakshatraLordSign: nlSign,
-      titleHinglish: `सप्तम भाव रिक्त (सप्तमेश ${lord7Name} — ${nakshatra} स्वामी: ${nakshatraLord}) ➔ भाव ${nlHouse}`,
-      narrativeHinglish: `आपकी कुंडली में सप्तम भाव में कोई प्रत्यक्ष ग्रह नहीं बैठा है, अतः वैदिक व के.पी. नियम के अनुसार सप्तमेश (${lord7Name}) के नक्षत्र स्वामी (${nakshatraLord}) की स्थिति देखी जाती है।\\n\\n${meta.narrative}`,
+      planet: name, isOccupant: hasOccupants, planetSign: data.sign,
+      nakshatra: data.nakshatra, nakshatraLord: lord,
+      nakshatraLordHouse: placement.house, nakshatraLordSign: placement.sign,
+      titleHinglish: title,
+      narrativeHinglish: (hasOccupants ? "" : "सप्तम भाव रिक्त है। सप्तमेश के नक्षत्र स्वामी का विचार करें।\n\n") + meta.narrative,
       karmicAdviceHinglish: meta.karmicAdvice,
       remedyHinglish: meta.remedy,
     });
   }
-
-  const primary = items[0];
-  const synthesisHinglish = hasOccupants
-    ? `सप्तम भाव में स्थित ${items.map(i => i.planet).join(", ")} का नक्षत्र स्वामी (${primary.nakshatraLord}) भाव ${primary.nakshatraLordHouse} में होने से दांपत्य का फल ${primary.titleHinglish} के अनुसार फलीभूत होगा।`
-    : `सप्तम भाव रिक्त होने के कारण सप्तमेश ${primary.planet} के नक्षत्र स्वामी (${primary.nakshatraLord}) की भाव ${primary.nakshatraLordHouse} में स्थिति वैवाहिक जीवन की दिशा तय करेगी।`;
+  const synthesisHinglish = (hasOccupants ? "सप्तम भाव के ग्रह — " : "सप्तम भाव रिक्त — ") +
+    items.map(item => item.titleHinglish).join("। ") + "।";
 
   return {
     occupants: items,
@@ -635,20 +613,6 @@ export function evaluateSeventhHouseOccupantsNL(
 }
 
 // ── Navamsha (D9) Evaluation Helpers ─────────────────────────────────────────
-
-const D9_STARTS = [0, 9, 6, 3, 0, 9, 6, 3, 0, 9, 6, 3];
-const RASHIS = [
-  "Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo",
-  "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"
-];
-
-function getNavamshaSignNum(lon: number): number {
-  const norm = ((lon % 360) + 360) % 360;
-  const signIdx = Math.floor(norm / 30);
-  const degInSign = norm % 30;
-  const navPart = Math.floor(degInSign / (30 / 9));
-  return (D9_STARTS[signIdx] + navPart) % 12;
-}
 
 // ── Research Helpers: Classical Shani-Chandra Synthesis ─────────────────
 
@@ -679,7 +643,7 @@ export function detectPunarbuYoga(chart: ChartData, kpResult?: ReturnType<typeof
   }
 
   // 1. Moon in Saturn's Star
-  const SATURN_STARS = ["Pushya", "Anuradha", "Uttara Bhadrapada", "Uttarabhadra"];
+  const SATURN_STARS = ["Pushya", "Anuradha", "Uttara Bhadra", "Uttara Bhadrapada", "Uttarabhadra"];
   if (SATURN_STARS.includes(moon.nakshatra) || moon.nakshatraLord === "Saturn") {
     conditions.push(`Moon in Saturn's Star (${moon.nakshatra})`);
   }
@@ -701,8 +665,8 @@ export function detectPunarbuYoga(chart: ChartData, kpResult?: ReturnType<typeof
     conditions.push(`Moon and Saturn in 1-7 mutual opposition/aspect (Houses ${moon.house} & ${saturn.house})`);
   }
   const satToMoon = ((moon.house - saturn.house + 12) % 12);
-  if ([2, 6, 9].includes(satToMoon)) {
-    const aspName = satToMoon === 2 ? "3rd" : satToMoon === 6 ? "7th" : "10th";
+  if ([2, 9].includes(satToMoon)) {
+    const aspName = satToMoon === 2 ? "3rd" : "10th";
     conditions.push(`Saturn casts special ${aspName} aspect on Moon`);
   }
 
@@ -736,7 +700,7 @@ export function detectPunarbuYoga(chart: ChartData, kpResult?: ReturnType<typeof
   }
 
   const detected = conditions.length > 0;
-  const isCancelled = cancellationFactors.length > 0;
+  const isCancelled = detected && cancellationFactors.length > 0;
   const severity: PunarbuYogaResult["severity"] =
     !detected ? "none" :
     conditions.length >= 3 ? "strong" :
@@ -744,7 +708,7 @@ export function detectPunarbuYoga(chart: ChartData, kpResult?: ReturnType<typeof
 
   const effects = detected
     ? (isCancelled
-        ? "Punarbu / Punarphoo Yoga is present but significantly neutralized by Jupiterian/Venusian benefic aspects. Pre-marital delays or initial hesitation will dissolve smoothly prior to solemnization."
+        ? "Punarbu indicators are present alongside mitigating Jupiter or Venus placements. The timing remains uncertain."
         : "Active Punarbu / Punarphoo Yoga: Indicates psychological hesitation, fear of broken engagements, renegotiations, or wedding date adjustments. Requires emotional patience.")
     : "No Punarbu Yoga detected; lunar-saturnian channels remain free of delay afflictions.";
 
@@ -776,8 +740,8 @@ export function evaluateSeparativeInfluences(chart: ChartData): SeparativeInflue
     12: "12th House (Bedroom & Separation)",
   };
 
-  const h12Sign = chart.houseCusps.find(h => h.house === 12)?.sign ?? "Pisces";
-  const lord12 = SIGN_LORDS[h12Sign] ?? "Jupiter";
+  const h12Sign = marriageHouseSign(chart, 12);
+  const lord12 = SIGN_LORDS[h12Sign];
 
   const separativePlanetsList = Array.from(new Set(["Sun", "Saturn", "Rahu", "Ketu", lord12]));
   const targetHouses = [1, 4, 7, 10, 12];
@@ -825,8 +789,8 @@ export function evaluateSeparativeInfluences(chart: ChartData): SeparativeInflue
   }
 
   // 7th Lord Affliction
-  const h7Sign = chart.houseCusps.find(h => h.house === 7)?.sign ?? "Libra";
-  const lord7 = SIGN_LORDS[h7Sign] ?? "Venus";
+  const h7Sign = marriageHouseSign(chart, 7);
+  const lord7 = SIGN_LORDS[h7Sign];
   const lord7Planet = chart.planets[lord7];
   const seventhLordSeparators: string[] = [];
 
@@ -870,7 +834,7 @@ export function evaluateSeparativeInfluences(chart: ChartData): SeparativeInflue
 export function evaluateBarrenSigns(chart: ChartData): BarrenSignsAudit {
   const BARREN_SIGNS = ["Gemini", "Leo", "Virgo"];
   const lagnaSign = chart.lagnaRashi;
-  const h7Sign = chart.houseCusps.find(h => h.house === 7)?.sign ?? "";
+  const h7Sign = marriageHouseSign(chart, 7);
   const venusSign = chart.planets.Venus?.sign ?? "";
 
   const lagnaInBarrenSign = BARREN_SIGNS.includes(lagnaSign);
@@ -901,7 +865,7 @@ export function evaluateBarrenSigns(chart: ChartData): BarrenSignsAudit {
  */
 export function calculateMarriageDirection(
   chart: ChartData,
-  gender: "male" | "female" = "male"
+  gender = resolveMarriageGender(chart.gender)
 ): MarriageDirectionResult {
   const DIRECTION_MAP: Record<string, { en: string; hi: string }> = {
     Aries:       { en: "East", hi: "पूर्व (East)" },
@@ -918,19 +882,22 @@ export function calculateMarriageDirection(
     Pisces:      { en: "North", hi: "उत्तर (North)" },
   };
 
-  const karakaSign = gender === "male"
-    ? (chart.planets.Venus?.sign ?? "Leo")
-    : (chart.planets.Mars?.sign ?? "Aries");
-
-  const karakaIdx = SIGNS.indexOf(karakaSign);
-  const seventhFromKarakaSign = SIGNS[(karakaIdx + 6) % 12] ?? "Aries";
-
-  const h7Sign = chart.houseCusps.find(h => h.house === 7)?.sign ?? "Libra";
-  const lord7 = SIGN_LORDS[h7Sign] ?? "Venus";
-  const lord7Sign = chart.planets[lord7]?.sign ?? h7Sign;
-
-  const primDir = DIRECTION_MAP[seventhFromKarakaSign] ?? { en: "East", hi: "पूर्व" };
-  const secDir  = DIRECTION_MAP[lord7Sign] ?? DIRECTION_MAP[h7Sign] ?? { en: "North", hi: "उत्तर" };
+  const karakaSign = gender ? chart.planets[gender === "male" ? "Venus" : "Mars"]?.sign : undefined;
+  const karakaIdx = SIGNS.indexOf(karakaSign ?? "");
+  const h7Sign = SIGNS[(chart.lagnaNum + 6) % 12];
+  const lord7 = SIGN_LORDS[h7Sign];
+  const lord7Sign = chart.planets[lord7]?.sign;
+  const secDir = DIRECTION_MAP[lord7Sign];
+  if (karakaIdx < 0 || !secDir) {
+    return {
+      primaryDirection: "Unavailable",
+      primaryDirectionHindi: "उपलब्ध नहीं",
+      secondaryDirection: secDir?.en ?? "Unavailable",
+      rationale: "Primary direction requires the gender setting and valid natal positions.",
+    };
+  }
+  const seventhFromKarakaSign = SIGNS[(karakaIdx + 6) % 12];
+  const primDir = DIRECTION_MAP[seventhFromKarakaSign];
 
   return {
     primaryDirection: primDir.en,
@@ -949,9 +916,8 @@ export function mapD1toD9CrossImpact(chart: ChartData): D1toD9CrossMapping {
   const d1LagnaSign = chart.lagnaRashi;
   const d1Idx = SIGNS.indexOf(d1LagnaSign);
 
-  const d9Num = Math.floor((chart.lagnaLon % 360) / (360 / 108)) % 12;
-  const d9LagnaSign = SIGNS[d9Num] ?? "Aries";
-  const d9Idx = SIGNS.indexOf(d9LagnaSign);
+  if (d1Idx < 0) throw new RangeError("Invalid ascendant sign.");
+  const d9Idx = navamshaIndex(chart.lagnaLon);
 
   function getD9HouseOfRashi(rashi: string): number {
     const rIdx = SIGNS.indexOf(rashi);
@@ -1037,22 +1003,28 @@ export function mapD1toD9CrossImpact(chart: ChartData): D1toD9CrossMapping {
 
 // ── Master Evaluator Function ────────────────────────────────────────────────
 
-export function evaluateMarriageIntelligence(chart: ChartData): MarriageIntelligenceReport {
-  // 1. Run KP Engine to obtain KP Cusps and Planets with Placidus geometry
+export function evaluateMarriageIntelligence(
+  chart: ChartData,
+  gender = resolveMarriageGender(chart.gender),
+  asOfDate: Date = new Date()
+): MarriageIntelligenceReport {
+  if (!Number.isFinite(chart.lagnaLon) || !Number.isInteger(chart.lagnaNum) ||
+      !SIGNS.includes(chart.lagnaRashi) || SIGNS[chart.lagnaNum] !== chart.lagnaRashi ||
+      VEDIC_PLANETS.some(name => !Number.isFinite(chart.planets[name]?.lon))) {
+    throw new RangeError("Marriage Intelligence requires a valid ascendant and nine planetary longitudes.");
+  }
   const kpResult = runKPEngine(chart);
-  const cusp7 = kpResult.cusps.find((c) => c.house === 7) || kpResult.cusps[6];
-
-  // Identify 7th Cusp Sub-Lord
-  const cusp7SubLord = cusp7?.subLord || "Venus";
-  const subLordRow = kpResult.rows.find((r) => r.name === cusp7SubLord);
-
-  // Identify Nakshatra Lord of 7th Sub-Lord
-  const starLordOfSubLord = subLordRow?.starLord || "Ketu";
-  const starLordRow = kpResult.rows.find((r) => r.name === starLordOfSubLord);
-  const starLordHouse = starLordRow?.bhavaHouse || starLordRow?.house || 7;
+  const cusp7SubLord = kpResult.cusps.find(c => c.house === 7)?.subLord;
+  const subLordRow = kpResult.rows.find(r => r.name === cusp7SubLord);
+  const starLordOfSubLord = subLordRow?.starLord;
+  const starLordRow = kpResult.rows.find(r => r.name === starLordOfSubLord);
+  const starLordHouse = starLordRow?.bhavaHouse;
+  if (!cusp7SubLord || !starLordOfSubLord || !starLordHouse || !MEETING_CONTEXT_MAP[starLordHouse]) {
+    throw new RangeError("KP seventh cusp and star lord placement required.");
+  }
 
   // Evaluate Meeting Context (KP Cuspal Inter-links)
-  const meetingMeta = MEETING_CONTEXT_MAP[starLordHouse] || MEETING_CONTEXT_MAP[7];
+  const meetingMeta = MEETING_CONTEXT_MAP[starLordHouse];
   const meetingContext: MeetingContextResult = {
     house: starLordHouse,
     circumstance: meetingMeta.circumstance,
@@ -1063,20 +1035,20 @@ export function evaluateMarriageIntelligence(chart: ChartData): MarriageIntellig
   };
 
   // Evaluate 7th Rashi Impact (Classical Shastric Archetypes)
-  const d1LagnaNum = chart.lagnaNum ?? 0;
+  const d1LagnaNum = chart.lagnaNum;
   const d1SeventhRashiNum = ((d1LagnaNum + 6) % 12) + 1; // 1-indexed Rashi
   const rashiImpactMeta = RASHI_7TH_IMPACT_MAP[d1SeventhRashiNum] || RASHI_7TH_IMPACT_MAP[1];
   const rashiImpact: Rashi7thImpactResult = {
     signNumber: d1SeventhRashiNum,
-    signName: RASHIS[d1SeventhRashiNum - 1],
+    signName: SIGNS[d1SeventhRashiNum - 1],
     lifeDomainActivated: rashiImpactMeta.domain,
     behavioralDynamics: rashiImpactMeta.dynamics,
     warningOrRemedy: rashiImpactMeta.caution,
   };
 
   // Evaluate D9 Navamsha 4 Pillars (1, 4, 7, 12)
-  const d9LagnaSignNum = getNavamshaSignNum(chart.lagnaLon);
-  const d9LagnaSign = RASHIS[d9LagnaSignNum];
+  const d9LagnaSignNum = navamshaIndex(chart.lagnaLon);
+  const d9LagnaSign = SIGNS[d9LagnaSignNum];
 
   // Map each planet into its D9 house relative to D9 Lagna
   const d9HousePlanets: Record<number, string[]> = {
@@ -1084,7 +1056,7 @@ export function evaluateMarriageIntelligence(chart: ChartData): MarriageIntellig
   };
 
   Object.entries(chart.planets).forEach(([pName, pData]) => {
-    const pD9SignNum = getNavamshaSignNum(pData.lon);
+    const pD9SignNum = navamshaIndex(pData.lon);
     const d9House = ((pD9SignNum - d9LagnaSignNum + 12) % 12) + 1;
     if (d9HousePlanets[d9House]) {
       d9HousePlanets[d9House].push(pName);
@@ -1093,7 +1065,7 @@ export function evaluateMarriageIntelligence(chart: ChartData): MarriageIntellig
 
   function auditD9Pillar(houseNum: number): D9HouseAffliction {
     const signNum = (d9LagnaSignNum + houseNum - 1) % 12;
-    const signName = RASHIS[signNum];
+    const signName = SIGNS[signNum];
     const occupants = d9HousePlanets[houseNum] || [];
 
     const hasSun = occupants.includes("Sun");
@@ -1204,17 +1176,19 @@ export function evaluateMarriageIntelligence(chart: ChartData): MarriageIntellig
   };
 
   // Evaluate Dual / Second Marriage (Dual Sign Dynamics)
+  function inDualSign(planet: ChartData["planets"][string]) {
+    const index = planet?.signNum;
+    const signNum = Number.isInteger(index) && index >= 0 && index < SIGNS.length
+      ? index : SIGNS.indexOf(planet?.sign);
+    return signNum >= 0 && DUAL_SIGNS.includes(signNum + 1);
+  }
   const subLordPlanetData = chart.planets[cusp7SubLord];
-  const subLordSignNum = subLordPlanetData?.signNum ?? 0;
-  const subLordInDual = DUAL_SIGNS.includes(subLordSignNum + 1);
-
-  const starLordPlanetData = chart.planets[starLordOfSubLord];
-  const starLordSignNum = starLordPlanetData?.signNum ?? 0;
-  const starLordInDual = DUAL_SIGNS.includes(starLordSignNum + 1);
+  const subLordInDual = inDualSign(subLordPlanetData);
+  const starLordInDual = inDualSign(chart.planets[starLordOfSubLord]);
   const mercuryInvolved =
     (cusp7SubLord as string) === "Mercury" ||
     (starLordOfSubLord as string) === "Mercury" ||
-    ((subLordRow as unknown as { subLordHouse?: number })?.subLordHouse === 9 && (cusp7SubLord as string) === "Mercury");
+    ((subLordRow?.bhavaHouse ?? subLordRow?.house) === 9 && (cusp7SubLord as string) === "Mercury");
 
   const hasDualPromise = subLordInDual && (starLordInDual || mercuryInvolved);
   const dualMarriage: DualMarriageResult = {
@@ -1239,7 +1213,7 @@ export function evaluateMarriageIntelligence(chart: ChartData): MarriageIntellig
   const satKetu1st = planetsIn1st.includes("Saturn") && planetsIn1st.includes("Ketu");
   const ketu1or12 = planetsIn1st.includes("Ketu") || planetsIn12th.includes("Ketu");
 
-  const activeMD = resolveActiveDashaPeriods({ mahadashas: chart.dashas, asOf: new Date() }).mahadasha?.planet;
+  const activeMD = resolveActiveDashaPeriods({ mahadashas: chart.dashas, asOf: asOfDate }).mahadasha?.planet;
   const activeSanyasDasha = activeMD === "Saturn" || activeMD === "Ketu";
 
   const denialIndicated = (satKetu7th || satKetu1st) && activeSanyasDasha;
@@ -1290,7 +1264,7 @@ export function evaluateMarriageIntelligence(chart: ChartData): MarriageIntellig
   const barrenAudit = evaluateBarrenSigns(chart);
 
   // Calculate Spouse Direction
-  const marriageDirection = calculateMarriageDirection(chart, "male");
+  const marriageDirection = calculateMarriageDirection(chart, gender);
 
   // D1 to D9 Cross-Mapping (Trik & Wealth rashis in D9 houses)
   const d1ToD9Mapping = mapD1toD9CrossImpact(chart);
@@ -1345,15 +1319,13 @@ export function evaluateMarriageIntelligence(chart: ChartData): MarriageIntellig
       category: "Moon",
       title: "Solid Silver Glass & Sandalwood Application",
       procedure: "Drink water and milk exclusively from a solid silver tumbler. Apply natural white sandalwood paste (Chandan) to the forehead daily upon waking.",
-      astrologicalRationale: "Empowers the Lagna Lord and lunar emotional fortitude, stabilizing mood swings and emotional reactivity in marriage.",
+      astrologicalRationale: "Empowers lunar emotional fortitude.",
     });
   }
 
   // Combust or Afflicted Venus
-  const sunLon = chart.planets["Sun"]?.lon ?? 0;
-  const venLon = chart.planets["Venus"]?.lon ?? 0;
-  const venDiff = Math.abs(sunLon - venLon);
-  const isVenCombust = venDiff <= 10 || venDiff >= 350;
+  const sunLon = chart.planets.Sun?.lon;
+  const isVenCombust = inCombustionRange(sunLon, chart.planets.Venus?.lon, 10);
 
   if (isVenCombust || h12Audit.severity !== "clean") {
     remedies.push({
@@ -1365,9 +1337,7 @@ export function evaluateMarriageIntelligence(chart: ChartData): MarriageIntellig
   }
 
   // Combust or Afflicted Mercury
-  const merLon = chart.planets["Mercury"]?.lon ?? 0;
-  const merDiff = Math.abs(sunLon - merLon);
-  const isMerCombust = merDiff <= 14 || merDiff >= 346;
+  const isMerCombust = inCombustionRange(sunLon, chart.planets.Mercury?.lon, 14);
 
   if (isMerCombust || starLordOfSubLord === "Mercury") {
     remedies.push({
