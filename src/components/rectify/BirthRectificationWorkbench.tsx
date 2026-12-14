@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useRef } from "react";
-import { buildChart, useUserChart } from "@/lib/user-chart";
+import { buildChart, ianaToUtcOffset, useUserChart } from "@/lib/user-chart";
+import CityAutocomplete, { type CitySearchResult } from "@/components/location/CityAutocomplete";
 import { motion } from "framer-motion";
 import {
   Sparkles,
@@ -93,10 +94,12 @@ export function BirthRectificationWorkbench() {
   const router = useRouter();
   const { setChartData } = useUserChart();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const resultsRef = useRef<HTMLDivElement>(null);
 
   // Search window state
   const [name, setName] = useState("Friend");
   const [city, setCity] = useState("New Delhi");
+  const [selectedCity, setSelectedCity] = useState<CitySearchResult | null>(null);
   const [gender] = useState<"male" | "female" | "other">("female");
   const [startDate, setStartDate] = useState("2001-06-25");
   const [endDate, setEndDate] = useState("2001-06-30");
@@ -199,6 +202,11 @@ export function BirthRectificationWorkbench() {
     setResult(null);
     setSavedSuccess(false);
 
+    if (!city.trim() && !selectedCity) {
+      setError("Please enter or select a Birth City.");
+      return;
+    }
+
     if (events.length === 0) {
       setError("Please add at least 1 verified life milestone.");
       return;
@@ -206,9 +214,19 @@ export function BirthRectificationWorkbench() {
 
     setLoading(true);
     try {
+      const resolvedCityName = selectedCity?.displayName || city.trim();
+      const resolvedLat = selectedCity?.latitude;
+      const resolvedLon = selectedCity?.longitude;
+      const resolvedTz = selectedCity
+        ? ianaToUtcOffset(selectedCity.timezone, startDate, startTime)
+        : undefined;
+
       const payload = {
         name,
-        city,
+        city: resolvedCityName,
+        ...(resolvedLat !== undefined ? { lat: resolvedLat } : {}),
+        ...(resolvedLon !== undefined ? { lon: resolvedLon } : {}),
+        ...(resolvedTz !== undefined ? { tz: resolvedTz } : {}),
         gender,
         dateRange: { startDate, endDate },
         timeRange: { startTime, endTime },
@@ -223,9 +241,22 @@ export function BirthRectificationWorkbench() {
         body: JSON.stringify(payload),
       });
 
-      const data = await res.json();
-      if (!data.success) {
-        throw new Error(data.error || "Rectification failed.");
+      const rawText = await res.text();
+      let data: { success?: boolean; error?: string; result?: BTRResult } | null = null;
+      try {
+        data = rawText ? JSON.parse(rawText) : null;
+      } catch {
+        data = null;
+      }
+
+      if (!res.ok || !data?.success) {
+        throw new Error(
+          data?.error || `Rectification failed (HTTP ${res.status}). Please verify your city and window.`
+        );
+      }
+
+      if (!data.result) {
+        throw new Error("Rectification returned an empty response.");
       }
 
       setResult(data.result);
@@ -233,15 +264,24 @@ export function BirthRectificationWorkbench() {
       setError(err instanceof Error ? err.message : "Something went wrong.");
     } finally {
       setLoading(false);
+      setTimeout(() => {
+        resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 60);
     }
   };
 
   const handleSaveBestCandidate = (candidate: BTRCandidate) => {
+    const resolvedTz = selectedCity
+      ? ianaToUtcOffset(selectedCity.timezone, candidate.date, candidate.time)
+      : undefined;
     setChartData(buildChart({
       name,
       dob: candidate.date,
       tob: candidate.time,
-      city,
+      city: selectedCity?.displayName || city,
+      lat: selectedCity?.latitude,
+      lon: selectedCity?.longitude,
+      tz: resolvedTz,
     }));
     setSavedSuccess(true);
     setTimeout(() => {
@@ -262,7 +302,12 @@ export function BirthRectificationWorkbench() {
           candidate: result.bestCandidate,
           input: {
             name,
-            city,
+            city: selectedCity?.displayName || city,
+            ...(selectedCity ? {
+              lat: selectedCity.latitude,
+              lon: selectedCity.longitude,
+              tz: ianaToUtcOffset(selectedCity.timezone, result.bestCandidate.date, result.bestCandidate.time),
+            } : {}),
             gender,
             events,
           },
@@ -418,20 +463,16 @@ export function BirthRectificationWorkbench() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider" style={{ color: "#8C6508" }}>
-                  Birth City
-                </label>
-                <input
-                  type="text"
-                  value={city}
-                  onChange={(e) => setCity(e.target.value)}
-                  className="mt-2 w-full rounded-xl border px-4 py-3 text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-[#B8860B]/40"
-                  style={{
-                    background: "#FAF7F2",
-                    borderColor: "rgba(184, 134, 11, 0.35)",
-                    color: "#1A1A1A",
+                <CityAutocomplete
+                  label="Birth City"
+                  value={selectedCity}
+                  initialQuery={city}
+                  onChange={(c) => {
+                    setSelectedCity(c);
+                    if (c) setCity(c.displayName);
                   }}
-                  placeholder="e.g. New Delhi"
+                  onQueryChange={(q) => setCity(q)}
+                  placeholder="Search birth city (e.g. New Delhi, Noida, Mumbai)"
                 />
               </div>
             </div>
@@ -813,15 +854,24 @@ export function BirthRectificationWorkbench() {
         )}
       </div>
 
-      {/* ── Error Banner ── */}
-      {error && (
-        <div className="flex items-center gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-700">
-          <AlertCircle size={18} className="text-red-600 shrink-0" /> {error}
-        </div>
-      )}
+      <div ref={resultsRef} className="space-y-6">
+        {/* ── Error Banner ── */}
+        {error && (
+          <div className="flex items-center gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-700">
+            <AlertCircle size={18} className="text-red-600 shrink-0" /> {error}
+          </div>
+        )}
 
-      {/* ── Results Display (Home Page Light & Gold Luxury) ── */}
-      {result && result.bestCandidate && (
+        {/* ── Empty / Inconclusive Result Fallback ── */}
+        {result && !result.bestCandidate && (
+          <div className="flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm font-medium text-amber-800">
+            <AlertCircle size={18} className="text-amber-600 shrink-0" />
+            No matching candidate timestamps could be evaluated for this window. Please verify the birth city, date range, and time range.
+          </div>
+        )}
+
+        {/* ── Results Display (Home Page Light & Gold Luxury) ── */}
+        {result && result.bestCandidate && (
         <motion.div
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
@@ -1331,6 +1381,7 @@ export function BirthRectificationWorkbench() {
           )}
         </motion.div>
       )}
+      </div>
     </div>
   );
 }

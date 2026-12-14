@@ -16,6 +16,30 @@ interface AstroBankEntry {
   latitude?: number;
   longitude?: number;
   tz?: number;
+  roddenRating?: "AA" | "A" | "B" | "C" | "DD" | "Unverified" | string;
+  sourceCitation?: string;
+}
+
+const RODDEN_FILTERS = [
+  { id: "", label: "All Ratings" },
+  { id: "AA_A", label: "AA + A (Verified)" },
+  { id: "AA", label: "AA · Birth Cert" },
+  { id: "A", label: "A · Reliable" },
+  { id: "B", label: "B · Bio/Rectified" },
+  { id: "Unverified", label: "Unverified" },
+];
+
+function getRoddenBadgeStyle(rating?: string): { label: string; bg: string; text: string; border: string } {
+  if (rating === "AA") {
+    return { label: "AA · Verified", bg: "rgba(21,128,61,0.10)", text: "#15803D", border: "rgba(21,128,61,0.3)" };
+  }
+  if (rating === "A") {
+    return { label: "A · Reliable", bg: "rgba(15,118,110,0.10)", text: "#0F766E", border: "rgba(15,118,110,0.3)" };
+  }
+  if (rating === "B") {
+    return { label: "B · Bio/Rectified", bg: "rgba(184,134,11,0.10)", text: "#8A6008", border: "rgba(184,134,11,0.3)" };
+  }
+  return { label: rating || "Unverified Time", bg: "rgba(107,99,91,0.10)", text: "#6B635B", border: "rgba(107,99,91,0.25)" };
 }
 
 // Popular quick-filter celebrities
@@ -35,7 +59,14 @@ const POPULAR_SEARCHES = [
 const COUNTRY_EMOJI: Record<string, string> = {
   india: "🇮🇳",
   united_states: "🇺🇸",
+  united_states_of_america: "🇺🇸",
+  usa: "🇺🇸",
+  us: "🇺🇸",
   united_kingdom: "🇬🇧",
+  uk: "🇬🇧",
+  england: "🏴󠁧󠁢󠁥󠁮󠁧󠁿",
+  scotland: "🏴󠁧󠁢󠁳󠁣󠁴󠁿",
+  wales: "🏴󠁧󠁢󠁷󠁬󠁳󠁿",
   canada: "🇨🇦",
   australia: "🇦🇺",
   germany: "🇩🇪",
@@ -53,8 +84,53 @@ const COUNTRY_EMOJI: Record<string, string> = {
   sri_lanka: "🇱🇰",
   nepal: "🇳🇵",
   south_africa: "🇿🇦",
+  switzerland: "🇨🇭",
+  austria: "🇦🇹",
+  netherlands: "🇳🇱",
+  holland: "🇳🇱",
+  belgium: "🇧🇪",
+  sweden: "🇸🇪",
+  norway: "🇳🇴",
+  denmark: "🇩🇰",
+  finland: "🇫🇮",
+  ireland: "🇮🇪",
+  poland: "🇵🇱",
+  portugal: "🇵🇹",
+  greece: "🇬🇷",
+  turkey: "🇹🇷",
+  israel: "🇮🇱",
+  egypt: "🇪🇬",
+  ukraine: "🇺🇦",
+  romania: "🇷🇴",
+  hungary: "🇭🇺",
+  czech_republic: "🇨🇿",
+  czechia: "🇨🇿",
+  new_zealand: "🇳🇿",
+  argentina: "🇦🇷",
+  chile: "🇨🇱",
+  colombia: "🇨🇴",
+  peru: "🇵🇪",
+  venezuela: "🇻🇪",
+  indonesia: "🇮🇩",
+  thailand: "🇹🇭",
+  vietnam: "🇻🇳",
+  philippines: "🇵🇭",
+  malaysia: "🇲🇾",
+  singapore: "🇸🇬",
+  iran: "🇮🇷",
+  saudi_arabia: "🇸🇦",
+  united_arab_emirates: "🇦🇪",
+  uae: "🇦🇪",
+  nigeria: "🇳🇬",
+  kenya: "🇰🇪",
   global: "🌍",
 };
+
+function getCountryEmoji(name?: string): string {
+  if (!name) return "🌍";
+  const key = name.trim().toLowerCase().replace(/[\s.-]+/g, "_");
+  return COUNTRY_EMOJI[key] || "🌍";
+}
 
 // Emoji map for categories (keys match JSON data – lowercase/snake_case)
 const CATEGORY_EMOJI: Record<string, string> = {
@@ -119,6 +195,7 @@ export default function AstroBankPage() {
   const { setChartData } = useChartEngine();
   const [country, setCountry] = useState<string>("");
   const [category, setCategory] = useState<string>("");
+  const [roddenRating, setRoddenRating] = useState<string>("");
   const [search, setSearch] = useState<string>("");
   const [chatDrawerChart, setChatDrawerChart] = useState<ChartData | null>(null);
 
@@ -145,7 +222,7 @@ export default function AstroBankPage() {
   // Fetch filtered personalities on demand
   useEffect(() => {
     const trimmed = search.trim();
-    if (!trimmed && (!country || !category)) {
+    if (!trimmed && !roddenRating && (!country || !category)) {
       return;
     }
 
@@ -154,6 +231,7 @@ export default function AstroBankPage() {
       const params = new URLSearchParams();
       if (country) params.set("country", country);
       if (category) params.set("category", category);
+      if (roddenRating) params.set("roddenRating", roddenRating);
       if (trimmed) params.set("search", trimmed);
 
       fetch(`/api/astro-bank?${params.toString()}`)
@@ -167,9 +245,9 @@ export default function AstroBankPage() {
     }, trimmed ? 200 : 0);
 
     return () => clearTimeout(timer);
-  }, [country, category, search]);
+  }, [country, category, roddenRating, search]);
 
-  const filtered = !search.trim() && (!country || !category) ? [] : personalities;
+  const filtered = !search.trim() && !roddenRating && (!country || !category) ? [] : personalities;
 
   // ── Handlers ──────────────────────────────────────────────────
 
@@ -232,13 +310,22 @@ export default function AstroBankPage() {
   return (
     <div className="flex flex-col min-h-screen p-4 sm:p-6 text-[#1A1A1A]">
       {/* Header */}
-      <div className="mb-4">
-        <h1 className="text-2xl sm:text-3xl font-bold font-serif text-[#B8860B]">
-          AstroBank – Famous Personalities
-        </h1>
-        <p className="text-xs text-[#6B635B] mt-1 font-medium">
-          Instant Vedic birth charts & verified coordinates of 1,100+ global icons, leaders, scientists & artists.
-        </p>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-bold font-serif text-[#B8860B]">
+            AstroBank – Famous Personalities
+          </h1>
+          <p className="text-xs text-[#6B635B] mt-1 font-medium">
+            Instant Vedic birth charts & verified coordinates of 17,800+ global icons, leaders, scientists & artists.
+          </p>
+        </div>
+        <a
+          href="/dashboard/astro-bank/visualize"
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#B8860B] hover:bg-[#8C6508] text-white text-xs sm:text-sm font-semibold shadow-sm transition"
+        >
+          <span>🌍</span>
+          <span>3D Observatory & Pattern Research →</span>
+        </a>
       </div>
 
       {/* Prominent Global Search Bar */}
@@ -286,6 +373,31 @@ export default function AstroBankPage() {
         ))}
       </div>
 
+      {/* Rodden Rating Filter Pills */}
+      <div className="flex items-center gap-2 overflow-x-auto pb-2 mb-5 no-scrollbar">
+        <span className="text-[11px] font-bold text-[#8C6508] uppercase tracking-wider flex-shrink-0">
+          🏅 Rodden Rating:
+        </span>
+        {RODDEN_FILTERS.map((rf) => {
+          const active = roddenRating === rf.id;
+          return (
+            <button
+              key={rf.id || "all"}
+              type="button"
+              onClick={() => setRoddenRating(rf.id)}
+              className="flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold transition-all flex-shrink-0"
+              style={{
+                background: active ? "#B8860B" : "#FFFFFF",
+                color: active ? "#FFFFFF" : "#4A4238",
+                border: active ? "1px solid #B8860B" : "1px solid rgba(184,134,11,0.25)",
+              }}
+            >
+              {rf.label}
+            </button>
+          );
+        })}
+      </div>
+
       {/* Breadcrumb + Back (When browsing or searching) */}
       {(view !== "countries" || isSearchActive) && (
         <div className="flex items-center gap-3 mb-6 flex-wrap">
@@ -310,7 +422,7 @@ export default function AstroBankPage() {
                   onClick={() => { setCategory(""); setSearch(""); }}
                   className="hover:text-[#B8860B] transition-colors"
                 >
-                  {COUNTRY_EMOJI[country] || "🏳️"} {formatDisplayName(country)}
+                  {getCountryEmoji(country)} {formatDisplayName(country)}
                 </button>
               </>
             )}
@@ -378,7 +490,7 @@ export default function AstroBankPage() {
                     <div className="flex items-start justify-between gap-3 mb-2.5">
                       <div className="flex items-center gap-2">
                         <span className="text-xl flex-shrink-0" title={person.country ? formatDisplayName(person.country) : undefined}>
-                          {person.country ? COUNTRY_EMOJI[person.country] || "🌍" : "🌍"}
+                          {getCountryEmoji(person.country)}
                         </span>
                         <div className="text-base sm:text-lg font-semibold text-[#1A1A1A] group-hover:text-[#B8860B] transition-colors" style={{ fontFamily: "Cormorant Garamond, serif" }}>
                           {person.name}
@@ -389,9 +501,21 @@ export default function AstroBankPage() {
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-3 sm:gap-4 text-xs sm:text-sm text-[#3D3834] mt-2 font-medium">
+                    <div className="flex items-center gap-3 sm:gap-4 text-xs sm:text-sm text-[#3D3834] mt-2 font-medium flex-wrap">
                       <span>📅 {person.birthDate}</span>
                       <span>⏰ {person.birthTime}</span>
+                      {(() => {
+                        const badge = getRoddenBadgeStyle(person.roddenRating);
+                        return (
+                          <span
+                            className="text-[10px] font-bold px-2 py-0.5 rounded-full"
+                            style={{ background: badge.bg, color: badge.text, border: `1px solid ${badge.border}` }}
+                            title={person.sourceCitation || "Birth time accuracy rating"}
+                          >
+                            {badge.label}
+                          </span>
+                        );
+                      })()}
                     </div>
                     {person.birthPlace && (
                       <div className="text-xs sm:text-sm text-[#6B635B] mt-1.5 font-medium truncate">
@@ -437,7 +561,7 @@ export default function AstroBankPage() {
                 onMouseLeave={(e) => (e.currentTarget.style.transform = "translateY(0)")}
               >
                 <span className="text-4xl flex-shrink-0">
-                  {COUNTRY_EMOJI[c.name] || "🏳️"}
+                  {getCountryEmoji(c.name)}
                 </span>
                 <div className="text-left">
                   <div className="text-base font-semibold text-[#1A1A1A] group-hover:text-[#B8860B] transition-colors" style={{ fontFamily: "Cormorant Garamond, serif" }}>
@@ -457,7 +581,7 @@ export default function AstroBankPage() {
       {view === "categories" && (
         <>
           <h2 className="text-xl font-semibold text-[#B8860B] mb-6" style={{ fontFamily: "Cormorant Garamond, serif" }}>
-            {COUNTRY_EMOJI[country] || "🏳️"} {formatDisplayName(country)} – Select a Category
+            {getCountryEmoji(country)} {formatDisplayName(country)} – Select a Category
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-5 mb-8">
             {categoryList.map((cat) => (

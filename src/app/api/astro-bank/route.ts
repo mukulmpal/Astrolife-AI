@@ -1,3 +1,4 @@
+import { researchRating } from "@/lib/astro-bank-quality.mjs";
 import { NextRequest, NextResponse } from "next/server";
 import astroBankData from "@/data/astroBank.json";
 
@@ -11,9 +12,11 @@ interface RawEntry {
   latitude: number | null;
   longitude: number | null;
   tz: number | null;
+  roddenRating?: "AA" | "A" | "B" | "C" | "DD" | "Unverified" | string;
+  sourceCitation?: string;
 }
 
-const entries = astroBankData as RawEntry[];
+const entries: RawEntry[] = (astroBankData as RawEntry[]).map(entry => ({ ...entry, roddenRating: researchRating(entry) }));
 
 // Precompute metadata once in memory
 const countryCountMap = new Map<string, number>();
@@ -42,9 +45,20 @@ for (const [c, map] of catCountMap.entries()) {
     .sort((a, b) => b.count - a.count);
 }
 
+const roddenCountMap = new Map<string, number>();
+for (const p of entries) {
+  const r = p.roddenRating || "Unverified";
+  roddenCountMap.set(r, (roddenCountMap.get(r) ?? 0) + 1);
+}
+
+const roddenRatings = Array.from(roddenCountMap.entries())
+  .map(([name, count]) => ({ name, count }))
+  .sort((a, b) => b.count - a.count);
+
 const cachedMeta = {
   countries,
   categoriesByCountry,
+  roddenRatings,
 };
 
 export async function GET(request: NextRequest) {
@@ -65,9 +79,10 @@ export async function GET(request: NextRequest) {
 
     const country = searchParams.get("country");
     const category = searchParams.get("category");
+    const roddenRating = searchParams.get("roddenRating")?.trim();
     const search = searchParams.get("search")?.trim().toLowerCase();
 
-    if (!country && !category && !search) {
+    if (!country && !category && !search && !roddenRating) {
       return NextResponse.json({ ok: true, data: [] });
     }
 
@@ -79,6 +94,14 @@ export async function GET(request: NextRequest) {
 
     if (category) {
       filtered = filtered.filter((p) => p.category === category);
+    }
+
+    if (roddenRating) {
+      if (roddenRating === "AA_A") {
+        filtered = filtered.filter((p) => p.roddenRating === "AA" || p.roddenRating === "A");
+      } else {
+        filtered = filtered.filter((p) => (p.roddenRating || "Unverified") === roddenRating);
+      }
     }
 
     if (search) {

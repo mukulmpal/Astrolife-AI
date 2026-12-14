@@ -17,6 +17,7 @@ import {
   getJD,
   getNak,
   RASHIS,
+  resolveChartLocation,
 } from "./calculations";
 import {
   getSubLord,
@@ -1401,45 +1402,83 @@ function scorePalmCompatibility(
 // ── Master BTR Orchestrator ──────────────────────────────────────────────────
 export function runBirthTimeRectification(input: BTRInput): BTRResult {
   const startTime = Date.now();
-  const step = input.stepMinutes ?? 5;
+  const step = Math.max(1, input.stepMinutes ?? 5);
 
-  const startDate = new Date(input.dateRange.startDate);
-  const endDate = new Date(input.dateRange.endDate);
+  const startDate = new Date(`${input.dateRange.startDate}T00:00:00Z`);
+  const endDate = new Date(`${input.dateRange.endDate}T00:00:00Z`);
+  if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) {
+    throw new Error("Invalid start or end date in search window.");
+  }
+  if (startDate > endDate) {
+    throw new Error("Window Start Date cannot be after Window End Date.");
+  }
 
   const [startH, startM] = input.timeRange.startTime.split(":").map(Number);
   const [endH, endM] = input.timeRange.endTime.split(":").map(Number);
+  if (![startH, startM, endH, endM].every(Number.isFinite)) {
+    throw new Error("Invalid start or end time in search window.");
+  }
 
   const startMinOfDay = startH * 60 + startM;
   const endMinOfDay = endH * 60 + endM;
 
-  const lat = input.lat ?? 28.6139;
-  const lon = input.lon ?? 77.2090;
-  const tz = input.tz ?? 5.5;
+  const { lat, lon, tz } = resolveChartLocation(
+    input.city,
+    input.lat,
+    input.lon,
+    input.tz
+  );
+
+  // Build deduplicated list of (dateStr, timeStr) slots; supports overnight windows (startTime > endTime)
+  const slots: Array<{ dateStr: string; timeStr: string }> = [];
+  const seenSlots = new Set<string>();
+  const pushSlot = (d: Date, minuteOfDay: number) => {
+    const totalSeconds = Math.round(minuteOfDay * 60);
+    const dayOffset = Math.floor(totalSeconds / 86400);
+    const remSec = ((totalSeconds % 86400) + 86400) % 86400;
+    const slotDate = new Date(d.getTime() + dayOffset * 86400_000);
+    const dateStr = slotDate.toISOString().slice(0, 10);
+    const h = Math.floor(remSec / 3600);
+    const min = Math.floor((remSec % 3600) / 60);
+    const sec = remSec % 60;
+    const timeStr = sec > 0
+      ? `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}:${String(sec).padStart(2, "0")}`
+      : `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}`;
+    const key = `${dateStr}T${timeStr}`;
+    if (!seenSlots.has(key)) {
+      seenSlots.add(key);
+      slots.push({ dateStr, timeStr });
+    }
+  };
+
+  const curDate = new Date(startDate);
+  const effectiveEndMin = startMinOfDay <= endMinOfDay ? endMinOfDay : endMinOfDay + 24 * 60;
+  while (curDate <= endDate) {
+    for (let m = startMinOfDay; m <= effectiveEndMin + 0.0001; m += step) {
+      pushSlot(curDate, m);
+      if (slots.length > 2000) {
+        throw new Error(
+          "Search window exceeds 2,000 candidate timestamps. Please narrow the date/time range or select a larger step size."
+        );
+      }
+    }
+    curDate.setUTCDate(curDate.getUTCDate() + 1);
+  }
 
   const candidates: BTRCandidate[] = [];
+  let firstEvalError: string | null = null;
 
-  // Iterate across candidate dates
-  const curDate = new Date(startDate);
-  while (curDate <= endDate) {
-    const dateStr = curDate.toISOString().slice(0, 10);
-
-    // Iterate across candidate times
-    for (let m = startMinOfDay; m <= endMinOfDay + 0.0001; m += step) {
-      const totalSeconds = Math.round(m * 60);
-      const h = Math.floor(totalSeconds / 3600);
-      const min = Math.floor((totalSeconds % 3600) / 60);
-      const sec = totalSeconds % 60;
-      const timeStr = sec > 0
-        ? `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}:${String(sec).padStart(2, "0")}`
-        : `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}`;
-
-      try {
-        const chart = calculateChart(
-          input.name || "Native",
-          dateStr,
-          timeStr,
-          input.city
-        );
+  for (const { dateStr, timeStr } of slots) {
+    try {
+      const chart = calculateChart(
+        input.name || "Native",
+        dateStr,
+        timeStr,
+        input.city,
+        lat,
+        lon,
+        tz
+      );
 
         // 1. Sunrise & Palas Time Normalization
         const sunInfo = computeSunrisePalas(dateStr, timeStr, lat, lon, tz);
@@ -1698,14 +1737,17 @@ export function runBirthTimeRectification(input: BTRInput): BTRResult {
           prenatalEpoch,
           summary: `${chart.lagnaRashi} Lagna (${deg}°${mins}', Sub: ${subLord}). KP Linkage: ${kpThreeLevel.supported ? "✓" : "~"}, Origin: ${originRes.originValidated ? "✓" : "✗"}, Pranapada: ${pranapadaRes.passed ? "✓" : "~"}, Milestones: ${matchedEventCount}/${input.events.length}.`,
         });
-      } catch (err) {
-        if (candidates.length === 0) {
-          console.error("CANDIDATE EVAL ERROR:", err instanceof Error ? err.message : err);
-        }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (!firstEvalError) firstEvalError = msg;
+      if (candidates.length === 0) {
+        console.error("CANDIDATE EVAL ERROR:", msg);
       }
     }
+  }
 
-    curDate.setDate(curDate.getDate() + 1);
+  if (candidates.length === 0 && firstEvalError) {
+    throw new Error(firstEvalError);
   }
 
   // Sort by highest confidence descending

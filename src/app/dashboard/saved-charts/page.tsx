@@ -145,6 +145,7 @@ export default function SavedChartsPage() {
           ? {
               ...c,
               name: updatedChart.name,
+              gender: updatedChart.gender ?? c.gender,
               birth_date: updatedChart.dob,
               birth_time: updatedChart.tob,
               birth_place: updatedChart.city,
@@ -304,7 +305,7 @@ export default function SavedChartsPage() {
                         fontWeight: 600,
                       }}
                     >
-                      {chart.gender || "Birth Chart"}
+                      {chart.gender || chart.chart_payload?.gender || "Birth Chart"}
                     </span>
                     {isActive && (
                       <span

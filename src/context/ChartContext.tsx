@@ -178,7 +178,7 @@ export function ChartProvider({ children }: { children: React.ReactNode }) {
 
         const { data: profile } = await supabase
           .from("profiles")
-          .select("name,dob,tob,city,lat,lon,tz")
+          .select("name,dob,tob,city,lat,lon,tz,gender")
           .eq("id", user.id)
           .maybeSingle();
 

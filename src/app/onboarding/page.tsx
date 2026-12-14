@@ -1,8 +1,7 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { calculateChart } from "@/lib/astro-engine/calculations";
-import { saveChartToAccount } from "@/lib/user-chart";
+import { buildChart, saveChartToAccount } from "@/lib/user-chart";
 import CityAutocomplete, { type CitySearchResult } from "@/components/location/CityAutocomplete";
 import { isBillingEnforced } from "@/lib/access";
 
@@ -135,7 +134,7 @@ export default function Onboarding() {
         });
       }
       await saveChartToAccount(
-        calculateChart(form.name, form.dob, form.tob, form.city, form.lat ?? undefined, form.lon ?? undefined, form.tz ?? undefined),
+        buildChart(form),
         { replacePrimary: true },
       );
       // Track chart generation for admin (await so it doesn't get cancelled on navigate)

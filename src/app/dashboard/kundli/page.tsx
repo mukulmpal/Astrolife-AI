@@ -123,6 +123,7 @@ export default function KundliPage() {
   const { tp, ts, tn } = useLanguage();
   const [form, setForm] = useState({
     name: "",
+    gender: "Male",
     dob: "",
     tob: "",
     city: "",
@@ -230,6 +231,7 @@ export default function KundliPage() {
   const handleOpenNewModal = () => {
     setForm({
       name: "",
+      gender: "Male",
       dob: "",
       tob: "",
       city: "",
@@ -245,6 +247,7 @@ export default function KundliPage() {
     if (chart) {
       setForm({
         name: chart.name,
+        gender: chart.gender || "Male",
         dob: chart.dob,
         tob: chart.tob,
         city: chart.city,
@@ -429,15 +432,18 @@ export default function KundliPage() {
     setLoading(true);
     await new Promise((r) => setTimeout(r, 600));
     try {
-      const data = calculateChart(
-        form.name,
-        form.dob,
-        form.tob,
-        form.city,
-        form.lat ?? undefined,
-        form.lon ?? undefined,
-        form.tz ?? undefined,
-      );
+      const data = {
+        ...calculateChart(
+          form.name,
+          form.dob,
+          form.tob,
+          form.city,
+          form.lat ?? undefined,
+          form.lon ?? undefined,
+          form.tz ?? undefined,
+        ),
+        gender: form.gender,
+      };
       setChartData(data);
       saveCurrentChart(data);
       applyChart(data);
@@ -453,7 +459,7 @@ export default function KundliPage() {
       await fetch("/api/charts/track", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: form.name, dob: form.dob, tob: form.tob, city: form.city, lat: form.lat, lon: form.lon }),
+        body: JSON.stringify({ name: form.name, gender: form.gender, dob: form.dob, tob: form.tob, city: form.city, lat: form.lat, lon: form.lon }),
       }).catch((trackErr) => {
         console.warn("Chart tracking non-critical log skipped:", trackErr);
       });
@@ -1294,14 +1300,28 @@ export default function KundliPage() {
 
               {/* MODAL FORM INPUTS */}
               <div className="space-y-4">
-                <div className="form-group">
-                  <label className="label">Full Name</label>
-                  <input
-                    className="input"
-                    placeholder="e.g. Rahul Sharma"
-                    value={form.name}
-                    onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-                  />
+                <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: "12px" }}>
+                  <div className="form-group">
+                    <label className="label">Full Name</label>
+                    <input
+                      className="input"
+                      placeholder="e.g. Rahul Sharma"
+                      value={form.name}
+                      onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="label">Gender</label>
+                    <select
+                      className="input"
+                      value={form.gender}
+                      onChange={(e) => setForm((f) => ({ ...f, gender: e.target.value }))}
+                    >
+                      <option value="Male">Male</option>
+                      <option value="Female">Female</option>
+                      <option value="Other">Other</option>
+                    </select>
+                  </div>
                 </div>
 
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>

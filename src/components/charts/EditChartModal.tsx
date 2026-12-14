@@ -52,7 +52,8 @@ export default function EditChartModal({ isOpen, chart, onClose, onSaved }: Prop
     if (!chart || !isOpen) return;
 
     setName(chart.name || "");
-    setGender(chart.gender || "Male");
+    const g = (chart.gender || "").trim().toLowerCase();
+    setGender(g === "female" ? "Female" : g === "other" ? "Other" : "Male");
     setDob(chart.birth_date || chart.dob || "");
     setTob((chart.birth_time || chart.tob || "").slice(0, 5));
     
