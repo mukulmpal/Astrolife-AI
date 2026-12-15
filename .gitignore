@@ -80,3 +80,6 @@ user_transcripts/
 # Local analysis and private chart exports
 /scratch/*.ts
 /data/kundlis/
+
+# Local runtime diagnostics
+/.logs/diagnostic-sheet.jsonl
