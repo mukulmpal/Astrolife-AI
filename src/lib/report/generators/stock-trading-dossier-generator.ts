@@ -29,7 +29,6 @@ import type { PackageDossierOptions } from "../package-dossier-html-generator";
 import { buildDynamicGocharSnapshot, getActiveDashaState, getPlanetLon, getSeekerAge, resolveGender } from "../dossier-shared-helpers";
 import {
   getSignLord,
-  houseFromLagna,
   ordinal,
   renderHumanImpactCardHtml,
   signFromHouse
@@ -421,7 +420,6 @@ export function generateStockTradingDossierHTML(
   `;
 
   const tzLabel = Number(chart?.tz ?? 5.5) === 5.5 ? "IST" : `UTC${Number(chart?.tz ?? 0) >= 0 ? "+" : ""}${Number(chart?.tz ?? 0)}`;
-  const stNowYear = new Date().getFullYear();
   const stScorePct = (base: number, idx: number) => Math.min(98, Math.max(64, base + (((lagnaNum * 3 + idx * 4) % 9) - 4)));
 
   return `<!DOCTYPE html>

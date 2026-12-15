@@ -28,7 +28,6 @@ import { calculateMedical, type MedicalResult } from "../../astro-engine/medical
 import {
   getPlanetaryDignity,
   getSignLord,
-  houseFromLagna,
   ordinal,
   renderHumanImpactCardHtml,
   signFromHouse,

@@ -32,7 +32,6 @@ import {
   calculateTaraBala,
   getPlanetHousesOwned,
   getSignLord,
-  houseFromLagna,
   ordinal,
   signFromHouse
 } from "../../astro/human-translator";
@@ -194,12 +193,6 @@ export function generateGoldenMuhuratDossierHTML(
   const lord4 = getSignLord(house4Sign);
   const lord4Pd = chart.planets?.[lord4];
   const lord4House = lord4Pd?.house || 4;
-  const jupiterCancerHouse = houseFromLagna("Cancer", lagnaRashi);
-  const jupDrishtiHouses = [
-    houseFromLagna("Scorpio", lagnaRashi),
-    houseFromLagna("Capricorn", lagnaRashi),
-    houseFromLagna("Pisces", lagnaRashi),
-  ];
 
   // Native age & timezone-aware eclipse formatter
   const tzNum = typeof chart?.tz === "number" && Number.isFinite(chart.tz) ? chart.tz : 5.5;

@@ -9,6 +9,13 @@ const eslintConfig = defineConfig([
   globalIgnores([
     // Default ignores of eslint-config-next:
     ".next/**",
+    // Local chart experiments are private. Keep tracked checks in lint.
+    "scratch/*.ts",
+    "!scratch/check_medical.ts",
+    "!scratch/test_aspects.ts",
+    "!scratch/test_dasha.ts",
+    "!scratch/test_gem.ts",
+    "!scratch/test_user_points.ts",
     "out/**",
     "build/**",
     "next-env.d.ts",

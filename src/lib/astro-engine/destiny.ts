@@ -464,7 +464,9 @@ function scorePlanet(
   if (["Saturn","Mars","Rahu"].includes(planet) && [8,12].includes(pd.house))       s -= 4;
 
   // LAYER 2 — Functional Role (Rahu/Ketu inherit dispositor role, dignity & conjoined Rajayoga!)
-  let { delta: roleDelta, role, ruledHouses } = getFunctionalRole(planet, lagnaNum);
+  const functionalRole = getFunctionalRole(planet, lagnaNum);
+  const { ruledHouses } = functionalRole;
+  let { delta: roleDelta, role } = functionalRole;
   if (planet === "Rahu" || planet === "Ketu") {
     const dispPlanet = SIGN_LORD[pd.signNum];
     if (dispPlanet) {

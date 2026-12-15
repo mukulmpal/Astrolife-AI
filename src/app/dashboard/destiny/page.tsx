@@ -276,7 +276,7 @@ export default function DestinyPage() {
   const [showSynergyOverlay, setShowSynergyOverlay] = useState(true);
   const [hoveredAge, setHoveredAge] = useState<number | null>(null);
   const [dashaView, setDashaView] = useState<"md"|"ad">("md");
-  const [selectedMdIndex, setSelectedMdIndex] = useState(0);
+
   const { birth, chart, hasUserChart, loading } = useUserChart();
   const { t } = useLanguage();
   const effectiveDob = chart?.dob || birth?.dob || "2000-01-01";
@@ -287,13 +287,13 @@ export default function DestinyPage() {
     return calculateDestiny(chart.planets as never, chart.dashas, effectiveDob, chart.lagnaNum ?? 0);
   }, [chart, effectiveDob]);
 
-  useEffect(() => {
-    if (!result?.bands?.length) return;
-    const activeIdx = result.bands.findIndex(
-      (band) => band.startAge <= result.currentAge && result.currentAge < band.endAge
-    );
-    setSelectedMdIndex(activeIdx >= 0 ? activeIdx : 0);
-  }, [result]);
+  const [selection, setSelection] = useState<{ result: typeof result; index: number } | null>(null);
+  const selectedMdIndex = selection && selection.result === result
+    ? selection.index
+    : Math.max(0, result?.bands.findIndex(
+        (band) => band.startAge <= result.currentAge && result.currentAge < band.endAge
+      ) ?? 0);
+  const setSelectedMdIndex = (index: number) => setSelection({ result, index });
 
   const selectedMd = useMemo(() => {
     if (!result || !result.bands?.length) return null;

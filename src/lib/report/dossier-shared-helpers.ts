@@ -1227,14 +1227,14 @@ const DOMAIN_QUOTE_BANK: Record<DossierQuoteDomain, DomainQuoteItem[]> = {
       source: "Phaladeepika · Dhana Yoga",
       doFn: (c) => `Protect liquid reserves and compound earnings backed by your ${c.moon} Moon rhythm.`,
       avoidFn: (c) => `Over-leveraging fixed assets during short-term ${c.antar} volatility.`,
-      nextFn: (c) => `Set aside a dedicated systematic reserve aligned with your Indu Lagna treasury anchor.`,
+      nextFn: () => `Set aside a dedicated systematic reserve aligned with your Indu Lagna treasury anchor.`,
     },
     {
       sanskrit: "दशमे दशमेशे वा शुभग्रहसमन्विते । राज्यलाभं यशः कीर्तिं प्राप्नोति मानवो ध्रुवम् ॥",
       quote: "Strength in the 10th house and its lord crowns persistent effort with authority, status, and lasting wealth.",
       source: "Brihat Parashara Hora Shastra",
       doFn: (c) => `Execute high-visibility leadership milestones anchored by ${c.tenthLord} (10th Lord).`,
-      avoidFn: (c) => `Diluting executive focus across scattered low-yield commitments.`,
+      avoidFn: () => `Diluting executive focus across scattered low-yield commitments.`,
       nextFn: (c) => `Delegate operational friction so ${c.tenthLord} career authority commands premium pricing.`,
     },
     {
@@ -1242,8 +1242,8 @@ const DOMAIN_QUOTE_BANK: Record<DossierQuoteDomain, DomainQuoteItem[]> = {
       quote: "Natal Raja Yogas fructify precisely when active Vimshottari Dasha and planetary Gochar synchronize.",
       source: "Hora Sara · Dasha Gochar",
       doFn: (c) => `Time launches and negotiations during high-bindu windows in ${c.dasha}–${c.antar}.`,
-      avoidFn: (c) => `Forcing irreversible contracts during low-momentum transit months.`,
-      nextFn: (c) => `Bookmark your top upcoming monthly action dates for client and treasury decisions.`,
+      avoidFn: () => `Forcing irreversible contracts during low-momentum transit months.`,
+      nextFn: () => `Bookmark your top upcoming monthly action dates for client and treasury decisions.`,
     },
   ],
   remedies: [
@@ -1252,16 +1252,16 @@ const DOMAIN_QUOTE_BANK: Record<DossierQuoteDomain, DomainQuoteItem[]> = {
       quote: "Mantra, sacred herbs, and conscious discipline harmonize planetary stress with pure Sattvic precision.",
       source: "Jyotish & Ayurveda Shanti",
       doFn: (c) => `Practice daily ${c.lagnaLord} grounding and consistent Sattvic sunrise routines for ${c.lagna} Lagna.`,
-      avoidFn: (c) => `Fear-driven, expensive commercial rituals lacking classical Shastric basis.`,
-      nextFn: (c) => `Commit to 108 mindful mantra repetitions on your ruling planetary weekday.`,
+      avoidFn: () => `Fear-driven, expensive commercial rituals lacking classical Shastric basis.`,
+      nextFn: () => `Commit to 108 mindful mantra repetitions on your ruling planetary weekday.`,
     },
     {
       sanskrit: "षष्ठाष्टमव्ययाधीशा यदा शान्तिं नयन्ति वै । जपदानेन नियतं सर्वारिष्टं विनश्यति ॥",
       quote: "When 6th, 8th, and 12th house energies are pacified through Japa and Daan, obstacles dissolve naturally.",
       source: "Brihat Parashara Parihara",
       doFn: (c) => `Perform quiet Satvik Daan and breathwork calibrated to calm ${c.antar} nodal friction.`,
-      avoidFn: (c) => `Wearing unverified Dusthana stones that amplify 6th/8th/12th house stress.`,
-      nextFn: (c) => `Begin a zero-cost morning charity habit aligned with your weakest relationship/health bhava.`,
+      avoidFn: () => `Wearing unverified Dusthana stones that amplify 6th/8th/12th house stress.`,
+      nextFn: () => `Begin a zero-cost morning charity habit aligned with your weakest relationship/health bhava.`,
     },
     {
       sanskrit: "रुद्राक्षधारणादेव सर्वपापप्रणाशनम् । चित्तशुद्धिं बलं धैर्यं आयुष्यं च ददाति वै ॥",
@@ -1269,7 +1269,7 @@ const DOMAIN_QUOTE_BANK: Record<DossierQuoteDomain, DomainQuoteItem[]> = {
       source: "Shiva Purana · Vidyeshvara",
       doFn: (c) => `Use energized Rudraksha and sacred cotton wrist alignment tailored to ${c.lagnaLord}.`,
       avoidFn: (c) => `Neglecting sleep rhythm and hydration during intense ${c.dasha} cycles.`,
-      nextFn: (c) => `Purify your wearable remedy cleanly before sunrise using Mantra intonation.`,
+      nextFn: () => `Purify your wearable remedy cleanly before sunrise using Mantra intonation.`,
     },
     {
       sanskrit: "आहारशुद्धौ सत्त्वशुद्धिः सत्त्वशुद्धौ ध्रुवा स्मृतिः ॥",
@@ -1277,7 +1277,7 @@ const DOMAIN_QUOTE_BANK: Record<DossierQuoteDomain, DomainQuoteItem[]> = {
       source: "Chandogya Upanishad",
       doFn: (c) => `Align meal timings and spices with your ${c.moon} Moon digestive Agni.`,
       avoidFn: (c) => `Late-night heavy meals that disturb subtle ${c.lagna} Prana recovery.`,
-      nextFn: (c) => `Track 7 days of clean sunrise hydration and calming evening breathwork.`,
+      nextFn: () => `Track 7 days of clean sunrise hydration and calming evening breathwork.`,
     },
   ],
   space: [
@@ -1286,8 +1286,8 @@ const DOMAIN_QUOTE_BANK: Record<DossierQuoteDomain, DomainQuoteItem[]> = {
       quote: "Harmonizing the cardinal zones of your living space removes subtle friction and nurtures health and prosperity.",
       source: "Brihat Samhita · Vastu Adhyaya",
       doFn: (c) => `Keep your ${c.lagna}-aligned wealth and wisdom zones uncluttered and well-lit.`,
-      avoidFn: (c) => `Placing heavy clutter, waste, or water elements in your primary stability corners.`,
-      nextFn: (c) => `Perform a 15-minute physical declutter of your highest-priority directional desk zone today.`,
+      avoidFn: () => `Placing heavy clutter, waste, or water elements in your primary stability corners.`,
+      nextFn: () => `Perform a 15-minute physical declutter of your highest-priority directional desk zone today.`,
     },
     {
       sanskrit: "कररेखापरीक्षायां भाग्यं कर्म च दृश्यते । दक्षिणं पुरुषस्योक्तं वामं स्त्रीणां विशेषतः ॥",
@@ -1302,15 +1302,15 @@ const DOMAIN_QUOTE_BANK: Record<DossierQuoteDomain, DomainQuoteItem[]> = {
       quote: "An exact Lagna and Tattva calibration illuminates divisional charts with unmistakable mathematical accuracy.",
       source: "Prashna Marga · BTR",
       doFn: (c) => `Cross-check major life milestones against your rectified ${c.lagna} D-1 and D-10 cycles.`,
-      avoidFn: (c) => `Relying on rounded birth timestamps when auditing subtle D-60 / Sub-Lord shifts.`,
-      nextFn: (c) => `Note two past turning-point dates to lock in precision sub-lord calibration.`,
+      avoidFn: () => `Relying on rounded birth timestamps when auditing subtle D-60 / Sub-Lord shifts.`,
+      nextFn: () => `Note two past turning-point dates to lock in precision sub-lord calibration.`,
     },
     {
       sanskrit: "गोचरे बलयुक्ते तु शत्रुनाशं सुखं भवेत् । धैर्येण योगसिद्धिः स्यात् कर्मणा च समृद्धिदम् ॥",
       quote: "Favorable transits combined with composed spatial environment dissolve obstacles and multiply output.",
       source: "Phaladeepika · Gochar",
       doFn: (c) => `Align workspace direction and daily routine with active ${c.dasha}–${c.antar} transits.`,
-      avoidFn: (c) => `Ignoring environmental restlessness when key planetary periods shift.`,
+      avoidFn: () => `Ignoring environmental restlessness when key planetary periods shift.`,
       nextFn: (c) => `Face your favorable ${c.lagnaLord} cardinal direction during deep-focus morning work.`,
     },
   ],
@@ -1320,7 +1320,7 @@ const DOMAIN_QUOTE_BANK: Record<DossierQuoteDomain, DomainQuoteItem[]> = {
       quote: "Life chapters unfold strictly by Vimshottari Dasha lords; a fortified Mahadasha lord delivers landmark elevation.",
       source: "Brihat Parashara Hora Shastra",
       doFn: (c) => `Concentrate long-term bets in sectors ruled by your active ${c.dasha}–${c.antar} lords.`,
-      avoidFn: (c) => `Measuring permanent potential by temporary short-term slowdowns.`,
+      avoidFn: () => `Measuring permanent potential by temporary short-term slowdowns.`,
       nextFn: (c) => `Map your upcoming 12-month goals directly onto your current ${c.antar} sub-period.`,
     },
     {
@@ -1328,16 +1328,16 @@ const DOMAIN_QUOTE_BANK: Record<DossierQuoteDomain, DomainQuoteItem[]> = {
       quote: "During Saturnian lunar transits, patience, integrity, and steady work carry the seeker safely to triumph.",
       source: "Phaladeepika · Shani Gochar",
       doFn: (c) => `Maintain disciplined systems and honor long-term commitments around your ${c.moon} Moon.`,
-      avoidFn: (c) => `Abandoning sound foundations prematurely during slow restructuring phases.`,
-      nextFn: (c) => `Identify one high-leverage skill to deepen steadily across the next 90 days.`,
+      avoidFn: () => `Abandoning sound foundations prematurely during slow restructuring phases.`,
+      nextFn: () => `Identify one high-leverage skill to deepen steadily across the next 90 days.`,
     },
     {
       sanskrit: "नवांशबलसंयुक्ते ग्रहः पूर्णफलप्रदः । उत्तरार्धे विशेषेण भाग्यवृद्धिं करोति वै ॥",
       quote: "Planets dignified in D-9 Navamsha deliver lasting abundance and mature wisdom in the prime chapters of life.",
       source: "Brihat Parashara Hora Shastra",
       doFn: (c) => `Invest in enduring partnerships, mentorship, and ${c.ninthLord} dharmic compounding.`,
-      avoidFn: (c) => `Overreacting to superficial D-1 fluctuations without checking D-9 maturity.`,
-      nextFn: (c) => `Review your golden multi-year peak windows to schedule major capital and career moves.`,
+      avoidFn: () => `Overreacting to superficial D-1 fluctuations without checking D-9 maturity.`,
+      nextFn: () => `Review your golden multi-year peak windows to schedule major capital and career moves.`,
     },
     {
       sanskrit: "आत्मकारकसंयोगे धर्मकर्मप्रवर्तनम् । आयुर्बलं यशश्चैव वर्धते नात्र संशयः ॥",
@@ -1345,7 +1345,7 @@ const DOMAIN_QUOTE_BANK: Record<DossierQuoteDomain, DomainQuoteItem[]> = {
       source: "Jaimini Upadesha Sutras",
       doFn: (c) => `Anchor daily choices in ${c.lagnaLord} authenticity rather than borrowed expectations.`,
       avoidFn: (c) => `Short-sighted shortcuts that compromise ${c.ninthLord} long-term fortune.`,
-      nextFn: (c) => `Align this week's top priority with your decade-long Dharma curve.`,
+      nextFn: () => `Align this week's top priority with your decade-long Dharma curve.`,
     },
   ],
   jaimini: [
@@ -1354,16 +1354,16 @@ const DOMAIN_QUOTE_BANK: Record<DossierQuoteDomain, DomainQuoteItem[]> = {
       quote: "The Atmakaraka is the sovereign king of the chart; benefics relative to Karakamsha confer true Raja Yoga.",
       source: "Jaimini Upadesha Sutras",
       doFn: (c) => `Align vocation and personal philosophy with your Atmakaraka and ${c.lagna} soul signature.`,
-      avoidFn: (c) => `Confusing external applause (Arudha) with true inner purpose (Karakamsha).`,
-      nextFn: (c) => `Journal one way to express your Atmakaraka's highest virtue in daily work this week.`,
+      avoidFn: () => `Confusing external applause (Arudha) with true inner purpose (Karakamsha).`,
+      nextFn: () => `Journal one way to express your Atmakaraka's highest virtue in daily work this week.`,
     },
     {
       sanskrit: "चरदशाफले ज्ञेयं राश्याश्रितबलाबलम् । अर्गलायाः शुभा दृष्टिः कार्यसिद्धिं ददाति वै ॥",
       quote: "Chara Rashi Dashas and benefic Argala interventions unlock karmic breakthroughs right on schedule.",
       source: "Jaimini Sutras · Chara Dasha",
       doFn: (c) => `Leverage supportive Argala houses and ${c.dasha}–${c.antar} momentum for bold execution.`,
-      avoidFn: (c) => `Resisting necessary rashi-level pivots when a new Chara Dasha begins.`,
-      nextFn: (c) => `Identify key mentors or allies acting as benefic Argala in your current period.`,
+      avoidFn: () => `Resisting necessary rashi-level pivots when a new Chara Dasha begins.`,
+      nextFn: () => `Identify key mentors or allies acting as benefic Argala in your current period.`,
     },
     {
       sanskrit: "आरूढलग्नतो ज्ञेयं लोके मानं यशो धनम् । शुभाशुभफलावाप्तिः तस्मादेव विचिन्तयेत् ॥",
@@ -1371,15 +1371,15 @@ const DOMAIN_QUOTE_BANK: Record<DossierQuoteDomain, DomainQuoteItem[]> = {
       source: "Jaimini Upadesha Sutras",
       doFn: (c) => `Package your authentic ${c.tenthLord} competence clearly so Arudha perception matches mastery.`,
       avoidFn: (c) => `Allowing transient ego friction to cloud your ${c.moon} emotional poise.`,
-      nextFn: (c) => `Refine your public bio, positioning, or executive presence around core Jaimini strengths.`,
+      nextFn: () => `Refine your public bio, positioning, or executive presence around core Jaimini strengths.`,
     },
     {
       sanskrit: "अमात्यकारको यस्य बलवान् शुभसंयुतः । कर्मसिद्धिं यशोवृद्धिं लभते नात्र संशयः ॥",
       quote: "A fortified Amatyakaraka empowers the native with strategic intelligence, career ascent, and authority.",
       source: "Jaimini Sutras · AmK",
-      doFn: (c) => `Channel Amatyakaraka clarity into structured advisory, technical, or leadership craft.`,
+      doFn: () => `Channel Amatyakaraka clarity into structured advisory, technical, or leadership craft.`,
       avoidFn: (c) => `Undervaluing disciplined execution during ${c.antar} transitions.`,
-      nextFn: (c) => `Take one concrete career or creative step aligned with your Amatyakaraka sign today.`,
+      nextFn: () => `Take one concrete career or creative step aligned with your Amatyakaraka sign today.`,
     },
   ],
   trading: [
@@ -1460,7 +1460,7 @@ export function applyLuxuryPageFillAndSutras(
   justify-content: flex-start;
 }
 </style>`;
-  let out = html.replace("</style>", fillCss);
+  const out = html.replace("</style>", fillCss);
 
   // Split cleanly at every <section class="page..." (covers both "page" and "page page-cover" / "page cover-page")
   const parts = out.split(/(?=<section\s+class="page(?=["\s]))/);
@@ -1575,7 +1575,7 @@ export function normalizeDossierSymbolsForPdf(html: string): string {
     `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Symbols+2&display=swap"/>` +
     `<style>.astrolife-sym{font-family:'Noto Sans Symbols 2','Noto Sans','Apple Symbols',sans-serif !important;}</style>` +
     `</head>`;
-  let out = html.replace(/<\/head>/i, symbolsFontHead);
+  const out = html.replace(/<\/head>/i, symbolsFontHead);
 
   const bodyIdx = out.search(/<body\b/i);
   if (bodyIdx === -1) return out;
