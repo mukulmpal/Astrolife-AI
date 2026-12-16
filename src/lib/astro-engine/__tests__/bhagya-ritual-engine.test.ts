@@ -100,3 +100,65 @@ test("Bhagya Ritual Engine — zero hardcoding: real multi-chart outputs differ 
   assert.ok(mdB.includes(dossierB.bhagyaRitual.ninthLordRule.ritualRemedy));
   assert.notEqual(mdA, mdB);
 });
+
+test("Bhagya Ritual Engine — handles Aries lagna (0), empty 9th house, and no 8th-9th exchange", () => {
+  const base = makeChart();
+  const chart = makeChart({
+    lagnaNum: 0,
+    lagnaLon: 5,
+    lagnaRashi: "Aries", // 9th = Sagittarius (Jupiter), 8th = Scorpio (Mars)
+    planets: {
+      ...base.planets,
+      Mars: { ...base.planets.Mars, sign: "Taurus", signNum: 1, house: 2, rashiHouse: 2, bhavaHouse: 2 },
+      Jupiter: { ...base.planets.Jupiter, sign: "Leo", signNum: 4, house: 5, rashiHouse: 5, bhavaHouse: 5 },
+      Ketu: { ...base.planets.Ketu, sign: "Virgo", signNum: 5, house: 6, rashiHouse: 6, bhavaHouse: 6 },
+      Rahu: { ...base.planets.Rahu, sign: "Pisces", signNum: 11, house: 12, rashiHouse: 12, bhavaHouse: 12 },
+    },
+  });
+
+  const res = analyzeBhagyaRituals(chart);
+  assert.equal(res.ninthHouseSign, "Sagittarius");
+  assert.equal(res.ninthLord, "Jupiter");
+  assert.equal(res.eighthHouseSign, "Scorpio");
+  assert.equal(res.eighthLord, "Mars");
+  assert.equal(res.eighthNinthLink.hasExchange, false);
+  assert.equal(res.eighthNinthLink.hasLink, false);
+  assert.equal(res.planetsInNinth.length, 0);
+});
+
+test("Bhagya Ritual Engine — supports one-way 8th lord in 9th without false exchange", () => {
+  const base = makeChart();
+  const chart = makeChart({
+    planets: {
+      ...base.planets,
+      Saturn: { ...base.planets.Saturn, sign: "Aquarius", signNum: 10, house: 10, rashiHouse: 10, bhavaHouse: 10 },
+    },
+  });
+
+  const res = analyzeBhagyaRituals(chart);
+  assert.equal(res.eighthLordHouse, 9);
+  assert.equal(res.ninthLordHouse, 10);
+  assert.equal(res.eighthNinthLink.hasExchange, false);
+  assert.equal(res.eighthNinthLink.hasLink, true);
+  assert.equal(res.eighthNinthLink.eighthLordInNinth, true);
+});
+
+test("Bhagya Ritual Engine — covers all 9 grahas when placed in 9th house", () => {
+  const base = makeChart();
+  const grahas = ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu"] as const;
+
+  for (const graha of grahas) {
+    const chart = makeChart({
+      planets: {
+        ...base.planets,
+        [graha]: { ...base.planets[graha], house: 9, rashiHouse: 9, bhavaHouse: 9 },
+      },
+    });
+    const res = analyzeBhagyaRituals(chart);
+    const entry = res.planetsInNinth.find((p) => p.planet === graha);
+    assert.ok(entry, `Missing 9th house ritual entry for ${graha}`);
+    assert.ok(entry.ritualTitle.length > 0);
+    assert.ok(entry.deficitSign.length > 0);
+    assert.ok(entry.ritualAction.length > 0);
+  }
+});
