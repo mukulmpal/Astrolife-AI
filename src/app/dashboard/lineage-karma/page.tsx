@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { useUserChart } from "@/lib/user-chart";
 import { calculateLineageKarma } from "@/lib/astro-engine/lineage-karma";
+import { analyzeBhagyaRituals } from "@/lib/astro-engine/bhagya-ritual-engine";
 import { Dna, ChevronDown, ChevronUp } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import { PremiumFeature } from "@/components/premium-feature";
@@ -177,6 +178,11 @@ export default function LineageKarmaPage() {
       nativeName: chart.name || "Seeker",
       btrConfidence: "High",
     });
+  }, [chart]);
+
+  const bhagyaRituals = useMemo(() => {
+    if (!chart) return null;
+    return analyzeBhagyaRituals(chart);
   }, [chart]);
 
   if (!chart) {
@@ -370,6 +376,29 @@ export default function LineageKarmaPage() {
               ))}
               <div style={{ marginTop: 10, background: "rgba(5,150,105,0.07)", border: "1px solid rgba(5,150,105,0.2)", borderRadius: 8, padding: "10px 12px" }}>
                 🌟 {lineage.anugraha.counterweightBlessing}
+              </div>
+            </Section>
+          )}
+
+          {/* 8th–9th Exchange & Ancestral Reward / Amavasya Rule */}
+          {bhagyaRituals && (
+            <Section
+              title="8th–9th भाव भाग्य विरासत व अमावस्या नियम (Lineage & Amavasya)"
+              emoji="🪔"
+              color="#B45309"
+              defaultOpen={bhagyaRituals.eighthNinthLink.hasLink}
+            >
+              <div style={{ display: "grid", gap: "10px" }}>
+                <div style={{ fontWeight: 700, color: "#92400E" }}>
+                  {bhagyaRituals.eighthNinthLink.headline}
+                </div>
+                <div>{bhagyaRituals.eighthNinthLink.ancestralGuidance}</div>
+                <div style={{ background: "rgba(180,83,9,0.07)", border: "1px solid rgba(180,83,9,0.25)", borderRadius: 8, padding: "10px 12px" }}>
+                  🌑 <strong>अमावस्या स्मरण नियम:</strong> {bhagyaRituals.eighthNinthLink.amavasyaPractice}
+                </div>
+                <div style={{ fontSize: "12.5px", color: "#4A4238", background: "#FAF8F5", border: "1px solid rgba(184,134,11,0.2)", borderRadius: 8, padding: "10px 12px" }}>
+                  <strong>नवमेश ({bhagyaRituals.ninthLord} in H{bhagyaRituals.ninthLordHouse}):</strong> {bhagyaRituals.ninthLordRule.ritualRemedy}
+                </div>
               </div>
             </Section>
           )}

@@ -3,12 +3,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  saveCurrentChart,
-  selectSavedChart,
+  chartFromSavedRow,
   deleteSavedChart,
   useUserChart,
 } from "@/lib/user-chart";
-import { calculateChart, type ChartData } from "@/lib/astro-engine/calculations";
+import type { ChartData } from "@/lib/astro-engine/calculations";
 import EditChartModal from "@/components/charts/EditChartModal";
 import DeleteChartModal from "@/components/charts/DeleteChartModal";
 import { Edit2, Trash2, ExternalLink, Sparkles, CheckCircle2 } from "lucide-react";
@@ -82,30 +81,10 @@ export default function SavedChartsPage() {
       const payload = await response.json();
       if (!response.ok) throw new Error(payload?.error ?? "Could not open chart.");
 
-      let chart = payload.chart?.chart_payload as ChartData | null;
-      if (!chart?.planets) {
-        const item = payload.chart;
-        if (item?.name && item?.birth_date && item?.birth_time && item?.birth_place) {
-          chart = calculateChart(
-            item.name,
-            item.birth_date,
-            item.birth_time,
-            item.birth_place,
-            item.latitude ?? undefined,
-            item.longitude ?? undefined,
-            item.timezone ? Number(item.timezone) : undefined,
-          );
-        } else {
-          throw new Error("This saved chart does not contain valid birth details.");
-        }
-      }
-
-      const selectedChart = await selectSavedChart(`saved:${id}`);
-      const finalChart = selectedChart ?? chart;
-
-      // ── Instant reactive propagation to all components & storage ──
+      // Opening a chart changes the device view, not the account primary.
+      const finalChart = payload.chart && chartFromSavedRow(payload.chart);
+      if (!finalChart) throw new Error("This saved chart could not be loaded.");
       setChartData(finalChart);
-      saveCurrentChart(finalChart);
 
       setMessage(`${finalChart.name}'s chart is now active.`);
       router.push("/dashboard/kundli");

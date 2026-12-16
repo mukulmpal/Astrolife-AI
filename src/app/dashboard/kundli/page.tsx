@@ -2,6 +2,8 @@
 
 import { useEffect, useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
+import { PremiumFeature } from "@/components/premium-feature";
 import Link from "next/link";
 import { calculateChart, type ChartData, NAK, getJD } from "@/lib/astro-engine/calculations";
 import { detectYogas, calculateYogaScore, CATEGORY_META, type PlanTier } from "@/lib/astro-engine/yogas";
@@ -117,6 +119,8 @@ function ianaToUtcOffset(timezone: string | null, dob: string, tob: string): num
     return 5.5;
   }
 }
+
+const MarriageDossierOutlook = dynamic(() => import("@/components/marriage/MarriageDossierOutlook"), { ssr: false });
 
 export default function KundliPage() {
   const router = useRouter();
@@ -2094,6 +2098,9 @@ export default function KundliPage() {
             {/* ══════════════════════════════════════════════════════ */}
             {activeTab === "master_dossier" && (
               <div className="space-y-6">
+                <PremiumFeature feature="Marriage Timing Scanner (Classical 8-Param)" requiredTier="elite">
+                  <MarriageDossierOutlook chart={chart} />
+                </PremiumFeature>
                 <SimpleKundliReportCard chart={chart} />
               </div>
             )}

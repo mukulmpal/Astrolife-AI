@@ -8,10 +8,10 @@
  * - Single Source of Truth ephemeris calculations (Zero LLM math)
  * - Strict classical sign lordships and Panchadha Maitri planetary dignity
  * - Dynamic Vimshottari Dasha engine resolving current active MD & AD
- * - Accurate Vimshottari past dasha audit (Rahu-Saturn 2022-2025 -> Rahu-Mercury 2025-2027)
+ * - Dynamic Vimshottari past & upcoming dasha sequence audit
  * - Canonical Sarvashtakavarga (SAV) summing to exactly 337 bindus across 12 houses
  * - Jaimini Karakas (Amatyakaraka AmK career & monetization engine)
- * - Precise Indu Lagna & Kuber Yoga ray calculation (Venus 12 + Mars 6 = 18 % 12 = 6 -> Capricorn)
+ * - Precise Indu Lagna & Kuber Yoga ray calculation across chart houses
  * - D-10 Dasamsa (Career/Status) & D-2 Hora (Liquid Treasury) divisional charts
  * - Realistic 12-Month Predictive Radar with high-yield and consolidation/caution windows
  * - Tri-layer Sanskrit Mantras (Devanagari, IAST Roman, Phonetic English)
@@ -21,7 +21,8 @@
  * ============================================================================
  */
 
-import type { ChartData } from "../../astro-engine/calculations";
+import { computePlanets, getJD, type ChartData } from "../../astro-engine/calculations";
+import { getNakshatraFromLongitude, getNavtara, NAKSHATRAS, type Nakshatra } from "../../astro-engine/dasha";
 import { calculateDivisional, type DivChart } from "../../astro-engine/divisional";
 import { calculateKarakas } from "../../astro-engine/jaimini";
 import { calculateInduLagna } from "../../astro-engine/special-lagnas";
@@ -29,7 +30,15 @@ import { calculateAshtakavarga } from "../../astro-engine/ashtakavarga";
 import { calculateShadbala } from "../../astro-engine/shadbala";
 import { detectYogas } from "../../astro-engine/yogas";
 import type { PackageDossierOptions } from "../package-dossier-html-generator";
-import { getActiveDashaState, getPlanetLon, getSeekerAge, isDusthanaLord, resolveGender } from "../dossier-shared-helpers";
+import {
+  computeCareerSuitability,
+  computeUpcomingPratyantardashas,
+  getActiveDashaState,
+  getPlanetLon,
+  getSeekerAge,
+  isDusthanaLord,
+  resolveGender,
+} from "../dossier-shared-helpers";
 import {
   getDynamicGemstonePrescription,
   getSignLord,
@@ -44,6 +53,8 @@ const SIGN_NAMES = [
   "Leo", "Virgo", "Libra", "Scorpio",
   "Sagittarius", "Capricorn", "Aquarius", "Pisces"
 ];
+
+const DAILY_EPHEMERIS_CACHE = new Map<string, Record<string, number>>();
 
 const SIGN_LORDS: Record<string, string> = {
   Aries: "Mars",
@@ -353,16 +364,16 @@ export function generateRajaYogaWealthDossierHTML(
     savHouses[h] = sarvaBindus[rashiIdx] !== undefined ? sarvaBindus[rashiIdx] : 28;
   }
 
-  const savH1 = savHouses[1];   // 35 (Virgo - Lagna)
-  const savH2 = savHouses[2];   // 31 (Libra - Dhana Bhava)
-  const savH3 = savHouses[3];   // 26 (Scorpio)
-  const savH4 = savHouses[4];   // 22 (Sagittarius)
-  const savH5 = savHouses[5];   // 30 (Capricorn - Indu Lagna)
-  const savH6 = savHouses[6];   // 27 (Aquarius)
-  const savH7 = savHouses[7];   // 28 (Pisces)
-  const savH8 = savHouses[8];   // 30 (Aries)
-  const savH9 = savHouses[9];   // 25 (Taurus - Bhagya Bhava)
-  const savH10 = savHouses[10]; // 34 (Gemini - Karma Bhava)
+  const savH1 = savHouses[1];
+  const savH2 = savHouses[2];
+  const savH3 = savHouses[3];
+  const savH4 = savHouses[4];
+  const savH5 = savHouses[5];
+  const savH6 = savHouses[6];
+  const savH7 = savHouses[7];
+  const savH8 = savHouses[8];
+  const savH9 = savHouses[9];
+  const savH10 = savHouses[10];
   const savH11 = savHouses[11];
   const savH12 = savHouses[12];
   const netWealthRetention = savH11 - savH12;
@@ -465,9 +476,7 @@ export function generateRajaYogaWealthDossierHTML(
     const pd = chart.planets?.[p];
     const pRashi = pd?.sign || "Aries";
     const degVal = pd?.degree !== undefined ? pd.degree : 0;
-    const degInt = Math.floor(degVal);
-    const minInt = Math.floor((degVal - degInt) * 60);
-    const pDeg = `${pRashi} ${degInt}° ${minInt.toString().padStart(2, "0")}'`;
+    const pDeg = `${pRashi} ${fmtDeg(p)}`;
     const houseNum = pd?.house || 1;
     const nakStr = pd?.nakshatra ? `${pd.nakshatra} (${pd.pada || 1})` : "—";
     const pDignity = computeClassicalDignity(p, pRashi, getPlanetLon(pd) || (degVal + (SIGN_NAMES.indexOf(pRashi) * 30)));
@@ -533,71 +542,259 @@ export function generateRajaYogaWealthDossierHTML(
   const tzLabel = Number(chart?.tz ?? 5.5) === 5.5 ? "IST" : `UTC${Number(chart?.tz ?? 0) >= 0 ? "+" : ""}${Number(chart?.tz ?? 0)}`;
   const now = new Date();
   const nowYear = now.getFullYear();
+
+  // ── Navtara, D10 Dusthana, Nodal Affliction, Gandmool & 9th-House Diagnostics ──
+  const safeNavtara = (planetName: string) => {
+    try {
+      const janmaValid = NAKSHATRAS.includes(nakshatra as Nakshatra) ? (nakshatra as Nakshatra) : "Ashwini";
+      const targetNak = chart.planets?.[planetName]?.nakshatra;
+      if (targetNak && NAKSHATRAS.includes(targetNak as Nakshatra)) {
+        return getNavtara(janmaValid, targetNak as Nakshatra);
+      }
+      const lon = getPlanetLon(chart.planets?.[planetName]);
+      if (lon > 0) {
+        return getNavtara(janmaValid, getNakshatraFromLongitude(lon).name);
+      }
+    } catch {
+      // Fallback below
+    }
+    return { taraNum: 2, taraName: "Sampat", nature: "benefic", meaning: "Wealth & Prosperity", icon: "◆", janmaNakshatra: nakshatra, todayNakshatra: nakshatra, cycleNumber: 1, advice: "" };
+  };
+
+  const mdNavtara = safeNavtara(activeDasha);
+  const adNavtara = safeNavtara(activeAntar);
+  const lagnaLordNavtara = safeNavtara(lagnaLord);
+  const activeAdIsFrictionTara = [3, 5, 7].includes(adNavtara.taraNum);
+  const lagnaLordIsFrictionTara = [3, 5, 7].includes(lagnaLordNavtara.taraNum);
+
+  const d10BlockedPlanets = Array.from(
+    new Set([activeDasha, activeAntar, amatyakaraka.planet, hLords[10], "Jupiter", "Venus"])
+  ).filter((pl) => [6, 8, 12].includes(d10CustomPlanets[pl]?.house || 0));
+  const d10H8Planets = Object.entries(d10CustomPlanets)
+    .filter(([, info]) => info.house === 8)
+    .map(([pl]) => pl);
+  const hasD10HeavyBlockage =
+    d10BlockedPlanets.length >= 2 ||
+    (d10H8Planets.includes(activeDasha) && (d10H8Planets.includes(activeAntar) || d10H8Planets.includes("Rahu") || d10H8Planets.includes("Jupiter")));
+
+  const angularDist = (a: number, b: number) => {
+    const d = Math.abs((((a % 360) + 360) % 360) - (((b % 360) + 360) % 360));
+    return Math.min(d, 360 - d);
+  };
+  const rahuLon = getPlanetLon(rahuPd);
+  const jupLon = getPlanetLon(chart.planets?.["Jupiter"]);
+  const venLon = getPlanetLon(chart.planets?.["Venus"]);
+  const hasGuruChandal = Boolean(
+    chart.planets?.["Jupiter"]?.house === rahuH && angularDist(jupLon, rahuLon) <= 10
+  );
+  const hasVenusRahu = Boolean(
+    chart.planets?.["Venus"]?.house === rahuH && angularDist(venLon, rahuLon) <= 8
+  );
+  const hasTightNodalAffliction = hasGuruChandal || hasVenusRahu || (chart.planets?.[amatyakaraka.planet]?.house === rahuH && angularDist(getPlanetLon(amkPd), rahuLon) <= 8);
+
+  const GANDMOOL_NAKS = new Set(["Ashwini", "Ashlesha", "Magha", "Jyeshtha", "Mula", "Revati"]);
+  const isGandmool = GANDMOOL_NAKS.has(nakshatra);
+  const eighthLordIn9th = chart.planets?.[hLords[8]]?.house === 9;
+  const ninthLordCoRules6Or8 = hLords[9] === hLords[6] || hLords[9] === hLords[8];
+  const ninthLordIn10th = chart.planets?.[hLords[9]]?.house === 10;
+
+  const frictionAlerts: string[] = [];
+  if (activeAdIsFrictionTara) {
+    frictionAlerts.push(`Active sub-period lord ${activeAntar} sits in <strong>${adNavtara.taraName} Tara (#${adNavtara.taraNum})</strong> from ${nakshatra}, signaling restructuring and pruning of weak ventures before expansion.`);
+  }
+  if (hasD10HeavyBlockage) {
+    frictionAlerts.push(`In D-10 Dasamsa, key drivers (${d10BlockedPlanets.join(", ")}) occupy Dusthana houses 6th/8th/12th${d10H8Planets.length >= 2 ? ` with ${d10H8Planets.join(", ")} clustered in D-10 8th house` : ""}, causing execution delays despite strong natal yogas.`);
+  }
+  if (hasGuruChandal || hasVenusRahu) {
+    frictionAlerts.push(`${ordinal(rahuH)}-house ${hasGuruChandal ? "Guru-Chandal (Jupiter-Rahu)" : "Venus-Rahu"} conjunction within tight orb demands written SOPs, strict partner vetting, and disciplined advisory judgment.`);
+  }
+  if (isGandmool) {
+    frictionAlerts.push(`Birth Moon in <strong>${nakshatra} (Gandmool Pada ${pada})</strong>${eighthLordIn9th ? ` paired with 8th lord ${hLords[8]} in 9th house` : ""} requires formal Gandmool Shanti &amp; lineage ritual completion to clear recurring last-mile friction.`);
+  }
+
   const W_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   const W_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const HOUSE_SOLAR_TEMPLATES: Record<number, {
+    title: string; badgeClass: string; label: string; base: number;
+    body: (h: number, sign: string, venusMatches?: boolean) => string; note: string;
+  }> = {
+    1:  { title: "SOLAR ASCENDANCY", badgeClass: "tag-emerald", label: "HARVEST PROBABILITY", base: 87, body: (h, s) => `Sun illuminates your ${ordinal(h)} house (${s}), sharpening vitality, leadership clarity, and firm negotiation terms.`, note: "Structured negotiation days." },
+    2:  { title: "COMMERCIAL PRICING &amp; TREASURY", badgeClass: "tag-gold", label: "HARVEST PROBABILITY", base: 82, body: (h, s) => `Sun moves through your ${ordinal(h)} house of savings (${s}). Review retainer margins, enforce fair SLAs, and protect reserves.`, note: "Margin review &amp; contract revision days." },
+    3:  { title: "OUTREACH &amp; INITIATIVE DRIVE", badgeClass: "tag-gold", label: "HARVEST PROBABILITY", base: 76, body: (h, s) => `Sun activates your ${ordinal(h)} house of initiative (${s}). Push disciplined outreach, sales follow-ups, and skill upgrades.`, note: "High-initiative outreach window." },
+    4:  { title: "STRATEGIC INFRASTRUCTURE", badgeClass: "tag-gold", label: "HARVEST PROBABILITY", base: 75, body: (h, s) => `Sun transits your ${ordinal(h)} house of foundations (${s}). Lock down workspace systems, documentation, and asset clarity.`, note: "Asset &amp; foundation planning." },
+    5:  { title: "INTELLECTUAL ROI SURGE", badgeClass: "tag-emerald", label: "HARVEST PROBABILITY", base: 86, body: (h, s, v) => `${v ? "Sun and Venus transit" : "Sun illuminates"} your ${ordinal(h)} house of foresight (${s}). Proposals convert cleanly when backed by written terms.`, note: "Disciplined monetization window." },
+    6:  { title: "DEBT AUDIT &amp; CONSOLIDATION", badgeClass: "tag-amber", label: "CAUTION &amp; AUDIT", base: 68, body: (h, s) => `The ${ordinal(h)} house transit (${s}) energizes overhead audit, debt clearing, and operational streamlining. Avoid speculative bets.`, note: "Ideal for debt clearing and renegotiation." },
+    7:  { title: "B2B ALLIANCES &amp; JOINT VENTURES", badgeClass: "tag-gold", label: "HARVEST PROBABILITY", base: 78, body: (h, s) => `Sun illuminates your ${ordinal(h)} house of partnerships (${s}). Select vetted B2B/consulting partners with clearly defined SLAs.`, note: "Contract alignment days." },
+    8:  { title: "ASSET AUDIT &amp; RISK SHIELDING", badgeClass: "tag-amber", label: "CAUTION &amp; HEDGING", base: 65, body: (h, s) => `Sun moves through your ${ordinal(h)} house (${s}). Prioritize tax optimization, hidden-risk audits, and liquidity protection over leverage.`, note: "Risk audit &amp; restructuring window." },
+    9:  { title: "SOVEREIGN LUCK &amp; BRAND EXPANSION", badgeClass: "tag-emerald", label: "HARVEST PROBABILITY", base: 88, body: (h, s, v) => `${v ? "Sun and Venus transit" : "Sun transits"} your ${ordinal(h)} house of fortune (${s}). Favors brand credibility, mentorship, and calibrated expansion.`, note: "Calibrated brand days." },
+    10: { title: "EXECUTIVE STATUS ELEVATION", badgeClass: "tag-emerald", label: "HARVEST PROBABILITY", base: 86, body: (h, s) => `Sun activates your ${ordinal(h)} house of career authority (${s}). Recognition grows through analytical rigor and reliable delivery.`, note: "Authority &amp; pitch days." },
+    11: { title: "LIQUID CASHFLOW INFLUX", badgeClass: "tag-emerald", label: "HARVEST PROBABILITY", base: 89, body: (h, s) => `Sun illuminates your ${ordinal(h)} house of gains (${s}). Focus on receivable collection, retainers, and sweeping profits into reserves.`, note: "Cash collection focus." },
+    12: { title: "DEFENSIVE CONSOLIDATION &amp; QUIET R&amp;D", badgeClass: "tag-amber", label: "CAUTION &amp; BUFFERING", base: 64, body: (h, s) => `Sun moves through your ${ordinal(h)} house (${s}). Build systems in private, trim leaks, and preserve cash reserves without impulsive risk.`, note: "Ideal for internal SOP building." },
+  };
+
+  const moonSignNum = SIGN_NAMES.indexOf(moonRashi) !== -1 ? SIGN_NAMES.indexOf(moonRashi) : lagnaNum;
+  const janmaNakValid: Nakshatra = NAKSHATRAS.includes(nakshatra as Nakshatra) ? (nakshatra as Nakshatra) : "Ashwini";
+
+  const getDailySnapshot = (ds: string, tzVal: number) => {
+    const key = `${ds}|${tzVal}`;
+    const cached = DAILY_EPHEMERIS_CACHE.get(key);
+    if (cached) return cached;
+    const tp = computePlanets(getJD(ds, "12:00", tzVal));
+    if (DAILY_EPHEMERIS_CACHE.size > 600) DAILY_EPHEMERIS_CACHE.clear();
+    DAILY_EPHEMERIS_CACHE.set(key, tp);
+    return tp;
+  };
+
+  const getDynamicFavorableDays = (y: number, mZeroIdx: number, tzVal: number): { daysText: string; cautionDaysText: string; taraSummary: string } => {
+    try {
+      const daysInMonth = new Date(y, mZeroIdx + 1, 0).getDate();
+      const candidates: Array<{ day: number; rank: number; tara: string }> = [];
+      const fallback: Array<{ day: number; rank: number; tara: string }> = [];
+      const cautionDates: number[] = [];
+      const GOOD_TARA_RANK: Record<number, number> = { 9: 5, 2: 4, 6: 3, 4: 2, 8: 1 };
+      for (let day = 1; day <= daysInMonth; day++) {
+        const ds = `${y}-${String(mZeroIdx + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+        const tp = getDailySnapshot(ds, tzVal);
+        const mNak = getNakshatraFromLongitude(tp.Moon).name;
+        const nav = getNavtara(janmaNakValid, mNak);
+        const mSign = Math.floor((((tp.Moon % 360) + 360) % 360) / 30);
+        const chandraHouse = ((mSign - moonSignNum + 12) % 12) + 1;
+        if (chandraHouse === 8) {
+          cautionDates.push(day);
+          continue;
+        }
+        const rank = GOOD_TARA_RANK[nav.taraNum];
+        if (!rank) continue;
+        const lagnaHouse = ((mSign - lagnaNum + 12) % 12) + 1;
+        if (![6, 8, 12].includes(chandraHouse) && ![6, 8, 12].includes(lagnaHouse)) {
+          candidates.push({ day, rank, tara: nav.taraName });
+        } else if (![6, 8, 12].includes(chandraHouse)) {
+          fallback.push({ day, rank, tara: nav.taraName });
+        }
+      }
+      const pool = candidates.length >= 4 ? candidates : [...candidates, ...fallback];
+      const picked: Array<{ day: number; tara: string }> = [];
+      const usedWeeks = new Set<number>();
+      for (const c of [...pool].sort((a, b) => b.rank - a.rank || a.day - b.day)) {
+        const wk = Math.floor((c.day - 1) / 7);
+        if (!usedWeeks.has(wk) && picked.every((p) => Math.abs(p.day - c.day) >= 4)) {
+          picked.push({ day: c.day, tara: c.tara });
+          usedWeeks.add(wk);
+          if (picked.length === 4) break;
+        }
+      }
+      if (picked.length < 4) {
+        for (const c of pool) {
+          if (picked.every((p) => Math.abs(p.day - c.day) >= 3)) {
+            picked.push({ day: c.day, tara: c.tara });
+            if (picked.length === 4) break;
+          }
+        }
+      }
+      const cautionDaysText = cautionDates.length ? cautionDates.slice(0, 3).join(", ") : "";
+      if (picked.length > 0) {
+        picked.sort((a, b) => a.day - b.day);
+        const taras = Array.from(new Set(picked.map((p) => p.tara))).slice(0, 2).join("/");
+        return { daysText: picked.map((p) => p.day).join(", "), cautionDaysText, taraSummary: `${taras} Tara &amp; Benefic Moon` };
+      }
+      return { daysText: "3, 10, 17, 24", cautionDaysText, taraSummary: "Lunar Rhythm Alignment" };
+    } catch {
+      // Fallback below
+    }
+    return { daysText: "3, 10, 17, 24", cautionDaysText: "", taraSummary: "Lunar Rhythm Alignment" };
+  };
+
   const getWealthMonth = (offset: number) => {
-    const d = new Date(now.getFullYear(), now.getMonth() + offset, 1);
+    const d = new Date(now.getFullYear(), now.getMonth() + offset, 20);
     const m = d.getMonth();
     const y = d.getFullYear();
-    return { upper: `${W_MONTHS[m].toUpperCase()} ${y}`, short: W_SHORT[m], shortUpper: `${W_SHORT[m].toUpperCase()} ${y}` };
+    const tzVal = Number(chart?.tz ?? 5.5);
+    const ds = `${y}-${String(m + 1).padStart(2, "0")}-20`;
+    let slowNote = "Slow Transits Active";
+    let slowAdj = 0;
+    let venusInSunSign = false;
+    let actualSunSignIdx = (m + 9) % 12;
+    try {
+      const tp = getDailySnapshot(ds, tzVal);
+      actualSunSignIdx = Math.floor((((tp.Sun % 360) + 360) % 360) / 30);
+      const venusSignIdx = Math.floor((((tp.Venus % 360) + 360) % 360) / 30);
+      venusInSunSign = venusSignIdx === actualSunSignIdx;
+      const jSign = Math.floor((((tp.Jupiter % 360) + 360) % 360) / 30);
+      const sSign = Math.floor((((tp.Saturn % 360) + 360) % 360) / 30);
+      const rSign = Math.floor((((tp.Rahu % 360) + 360) % 360) / 30);
+      const kSign = Math.floor((((tp.Ketu % 360) + 360) % 360) / 30);
+      const jH = ((jSign - lagnaNum + 12) % 12) + 1;
+      const sH = ((sSign - lagnaNum + 12) % 12) + 1;
+      const rH = ((rSign - lagnaNum + 12) % 12) + 1;
+      const kH = ((kSign - lagnaNum + 12) % 12) + 1;
+      if ([1, 2, 5, 7, 9, 11].includes(jH)) slowAdj += 4;
+      if ([6, 8, 12].includes(jH)) slowAdj -= 8;
+      if ([3, 6, 11].includes(sH)) slowAdj += 3;
+      if ([1, 4, 8, 12].includes(sH)) slowAdj -= 6;
+      if ([1, 7, 8, 12].includes(kH)) slowAdj -= 5;
+      slowNote = `Jupiter H${jH} (${SIGN_NAMES[jSign].slice(0, 3)}) · Saturn H${sH} (${SIGN_NAMES[sSign].slice(0, 3)}) · Nodes H${rH}/H${kH}`;
+    } catch {
+      // Fallback
+    }
+    const fav = getDynamicFavorableDays(y, m, tzVal);
+    return {
+      monthIdx: m,
+      upper: `${W_MONTHS[m].toUpperCase()} ${y}`,
+      short: W_SHORT[m],
+      shortUpper: `${W_SHORT[m].toUpperCase()} ${y}`,
+      slowNote,
+      slowAdj,
+      venusInSunSign,
+      actualSunSignIdx,
+      daysText: fav.daysText,
+      cautionDaysText: fav.cautionDaysText,
+      taraSummary: fav.taraSummary,
+    };
   };
-  const wealthMonthProb = (base: number, signIdx: number, mNum: number): number => {
+
+  const wealthMonthProb = (base: number, signIdx: number, mNum: number, slowAdj: number): number => {
     const h = ((signIdx - lagnaNum + 12) % 12) + 1;
-    const houseBonus = [1, 2, 5, 9, 10, 11].includes(h) ? 4 : [4, 7].includes(h) ? 2 : [6, 8, 12].includes(h) ? -5 : 0;
-    const chartOffset = ((lagnaNum * 3 + mNum * 2 + (activeAntar === "Jupiter" || activeAntar === "Venus" || activeAntar === "Mercury" ? 2 : 0)) % 7) - 3;
-    return Math.min(97, Math.max(56, base + houseBonus + chartOffset));
+    const houseBonus = [1, 2, 5, 9, 10, 11].includes(h) ? 3 : [4, 7].includes(h) ? 1 : [6, 8, 12].includes(h) ? -6 : 0;
+    const taraAdj = activeAdIsFrictionTara ? -12 : adNavtara.nature === "benefic" || adNavtara.nature === "highly_benefic" ? 3 : 0;
+    const d10Adj = hasD10HeavyBlockage ? -6 : 0;
+    const chartOffset = ((lagnaNum * 3 + mNum * 2) % 5) - 2;
+    return Math.min(94, Math.max(42, base + houseBonus + slowAdj + taraAdj + d10Adj + chartOffset));
   };
 
-  const WEALTH_QUARTERS = [
-    {
-      q: 1, page: 17, sub: `Month-by-month predictive financial calendar mapped to your natal Lagna (${lagnaRashi}) and active transits.`,
-      items: [
-        { title: "STRATEGIC INFRASTRUCTURE", badgeClass: "tag-gold", label: "HARVEST PROBABILITY", base: 76, signIdx: 8, transit: "SUN &amp; MERCURY IN SAGITTARIUS", body: () => `Focus shifts to workspace optimization and core intellectual property. An excellent month for locking long-term contracts and establishing legal protections.`, days: "4, 11, 18, 26", note: "High financial agreement alignment." },
-        { title: "INTELLECTUAL ROI SURGE", badgeClass: "tag-emerald", label: "HARVEST PROBABILITY", base: 91, signIdx: 9, transit: "SUN IN CAPRICORN", body: (h: number) => `The Sun illuminates the ${ordinal(h)} house of foresight and intellect. Creative proposals convert into lucrative contracts. Client conversions accelerate rapidly.`, days: "7, 14, 21, 28", note: "Peak monetization window." },
-        { title: "DEBT AUDIT &amp; CONSOLIDATION", badgeClass: "tag-amber", label: "CAUTION &amp; AUDIT", base: 68, signIdx: 10, transit: "SUN IN AQUARIUS", body: (h: number) => `The ${ordinal(h)} house transit energizes efficiency, overhead audit, and operational streamlining. A defensive consolidation phase; avoid speculative bets.`, days: "5, 12, 19, 25", note: "Ideal for debt clearing and renegotiation." },
-      ],
-    },
-    {
-      q: 2, page: 18, sub: `High-value partnerships, sudden equity windfalls, and the Fortune trine surge.`,
-      items: [
-        { title: "B2B ALLIANCES &amp; JOINT VENTURES", badgeClass: "tag-gold", label: "HARVEST PROBABILITY", base: 79, signIdx: 11, transit: "SUN IN PISCES", body: () => `Sun illuminates contracts and key agreements. High-ticket joint venture proposals emerge. Partner with established distribution channels to multiply reach.`, days: "6, 13, 20, 27", note: "Premier partnership agreement days." },
-        { title: "SUDDEN WINDFALLS &amp; ASSET UNLOCK", badgeClass: "tag-emerald", label: "HARVEST PROBABILITY", base: 84, signIdx: 0, transit: "SUN EXALTED IN ARIES", body: () => `The Sun's exaltation in Aries unlocks capital reserves, tax optimizations, and monetization of dormant assets.`, days: "8, 15, 22, 29", note: "Exceptional windfall conversion." },
-        { title: "SOVEREIGN LUCK &amp; BRAND EXPANSION", badgeClass: "tag-emerald", label: "HARVEST PROBABILITY", base: 94, signIdx: 1, transit: "SUN &amp; VENUS IN TAURUS", body: (h: number) => `Sun and Venus transit Taurus (${ordinal(h)} house from Lagna). This is a highly auspicious commercial window for brand elevation and strategic partnerships.`, days: "5, 12, 19, 26", note: "Peak sovereign luck days." },
-      ],
-    },
-    {
-      q: 3, page: 19, sub: `Peak career visibility, the cashflow harvest, and defensive R&amp;D positioning.`,
-      items: [
-        { title: "EXECUTIVE STATUS ELEVATION", badgeClass: "tag-emerald", label: "HARVEST PROBABILITY", base: 92, signIdx: 2, transit: "SUN IN GEMINI", body: () => `The Sun activates executive leadership and public mandate. Major authority recognition and expanding executive influence.`, days: "7, 14, 21, 28", note: "Peak authority recognition." },
-        { title: "LIQUID CASHFLOW INFLUX", badgeClass: "tag-emerald", label: "HARVEST PROBABILITY", base: 95, signIdx: 3, transit: "SUN IN CANCER", body: () => `The Sun illuminates the house of realized gains. Substantial cashflow influx, commercial bonuses, and maximum annual liquidity.`, days: "6, 13, 20, 27", note: "Highest cash collection window." },
-        { title: "DEFENSIVE CONSOLIDATION &amp; QUIET R&amp;D", badgeClass: "tag-amber", label: "CAUTION &amp; BUFFERING", base: 62, signIdx: 4, transit: "SUN IN LEO", body: (h: number) => `Sun moves through the ${ordinal(h)} house. A period for capital defense, tax optimization, and building in private. Protect cash reserves.`, days: "4, 11, 18, 25", note: "Ideal for structuring." },
-      ],
-    },
-    {
-      q: 4, page: 20, sub: `Strategic return, pricing adjustments, and closing the annual financial cycle at record net worth.`,
-      items: [
-        { title: "SOLAR ASCENDANCY", badgeClass: "tag-emerald", label: "HARVEST PROBABILITY", base: 93, signIdx: 5, transit: "SUN IN VIRGO", body: () => `Physical vitality, mental sharpness, and command over negotiations reach their zenith. Perfect timing for product launches and setting strategic terms.`, days: "8, 15, 22, 29", note: "Unstoppable personal negotiation power." },
-        { title: "COMMERCIAL PRICING ELEVATION", badgeClass: "tag-gold", label: "HARVEST PROBABILITY", base: 82, signIdx: 6, transit: "SUN IN LIBRA", body: (h: number) => `Sun moves through the ${ordinal(h)} house. Time to raise advisory rates, upgrade service tiers, and enforce premium pricing.`, days: "6, 13, 20, 27", note: "Rate increase and contract revision days." },
-        { title: "DEFENSIVE RE-BALANCING &amp; CONSOLIDATION", badgeClass: "tag-amber", label: "CAUTION &amp; HEDGING", base: 65, signIdx: 7, transit: "SUN IN SCORPIO", body: () => `Concluding the 12-month cycle with robust capital reserves while preparing for the upcoming sub-period. Consolidate liquidity and fortify existing cashflow engines.`, days: "5, 12, 19, 26", note: "Long-term capital preservation." },
-      ],
-    },
-  ];
+  const WEALTH_QUARTERS = [0, 1, 2, 3].map((qIdx) => {
+    const items = [0, 1, 2].map((subIdx) => {
+      const mIdx = qIdx * 3 + subIdx;
+      const mInfo = getWealthMonth(mIdx);
+      const h = ((mInfo.actualSunSignIdx - lagnaNum + 12) % 12) + 1;
+      const tpl = HOUSE_SOLAR_TEMPLATES[h];
+      return { mIdx, mInfo, h, tpl };
+    });
+    const subLines = [
+      `Month-by-month predictive financial calendar mapped to your natal Lagna (${lagnaRashi}), active Dasha Navtara (${adNavtara.taraName}), and slow transits.`,
+      `High-value alliances, asset discipline, and slow-transit synchronization across Q2.`,
+      `Peak operational visibility, cashflow management, and defensive R&amp;D positioning.`,
+      `Strategic recalibration, margin reviews, and closing the 12-month cycle with protected reserves.`,
+    ];
+    return { q: qIdx + 1, page: 17 + qIdx, sub: subLines[qIdx], items };
+  });
 
-  const wealthRadarHtml = WEALTH_QUARTERS.map((qObj, qIdx) => {
-    const cardsHtml = qObj.items.map((item, idx) => {
-      const mIdx = qIdx * 3 + idx;
-      const mDate = getWealthMonth(mIdx);
-      const h = ((item.signIdx - lagnaNum + 12) % 12) + 1;
-      const prob = wealthMonthProb(item.base, item.signIdx, mIdx + 1);
+  const wealthRadarHtml = WEALTH_QUARTERS.map((qObj) => {
+    const cardsHtml = qObj.items.map(({ mIdx, mInfo, h, tpl }, idx) => {
+      const signIdx = mInfo.actualSunSignIdx;
+      const prob = wealthMonthProb(tpl.base, signIdx, mIdx + 1, mInfo.slowAdj);
+      const isCaution = prob < 70 || tpl.badgeClass === "tag-amber";
+      const badgeClass = isCaution ? "tag-amber" : prob >= 84 ? "tag-emerald" : "tag-gold";
+      const labelText = isCaution ? "CAUTION &amp; CONSOLIDATE" : tpl.label;
+      const sunTransitStr = `SUN${mInfo.venusInSunSign ? " &amp; VENUS" : ""} IN ${SIGN_NAMES[signIdx].toUpperCase()}`;
       return `
         <div class="luxury-card" ${idx < 2 ? 'style="margin-bottom:10px;"' : ""}>
           <div class="card-title">
-            <span>MONTH ${mIdx + 1}: ${mDate.upper} · ${item.title}</span>
-            <span class="tag-badge ${item.badgeClass}">${prob}% ${item.label}</span>
+            <span>MONTH ${mIdx + 1}: ${mInfo.upper} · ${tpl.title}</span>
+            <span class="tag-badge ${badgeClass}">${prob}% ${labelText}</span>
           </div>
-          <p class="kicker" style="color:var(--emerald-bright);margin-bottom:4px;">TRANSIT: ${item.transit} (HOUSE ${h}) · SUB-PERIOD: ${activeAntar.toUpperCase()}</p>
-          <p class="body-text">${item.body(h)}</p>
-          <div style="font-size:11px;color:var(--gold);margin-top:4px;">✦ Favorable Wealth Action Dates: ${mDate.short} ${item.days} · ${item.note}</div>
+          <p class="kicker" style="color:var(--emerald-bright);margin-bottom:4px;">${sunTransitStr} (H${h}) · ${mInfo.slowNote} · AD: ${activeAntar.toUpperCase()} (${adNavtara.taraName.toUpperCase()})</p>
+          <p class="body-text">${tpl.body(h, SIGN_NAMES[signIdx], mInfo.venusInSunSign)}</p>
+          <div style="font-size:10.6px;color:var(--gold);margin-top:4px;">✦ Navtara Action Dates: ${mInfo.short} ${mInfo.daysText} (${mInfo.taraSummary})${mInfo.cautionDaysText ? ` <span style="color:var(--amber);">· ⚠ Chandrashtama Caution: ${mInfo.short} ${mInfo.cautionDaysText}</span>` : ""} · ${tpl.note}</div>
         </div>
       `;
     }).join("");
@@ -615,7 +812,15 @@ export function generateRajaYogaWealthDossierHTML(
     `;
   }).join("");
 
-  const netRajaIndex = Math.min(98, Math.max(76, 80 + allYogas.length * 2 + (lagnaNum % 5)));
+  const rawRajaBase = 58 + Math.min(28, presentYogas.length * 4) + (netWealthRetention > 0 ? Math.min(8, Math.round(netWealthRetention / 2)) : Math.max(-8, Math.round(netWealthRetention / 2)));
+  const frictionPenalty =
+    (activeAdIsFrictionTara ? 9 : 0) +
+    (hasD10HeavyBlockage ? 8 : 0) +
+    (hasTightNodalAffliction ? 6 : 0) +
+    (isGandmool ? 4 : 0);
+  const netRajaIndex = Math.min(96, Math.max(45, rawRajaBase - frictionPenalty));
+  const rajaReadinessLabel =
+    netRajaIndex >= 80 ? "Sovereign Flow" : netRajaIndex >= 64 ? "Conditional · Unlock Friction" : "Restructuring & Reset Phase";
   const isInduLordContraindicated = induAnalysis.lord !== lagnaLord && isDusthanaLord(induAnalysis.lord, lagnaNum);
   const INDU_GEM_MAP: Record<string, { gem: string; metal: string; finger: string; day: string }> = {
     Sun: { gem: "NATURAL RUBY (MANIK)", metal: "Yellow Gold or Copper", finger: "Ring Finger (Anamika)", day: "Sunday Sunrise (Surya Hora)" },
@@ -1038,10 +1243,11 @@ body {
       <div class="metric-box">
         <div class="label">NET RAJA YOGA INDEX</div>
         <div class="val" style="color:var(--gold-bright);">${netRajaIndex} / 100</div>
+        <div style="font-size:8.5px;color:var(--ivory-mute);margin-top:2px;">${rajaReadinessLabel}</div>
       </div>
       <div class="metric-box">
-        <div class="label">SAV RETENTION SURPLUS</div>
-        <div class="val" style="color:var(--emerald-bright);">${retentionLabel} Bindus</div>
+        <div class="label">${netWealthRetention >= 0 ? "SAV RETENTION SURPLUS" : "SAV RETENTION DEFICIT"}</div>
+        <div class="val" style="color:${netWealthRetention >= 0 ? "var(--emerald-bright)" : "var(--saffron)"};">${retentionLabel} Bindus</div>
       </div>
       <div class="metric-box">
         <div class="label">AMK MONETIZATION</div>
@@ -1115,14 +1321,15 @@ body {
       </p>
     </div>
 
-    <div class="luxury-card" style="margin-bottom:10px;">
+    <div class="luxury-card" style="margin-bottom:10px;${activeAdIsFrictionTara || hasD10HeavyBlockage ? "border:1.5px solid #F59E0B;" : ""}">
       <div class="card-title">
-        <span>✦ CURRENT ERA: ${activeDasha.toUpperCase()} &ndash; ${activeAntar.toUpperCase()} ACCELERATION</span>
-        <span class="tag-badge tag-emerald">ACTIVE WEALTH HARVEST</span>
+        <span>✦ CURRENT ERA: ${activeDasha.toUpperCase()} &ndash; ${activeAntar.toUpperCase()} (${adNavtara.taraName.toUpperCase()} TARA)</span>
+        <span class="tag-badge ${activeAdIsFrictionTara || hasD10HeavyBlockage ? "tag-amber" : "tag-emerald"}">${activeAdIsFrictionTara ? `${adNavtara.taraName.toUpperCase()} RESET PHASE` : hasD10HeavyBlockage ? "UNLOCK &amp; DISCIPLINE PHASE" : "ACTIVE WEALTH HARVEST"}</span>
       </div>
       <p class="body-text">
-        Operating under <strong>${activeDasha} &ndash; ${activeAntar}</strong> alongside Amatyakaraka <strong>${amatyakaraka.planet}</strong> in ${amatyakaraka.sign} (${ordinal(amkH)} house), your ${savH11}-bindu Labha Bhava converts specialized expertise into compounding cashflow.
+        Operating under <strong>${activeDasha} &ndash; ${activeAntar}</strong> (${activeAntar} sits in <strong>${adNavtara.taraName} Tara #${adNavtara.taraNum}</strong> from ${nakshatra}) alongside Amatyakaraka <strong>${amatyakaraka.planet}</strong> in ${amatyakaraka.sign} (${ordinal(amkH)} house), ${activeAdIsFrictionTara || hasD10HeavyBlockage ? `your ${savH11}-bindu Labha Bhava rewards structured restructuring, written SOPs, and clearing blocked partnerships before scaling capital.` : `your ${savH11}-bindu Labha Bhava converts specialized expertise into compounding cashflow.`}
       </p>
+      ${frictionAlerts.length > 0 ? `<div style="margin-top:6px;padding:6px 9px;background:rgba(245,158,11,0.08);border-left:2.5px solid var(--gold);font-size:11px;color:var(--ivory-dim);">${frictionAlerts.slice(0, 2).join("<br/>")}</div>` : ""}
     </div>
   </div>
   ${footerRail("Past Financial Validation", 3)}
@@ -1251,16 +1458,13 @@ ${d1TableRowsHtml}
         <div class="card-title" style="color:var(--gold-bright);">✦ SURYA HORA (LEO · ACTIVE SOLAR FIRE)</div>
         <p class="body-text" style="margin-bottom:6px;">
           <strong>Occupants: ${(() => {
+            const surya = d2Chart?.planets?.filter((p) => p.sign === "Leo").map((p) => p.planet) || [];
+            if (d2Chart?.planets?.length) return surya.length ? surya.join(", ") : `Unoccupied (Governed by Sun in ${chart.planets?.["Sun"]?.sign || "Natal Sign"})`;
             const SIGN_NAMES_HORA = ["Aries","Taurus","Gemini","Cancer","Leo","Virgo","Libra","Scorpio","Sagittarius","Capricorn","Aquarius","Pisces"];
-            const surya: string[] = [];
-            Object.entries(chart.planets || {}).forEach(([pn, pd]) => {
-              if (!pd) return;
-              const signIdx = SIGN_NAMES_HORA.indexOf(pd.sign || "");
-              if (signIdx === -1) return;
-              const isOdd = (signIdx + 1) % 2 === 1;
-              if (isOdd) surya.push(pn);
-            });
-            return surya.length ? surya.join(", ") : "None";
+            const odd = Object.entries(chart.planets || {})
+              .filter(([, pd]) => pd && (SIGN_NAMES_HORA.indexOf(pd.sign || "") + 1) % 2 === 1)
+              .map(([pn]) => pn);
+            return odd.length ? odd.join(", ") : "None";
           })()}</strong>
         </p>
         <p class="body-text">
@@ -1270,12 +1474,14 @@ ${d1TableRowsHtml}
             const house9Sign = SIGN_NAMES_HORA[(lagnaNum + 8) % 12];
             const lord2 = SIGN_LORDS[house2Sign] || "";
             const lord9 = SIGN_LORDS[house9Sign] || "";
-            const pd2 = chart.planets?.[lord2];
-            const pd9 = chart.planets?.[lord9];
-            const signIdx2 = pd2 ? SIGN_NAMES_HORA.indexOf(pd2.sign || "") : -1;
-            const signIdx9 = pd9 ? SIGN_NAMES_HORA.indexOf(pd9.sign || "") : -1;
-            const lord2InSurya = signIdx2 !== -1 && (signIdx2 + 1) % 2 === 1;
-            const lord9InSurya = signIdx9 !== -1 && (signIdx9 + 1) % 2 === 1;
+            const inLeo = (pl: string) => {
+              if (d2CustomPlanets[pl]) return d2CustomPlanets[pl].sign === "Leo";
+              const pd = chart.planets?.[pl];
+              const idx = pd ? SIGN_NAMES_HORA.indexOf(pd.sign || "") : -1;
+              return idx !== -1 && (idx + 1) % 2 === 1;
+            };
+            const lord2InSurya = inLeo(lord2);
+            const lord9InSurya = inLeo(lord9);
             if (lord2InSurya && lord9InSurya && lord2 !== lord9) {
               return `Having both your 2nd lord ${lord2} and 9th lord ${lord9} in Surya Hora confirms that wealth is generated through bold entrepreneurial initiative, proprietary tools, and modern high-margin digital business models.`;
             } else if (lord2InSurya) {
@@ -1293,12 +1499,14 @@ ${d1TableRowsHtml}
         <div class="card-title" style="color:var(--emerald-bright);">✦ CHANDRA HORA (CANCER · LIQUID FLOW)</div>
         <p class="body-text" style="margin-bottom:6px;">
           <strong>Occupants: ${(() => {
-            const chandra = d2Chart?.planets?.filter((p) => p.sign === "Cancer").map((p) => p.planet) || [];
-            if (chandra.length > 0) return chandra.join(", ");
+            if (d2Chart?.planets?.length) {
+              const chandra = d2Chart.planets.filter((p) => p.sign === "Cancer").map((p) => p.planet);
+              return chandra.length ? chandra.join(", ") : `Unoccupied (Governed by Moon in ${moonRashi})`;
+            }
             const even = Object.entries(chart.planets || {})
               .filter(([, pd]) => pd && (SIGN_NAMES.indexOf(pd.sign || "") + 1) % 2 === 0)
               .map(([pn]) => pn);
-            return even.length ? even.join(", ") : "Unoccupied (Governed by Moon in " + moonRashi + ")";
+            return even.length ? even.join(", ") : `Unoccupied (Governed by Moon in ${moonRashi})`;
           })()}</strong>
         </p>
         <p class="body-text">
@@ -1334,27 +1542,36 @@ ${d1TableRowsHtml}
       </p>
     </div>
 
+    ${(() => {
+      const suitability = computeCareerSuitability({
+        chart,
+        savHouses,
+        hLords,
+        amkPlanet: amatyakaraka.planet,
+        d10Planets: d10CustomPlanets,
+      });
+      return `
     <div class="luxury-card">
-      <div class="card-title">✦ OPTIMAL MONETIZATION VERTICALS</div>
-      <div class="matrix-grid">
-        <div class="matrix-item">
-          <span class="kicker">VERTICAL 1: DIGITAL &amp; SYSTEMS ARCHITECTURE</span>
-          <div class="val">Designing scalable platforms, workflows, and automated operational systems.</div>
-        </div>
-        <div class="matrix-item">
-          <span class="kicker">VERTICAL 2: QUANTITATIVE &amp; FINANCIAL ANALYTICS</span>
-          <div class="val">Data-driven research, structured financial planning, and risk engines.</div>
-        </div>
-        <div class="matrix-item">
-          <span class="kicker">VERTICAL 3: EDITORIAL &amp; KNOWLEDGE ASSETS</span>
-          <div class="val">High-ticket digital publications, educational programs, and bespoke advisory.</div>
-        </div>
-        <div class="matrix-item">
-          <span class="kicker">VERTICAL 4: STRATEGIC B2B ADVISORY</span>
-          <div class="val">Consulting for founders, executive optimization, and corporate governance.</div>
-        </div>
+      <div class="card-title">✦ CAREER, BUSINESS &amp; ASSET SUITABILITY MATRIX</div>
+      <div class="matrix-grid" style="margin-bottom:8px;">
+        ${[suitability.job, suitability.soloAdvisory, suitability.business, suitability.property]
+          .map(
+            (t) => `
+          <div class="matrix-item">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px;">
+              <span class="kicker">${escapeHtml(t.label)}</span>
+              <span class="tag-badge ${t.badgeClass}">${t.score}/100 · ${t.status}</span>
+            </div>
+            <div class="val" style="font-size:10.6px;font-weight:400;color:var(--ivory-dim);">${escapeHtml(t.note)}</div>
+          </div>`
+          )
+          .join("")}
       </div>
-    </div>
+      <p class="body-text" style="font-size:11.2px;color:var(--gold-bright);">
+        <strong>Best Work Model:</strong> ${escapeHtml(suitability.recommendedModel)}
+      </p>
+    </div>`;
+    })()}
   </div>
   ${footerRail("Amatyakaraka Engine", 8)}
 </section>
@@ -1453,6 +1670,13 @@ ${d1TableRowsHtml}
       </p>
     </div>`;
     })()}
+    ${frictionAlerts.length > 0 ? `
+    <div class="luxury-card" style="margin-top:8px;border:1.5px solid rgba(245,158,11,0.55);background:rgba(245,158,11,0.06);">
+      <div class="card-title" style="color:var(--gold-bright);">✦ RAJA YOGA ACTIVATION &amp; AFFLICTION FILTER (WHY REMEDIAL UNLOCK MATTERS)</div>
+      <p class="body-text" style="font-size:11.2px;">
+        ${frictionAlerts.join(" ")} Classical Raja Yogas manifest fully once these structural blocks are pacified.
+      </p>
+    </div>` : ""}
   </div>
   ${footerRail("Raja Yoga Ledger", 10)}
 </section>
@@ -1574,8 +1798,8 @@ ${d1TableRowsHtml}
         <div class="val" style="color:var(--gold);">${savH11} Bindus</div>
       </div>
       <div class="metric-box">
-        <div class="label">NET WEALTH SURPLUS</div>
-        <div class="val" style="color:var(--gold-bright);">${netWealthRetention >= 0 ? `+${netWealthRetention} Surplus` : `${Math.abs(netWealthRetention)} Bindu Deficit (${netWealthRetention})`}</div>
+        <div class="label">${netWealthRetention >= 0 ? "NET WEALTH SURPLUS" : "NET WEALTH DEFICIT"}</div>
+        <div class="val" style="color:${netWealthRetention >= 0 ? "var(--gold-bright)" : "var(--saffron)"};">${netWealthRetention >= 0 ? `+${netWealthRetention} Surplus` : `${Math.abs(netWealthRetention)} Bindu Deficit (${netWealthRetention})`}</div>
       </div>
     </div>
 
@@ -1588,7 +1812,7 @@ ${d1TableRowsHtml}
         <strong>1. Executive Authority &amp; Self-Agency:</strong> Your <strong>1st House (${hSigns[1]}) holds ${savH1} Bindus</strong> and your <strong>10th House (${hSigns[10]}) holds ${savH10} Bindus</strong>. Together they define your natural leadership capacity and career traction.
       </p>
       <p class="body-text" style="font-size:11.8px;">
-        <strong>2. Positive Cashflow Retention:</strong> Your <strong>11th House of Gains (${savH11} Bindus)</strong> vs your <strong>12th House of Outflows (${savH12} Bindus)</strong> yields a ${retentionLabel} Bindu spread. Automating profit sweeps ensures capital compounds steadily.
+        <strong>2. ${netWealthRetention >= 0 ? "Positive Cashflow Retention" : "Cashflow Leakage Alert (Outflow Exceeds Gains)"}:</strong> Your <strong>11th House of Gains (${savH11} Bindus)</strong> vs your <strong>12th House of Outflows (${savH12} Bindus)</strong> yields a <strong>${retentionLabel} Bindu</strong> spread. ${netWealthRetention >= 0 ? "Automating profit sweeps ensures capital compounds steadily." : "Enforcing strict expense caps, zero unhedged credit, and automated SIP sweeps is mandatory to stop capital leakage."}
       </p>
     </div>
 
@@ -1704,48 +1928,120 @@ ${shadbalaRowsHtml}
 <section class="page">
   ${headerRail("CHAPTER 14: DASHA ACCELERATION TIMELINE")}
   <div>
-    <h2 class="display-l" style="margin-bottom:6px;">Vimshottari Dasha Wealth Acceleration</h2>
-    <p class="body-text" style="margin-bottom:10px;">Deterministic timeline of your active Mahadashas and Antardashas (${nowYear} &ndash; ${nowYear + 10}).</p>
+    <h2 class="display-l" style="margin-bottom:4px;">Vimshottari Dasha Wealth Acceleration</h2>
+    <p class="body-text" style="margin-bottom:8px;font-size:11.5px;">Deterministic timeline of active Mahadasha, Antardasha &amp; 18-month Pratyantardasha micro-cycles.</p>
 
-    <div class="luxury-card" style="border:1.5px solid var(--border-gold-strong);margin-bottom:10px;">
-      <div class="card-title" style="color:var(--gold-bright);">
+    <div class="luxury-card" style="border:1.5px solid var(--border-gold-strong);margin-bottom:8px;padding:9px 12px;">
+      <div class="card-title" style="color:var(--gold-bright);margin-bottom:4px;">
         <span>✦ CURRENT ERA: ${activeDasha.toUpperCase()} &ndash; ${activeAntar.toUpperCase()}</span>
-        <span class="tag-badge tag-emerald">THE WEALTH FOUNDATION</span>
+        <span class="tag-badge ${activeAdIsFrictionTara ? "tag-amber" : "tag-emerald"}">${activeAdIsFrictionTara ? `${adNavtara.taraName.toUpperCase()} TARA · AUDIT &amp; RESET` : "THE WEALTH FOUNDATION"}</span>
       </div>
-      <p class="body-text">
-        You are currently operating under <strong>${activeDasha} Mahadasha &ndash; ${activeAntar} Antardasha</strong>. Systems, relationships, and assets built during this active window become the financial anchors of your next decade.
+      <p class="body-text" style="font-size:11.2px;line-height:1.45;">
+        Operating under <strong>${activeDasha} Mahadasha (${mdNavtara.taraName} Tara) &ndash; ${activeAntar} Antardasha (${adNavtara.taraName} Tara #${adNavtara.taraNum})</strong>. ${activeAdIsFrictionTara ? `Because ${activeAntar} sits in ${adNavtara.taraName} Tara from ${nakshatra}, avoid unhedged risks and rebuild with written contracts and disciplined low-overhead systems.` : `Systems, relationships, and assets built during this active window become the financial anchors of your next decade.`}
       </p>
     </div>
 
-    <div class="luxury-card" style="margin-bottom:8px;">
-      <div class="card-title">
-        <span>✦ SUB-CYCLE CONSOLIDATION: ${activeDasha.toUpperCase()} &ndash; ${(adSeq[1]?.planet || "NEXT").toUpperCase()}</span>
-        <span class="tag-badge tag-amber">PORTFOLIO CONSOLIDATION</span>
-      </div>
-      <p class="body-text" style="font-size:11.8px;">
-        Internal auditing phase for ${subjectName}: prune unproductive ${hSigns[6]} 6th-house liabilities, refine cashflow buffers around ${hLords[11]} (${hSigns[11]}), and avoid impulsive leverage.
-      </p>
+    ${(() => {
+      const birthMoonLonVal = getPlanetLon(chart.planets?.Moon) || 0;
+      const birthNakIndexVal = NAKSHATRAS.includes(nakshatra as Nakshatra)
+        ? NAKSHATRAS.indexOf(nakshatra as Nakshatra)
+        : Math.floor((((birthMoonLonVal % 360) + 360) % 360) / (360 / 27));
+      const pdRows = activeDasha !== "Unavailable"
+        ? computeUpcomingPratyantardashas({
+            mdPlanet: activeDasha,
+            adPeriods: adSeq,
+            chart,
+            birthNakIdx: birthNakIndexVal,
+            now,
+            horizonMonths: 18,
+            maxRows: 5,
+          })
+        : [];
+
+      const activeIdx = adSeq.findIndex((a) => a.planet === activeAntar);
+      const nextADEntry = activeIdx >= 0 && activeIdx + 1 < adSeq.length ? adSeq[activeIdx + 1] : null;
+      const nextMDEntry = (() => {
+        const dashas = Array.isArray(chart?.dashas) ? chart.dashas : [];
+        const mdIdx = dashas.findIndex((d) => d.planet === activeDasha);
+        return mdIdx >= 0 && mdIdx + 1 < dashas.length ? dashas[mdIdx + 1] : null;
+      })();
+      const nextSubLabel = nextADEntry
+        ? `${activeDasha.toUpperCase()} &ndash; ${nextADEntry.planet.toUpperCase()}`
+        : nextMDEntry
+          ? `NEXT MAHADASHA: ${nextMDEntry.planet.toUpperCase()}`
+          : `${activeDasha.toUpperCase()} &ndash; TRANSITION`;
+      const nextSubPlanet = nextADEntry?.planet || nextMDEntry?.planet || "";
+      const nextSubNavtara = nextSubPlanet ? safeNavtara(nextSubPlanet) : null;
+      const nextIsFriction = Boolean(nextSubNavtara && [3, 5, 7].includes(nextSubNavtara.taraNum));
+      const fmtIsoRange = (s?: Date | string, e?: Date | string) => {
+        if (!s || !e) return "";
+        const sd = new Date(s);
+        const ed = new Date(e);
+        if (Number.isNaN(sd.getTime()) || Number.isNaN(ed.getTime())) return "";
+        return ` (${sd.toISOString().slice(0, 7)} to ${ed.toISOString().slice(0, 7)})`;
+      };
+      const bhagyaCardTitle = hLords[9] === activeAntar
+        ? (nextMDEntry ? `UPCOMING MAHADASHA: ${nextMDEntry.planet.toUpperCase()} (${dashaState.mdEndYear})` : `FORTUNE UNLOCK: ${hLords[9].toUpperCase()} (${hSigns[9]})`)
+        : `${activeDasha.toUpperCase()} &ndash; ${hLords[9].toUpperCase()} (9TH LORD)`;
+      const ninthCoDusthana = hLords[6] === hLords[9] ? "6th" : hLords[8] === hLords[9] ? "8th" : hLords[12] === hLords[9] ? "12th" : null;
+      const bhagyaBody = hLords[9] === activeAntar
+        ? `Since 9th lord <strong>${hLords[9]}</strong> is active in ${adNavtara.taraName} Tara${ninthCoDusthana ? ` while co-ruling the ${ninthCoDusthana} house` : ""}, prioritize strict SOPs and prepare for ${nextMDEntry ? `<strong>${nextMDEntry.planet} MD</strong> (${dashaState.mdEndYear})` : `the post-${dashaState.mdEndYear} phase`}.`
+        : `Anchored by 2nd lord <strong>${hLords[2]}</strong> and 9th lord <strong>${hLords[9]}</strong>, this chapter favors ${lagnaRashi} asset compounding and intellectual property scale.`;
+
+      return `
+    <div class="luxury-card" style="margin-bottom:8px;padding:8px 12px;">
+      <div class="card-title" style="margin-bottom:4px;">✦ 18-MONTH PRATYANTARDASHA (PD) MICRO-TIMELINE</div>
+      <table class="data-table" style="margin-top:2px;font-size:9.8px;">
+        <thead>
+          <tr>
+            <th>MD → AD → PD</th>
+            <th>Window</th>
+            <th>Navtara</th>
+            <th>Financial Action Directive</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${pdRows.length > 0
+            ? pdRows
+                .map(
+                  (r) => `
+          <tr${r.isCurrent ? ' style="background:rgba(201,169,97,0.12);"' : ""}>
+            <td><strong>${r.md.slice(0, 2)}–${r.ad.slice(0, 2)}–${r.pd}</strong>${r.isCurrent ? " ●" : ""}</td>
+            <td style="white-space:nowrap;">${r.dateRange}</td>
+            <td style="color:${r.tara.nature === "malefic" ? "var(--amber)" : "var(--emerald-bright)"};">${r.tara.name} (#${r.tara.num})</td>
+            <td>${escapeHtml(r.guidance)}</td>
+          </tr>`
+                )
+                .join("")
+            : `<tr><td colspan="4" style="color:var(--ivory-mute);">Pratyantardasha sub-period windows require active birth dasha chronology.</td></tr>`}
+        </tbody>
+      </table>
     </div>
 
-    <div class="luxury-card" style="margin-bottom:8px;">
-      <div class="card-title">
-        <span>✦ BENEFIC SUB-EXPANSION: ${activeDasha.toUpperCase()} &ndash; ${hLords[9].toUpperCase()} (9TH BHAGYA LORD)</span>
-        <span class="tag-badge tag-emerald">PEAK ASSET ACCUMULATION</span>
+    <div class="luxury-card" style="margin-bottom:0;padding:8px 12px;">
+      <div class="card-title" style="margin-bottom:5px;">✦ UPCOMING MACRO TRANSITIONS &amp; LONG-RANGE STEWARDSHIP</div>
+      <div class="matrix-grid">
+        <div class="matrix-item" style="padding:7px 9px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:2px;">
+            <span class="kicker">${nextSubLabel}${nextSubNavtara ? ` (${nextSubNavtara.taraName.toUpperCase()})` : ""}</span>
+            <span class="tag-badge ${nextIsFriction ? "tag-amber" : "tag-gold"}">${nextIsFriction ? "CAUTION" : "CONSOLIDATE"}</span>
+          </div>
+          <div class="val" style="font-size:10.3px;font-weight:400;color:var(--ivory-dim);line-height:1.4;">
+            Advances into <strong>${nextSubLabel}${nextADEntry ? fmtIsoRange(nextADEntry.start, nextADEntry.end) : ""}</strong>. Guard ${hSigns[11]} gains (ruled by ${hLords[11]} in ${chart.planets?.[hLords[11]]?.sign || hSigns[11]}) and avoid impulsive leverage.
+          </div>
+        </div>
+        <div class="matrix-item" style="padding:7px 9px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:2px;">
+            <span class="kicker">${bhagyaCardTitle}</span>
+            <span class="tag-badge tag-gold">BEYOND ${dashaState.mdEndYear}</span>
+          </div>
+          <div class="val" style="font-size:10.3px;font-weight:400;color:var(--ivory-dim);line-height:1.4;">
+            ${bhagyaBody} Long-range authority stabilizes under ${amatyakaraka.planet} (${amatyakaraka.sign}) and ${induSign} Indu Lagna.
+          </div>
+        </div>
       </div>
-      <p class="body-text" style="font-size:11.8px;">
-        Anchored by 2nd lord <strong>${hLords[2]}</strong> (${hSigns[2]}) and 9th lord <strong>${hLords[9]}</strong> (${hSigns[9]}), this chapter favors ${lagnaRashi} asset compounding, real estate reserves, and intellectual property scale.
-      </p>
-    </div>
-
-    <div class="luxury-card">
-      <div class="card-title">
-        <span>✦ LONG-RANGE MATURITY: BEYOND ${dashaState.mdEndYear}</span>
-        <span class="tag-badge tag-gold">INSTITUTIONAL STEWARDSHIP</span>
-      </div>
-      <p class="body-text" style="font-size:11.8px;">
-        Following ${dashaState.mdEndYear}, ${subjectName} transitions from hands-on operator to senior steward backed by ${amatyakaraka.planet} (${amatyakaraka.sign}) and ${induSign} Indu Lagna durability.
-      </p>
-    </div>
+    </div>`;
+    })()}
   </div>
   ${footerRail("Dasha Acceleration", 16)}
 </section>
@@ -1761,9 +2057,9 @@ ${wealthRadarHtml}
     <p class="body-text" style="margin-bottom:12px;">Electromagnetic resonance: Activating your Amatyakaraka and Indu Lagna through Vedic gem alchemy.</p>
 
     <div class="luxury-card" style="border:1.5px solid var(--border-gold-strong);margin-bottom:10px;">
-      <div class="card-title" style="color:var(--emerald-bright);">✦ PRIMARY WEALTH CATALYST: NATURAL ${gemPrescription.primaryGem.toUpperCase()}</div>
+      <div class="card-title" style="color:var(--emerald-bright);">✦ PRIMARY WEALTH CATALYST: NATURAL ${gemPrescription.primaryGem.replace(/^natural\s+/i, "").toUpperCase()}</div>
       <p class="body-text" style="margin-bottom:8px;">
-        <strong>Target Energy:</strong> ${lagnaLord} &mdash; Sovereign Lord of ${lagnaRashi} Lagna.<br/>
+        <strong>Target Energy:</strong> ${lagnaLord} &mdash; Sovereign Lord of ${lagnaRashi} Lagna (${lagnaLordNavtara.taraName} Tara #${lagnaLordNavtara.taraNum}${chart.planets?.[lagnaLord]?.retrograde ? " · Retrograde" : ""}).<br/>
         <strong>Astrological Purpose:</strong> ${gemPrescription.rationale}
       </p>
       <div class="matrix-grid">
@@ -1772,6 +2068,10 @@ ${wealthRadarHtml}
         <div class="matrix-item"><span class="kicker">WEARING FINGER</span><div class="val">${gemPrescription.finger}</div></div>
         <div class="matrix-item"><span class="kicker">ACTIVATION TIMING</span><div class="val">${gemPrescription.day}</div></div>
       </div>
+      ${lagnaLordIsFrictionTara || chart.planets?.[lagnaLord]?.retrograde ? `
+      <div style="margin-top:6px;font-size:10.8px;color:#FBBF24;background:rgba(245,158,11,0.1);border-left:2.5px solid #F59E0B;padding:5px 9px;border-radius:0 4px 4px 0;">
+        <strong>Navtara &amp; Trial Guardrail:</strong> Because ${lagnaLord} sits in <strong>${lagnaLordNavtara.taraName} Tara (#${lagnaLordNavtara.taraNum})</strong>${chart.planets?.[lagnaLord]?.retrograde ? " and is Retrograde" : ""}, wear only after a strict 3-to-7 day personal trial and prior Shastric check; prefer Rudraksha &amp; Dana first if financial friction is active.
+      </div>` : ""}
     </div>
 
     ${isInduLordContraindicated ? `
@@ -1835,7 +2135,7 @@ ${wealthRadarHtml}
       <div class="mantra-block">
         <div class="mantra-devanagari">ॐ श्रीं ह्रीं क्लीं त्रिभुवन महालक्ष्म्यै अस्मांक दारिद्र्य नाशय प्रचुर धन देहि देहि क्लीं ह्रीं श्रीं ॐ ॥</div>
         <div class="mantra-iast">Oṁ Śrīṁ Hrīṁ Klīṁ Tribhuvana Mahālakṣmyai Asmākaṁ Dāridrya Nāśaya Pracura Dhana Dehi Dehi Klīṁ Hrīṁ Śrīṁ Oṁ ॥</div>
-        <div class="phonetic-english">Om Shreem Hreem Kleem Tribhuvana Mahalakshmyai Asmakam Daridrya Nashaya Prachura Dhana Dehi Dehi Kleem Hreem Shreem Om</div>
+        <div class="mantra-phonetic">Om Shreem Hreem Kleem Tribhuvana Mahalakshmyai Asmakam Daridrya Nashaya Prachura Dhana Dehi Dehi Kleem Hreem Shreem Om</div>
       </div>
       <p class="body-text" style="font-size:11.5px;">
         Chanted facing East during Shukra Hora to harmonize your ${hSigns[9]} 9th lord <strong>${hLords[9]}</strong> with your ${hSigns[2]} treasury (${hLords[2]}), dissolving karmic cashflow friction during ${activeDasha} Dasha.
@@ -1847,7 +2147,7 @@ ${wealthRadarHtml}
       <div class="mantra-block">
         <div class="mantra-devanagari">ॐ यक्षाय कुबेराय वैश्रवणाय धनधान्याधिपतये धनधान्यसमृद्धिं मे देहि दापय स्वाहा ॥</div>
         <div class="mantra-iast">Oṁ Yakṣāya Kuberāya Vaiśravaṇāya Dhanadhānyādhipataye Dhanadhānyasamṛddhiṁ Me Dehi Dāpaya Svāhā ॥</div>
-        <div class="phonetic-english">Om Yakshaya Kuberaya Vaishravanaya Dhanadhanyadhipataye Dhanadhanyasamriddhim Me Dehi Dapaya Swaha</div>
+        <div class="mantra-phonetic">Om Yakshaya Kuberaya Vaishravanaya Dhanadhanyadhipataye Dhanadhanyasamriddhim Me Dehi Dapaya Swaha</div>
       </div>
       <p class="body-text" style="font-size:11.5px;">
         Energizes the North Zone of ${subjectName}'s workspace around your ${savH11}-bindu ${hSigns[11]} Labha Bhava, protecting liquidity and sealing unauthorized leakages.
@@ -1855,9 +2155,12 @@ ${wealthRadarHtml}
     </div>
 
     <div class="luxury-card">
-      <div class="card-title">3. FREE DANA &amp; NATURE SEVA (ZERO COST)</div>
-      <p class="body-text">
-        <strong>${lagnaLord} Seva (${lagnaRashi} Lagnesh):</strong> ${lagnaLord === "Mercury" ? "Offer fresh green vegetables or fodder to cattle and support educational notebooks" : lagnaLord === "Saturn" ? "Serve cooked warm meals or black sesame to laborers on Saturdays" : lagnaLord === "Jupiter" ? "Donate yellow chana dal, books, or saffron-spiced prasad on Thursdays" : lagnaLord === "Mars" ? "Share sweet pomegranate or red lentils with workers on Tuesdays" : "Offer wholesome grains and support children's education consistently"}.
+      <div class="card-title">3. FREE DANA, GANDMOOL &amp; RITUAL UNLOCK SEVA</div>
+      <p class="body-text" style="font-size:11.3px;">
+        <strong>${lagnaLord} Seva (${lagnaRashi} Lagnesh):</strong> ${lagnaLord === "Mercury" ? "Offer fresh green vegetables or fodder to cattle and support educational notebooks." : lagnaLord === "Saturn" ? "Serve cooked warm meals or black sesame to laborers on Saturdays and give tea/snacks to sanitation workers." : lagnaLord === "Jupiter" ? "Donate yellow chana dal, books, or saffron-spiced prasad on Thursdays." : lagnaLord === "Mars" ? "Share sweet pomegranate or red lentils with workers on Tuesdays." : "Offer wholesome grains and support children's education consistently."}<br/>
+        ${isGandmool ? `<strong>Gandmool Shanti (${nakshatra} Pada ${pada}):</strong> Perform formal ${nakshatra} Gandmool Shanti puja, offer raw milk &amp; water at a Shiva/Naga temple, and donate warm blankets to the needy.<br/>` : ""}
+        ${hasGuruChandal || hasVenusRahu ? `<strong>Nodal Unlock (${ordinal(rahuH)} House Cluster):</strong> Apply a light saffron/haldi or white sandalwood tilak daily on forehead and navel; eliminate clutter/broken electronics from workspace.<br/>` : ""}
+        ${eighthLordIn9th || ninthLordCoRules6Or8 || ninthLordIn10th ? `<strong>9th-House Lineage &amp; SOP Discipline:</strong> Offer food charity on every Amavasya in remembrance of ancestors/elders, and enforce strict written agreements &amp; institutional SOPs without emotional shortcuts.` : ""}
       </p>
     </div>
   </div>

@@ -1218,7 +1218,7 @@ const DOMAIN_QUOTE_BANK: Record<DossierQuoteDomain, DomainQuoteItem[]> = {
       quote: "When Kendra and Trikona lords harmonize under benefic grace, enduring prosperity anchors in the chart.",
       source: "Brihat Parashara Hora Shastra",
       doFn: (c) => `Align capital allocation with ${c.lagnaLord} (${c.lagna} Lagna) and ${c.ninthLord} fortune cycles.`,
-      avoidFn: (c) => `Chasing unverified hype outside your ${c.eleventhLord} 11th-house gain blueprint.`,
+      avoidFn: (c) => `Chasing unverified hype outside your 11th-house gain blueprint (ruled by ${c.eleventhLord}).`,
       nextFn: (c) => `Audit your highest-leverage cashflow stream operating under ${c.dasha}–${c.antar}.`,
     },
     {
@@ -1585,4 +1585,265 @@ export function normalizeDossierSymbolsForPdf(html: string): string {
     .replace(/✦/g, STAR_SVG_ICON)
     .replace(/([✓✕★⚠])/g, '<span class="astrolife-sym">$1</span>');
   return headPart + bodyPart;
+}
+
+// ============================================================================
+// WEALTH SUITABILITY METER & PRATYANTARDASHA MICRO-TIMELINE HELPERS
+// ============================================================================
+
+export interface SuitabilityTrack {
+  label: string;
+  score: number;
+  status: "SUPPORTED" | "MIXED" | "CAUTIOUS";
+  badgeClass: "tag-emerald" | "tag-gold" | "tag-amber";
+  note: string;
+}
+
+export interface CareerSuitabilityResult {
+  job: SuitabilityTrack;
+  business: SuitabilityTrack;
+  soloAdvisory: SuitabilityTrack;
+  property: SuitabilityTrack;
+  recommendedModel: string;
+}
+
+const SUITABILITY_DEBILITATION_SIGN: Record<string, string> = {
+  Sun: "Libra",
+  Moon: "Scorpio",
+  Mars: "Cancer",
+  Mercury: "Pisces",
+  Jupiter: "Capricorn",
+  Venus: "Virgo",
+  Saturn: "Aries",
+};
+
+const SUITABILITY_EXALTATION_SIGN: Record<string, string> = {
+  Sun: "Aries",
+  Moon: "Taurus",
+  Mars: "Capricorn",
+  Mercury: "Virgo",
+  Jupiter: "Cancer",
+  Venus: "Pisces",
+  Saturn: "Libra",
+};
+
+function clampSuitabilityScore(val: number): number {
+  return Math.max(25, Math.min(95, Math.round(val)));
+}
+
+function toSuitabilityTrack(label: string, rawScore: number, note: string): SuitabilityTrack {
+  const score = clampSuitabilityScore(rawScore);
+  if (score >= 75) return { label, score, status: "SUPPORTED", badgeClass: "tag-emerald", note };
+  if (score >= 52) return { label, score, status: "MIXED", badgeClass: "tag-gold", note };
+  return { label, score, status: "CAUTIOUS", badgeClass: "tag-amber", note };
+}
+
+export function computeCareerSuitability(params: {
+  chart: ChartData;
+  savHouses: Record<number, number>;
+  hLords: Record<number, string>;
+  amkPlanet: string;
+  d10Planets?: Record<string, { house: number; sign: string }>;
+}): CareerSuitabilityResult {
+  const { chart, savHouses, hLords, amkPlanet, d10Planets = {} } = params;
+  const planets = chart.planets || {};
+
+  const dignityDelta = (planetName: string): number => {
+    const sign = planets[planetName]?.sign || "";
+    if (!sign) return 0;
+    if (SUITABILITY_EXALTATION_SIGN[planetName] === sign) return 12;
+    if (SIGN_LORDS[sign] === planetName) return 10;
+    if (SUITABILITY_DEBILITATION_SIGN[planetName] === sign) return -14;
+    return 0;
+  };
+
+  const houseOccupants = (h: number): string[] =>
+    Object.entries(planets)
+      .filter(([, pd]) => pd?.house === h)
+      .map(([name]) => name);
+
+  const d10H8Count = Object.values(d10Planets).filter((p) => p.house === 8).length;
+  const retentionSpread = (savHouses[11] ?? 28) - (savHouses[12] ?? 28);
+
+  // 1. Job / Executive Service (6th & 10th)
+  let jobScore = 62;
+  if ((savHouses[6] ?? 28) >= 28) jobScore += 8;
+  if ((savHouses[10] ?? 28) >= 27) jobScore += 8;
+  jobScore += dignityDelta(hLords[10]) + Math.round(dignityDelta(hLords[6]) * 0.5);
+  if (d10H8Count >= 3) jobScore -= 4;
+
+  // 2. Business / Partnership (7th, 11th & D-10 8th friction)
+  let bizScore = 62;
+  const h7Occ = houseOccupants(7);
+  if ((savHouses[7] ?? 28) >= 28) bizScore += 6;
+  if ((savHouses[11] ?? 28) < 25) bizScore -= 8;
+  if (retentionSpread < 0) bizScore -= 6;
+  bizScore += dignityDelta(hLords[7]);
+  for (const occ of h7Occ) {
+    if (SUITABILITY_DEBILITATION_SIGN[occ] === planets[occ]?.sign) bizScore -= 14;
+    if (occ === "Ketu" || occ === "Saturn" || occ === "Rahu") bizScore -= 8;
+  }
+  if (d10H8Count >= 2) bizScore -= 12;
+
+  // 3. Solo Consulting / Low-Capital Advisory (10th + AmK + 9th)
+  let soloScore = 66;
+  const amkHouse = planets[amkPlanet]?.house ?? 10;
+  if ([1, 5, 9, 10, 11].includes(amkHouse)) soloScore += 10;
+  soloScore += Math.round(dignityDelta(amkPlanet) * 0.8);
+  if ((savHouses[10] ?? 28) >= 27) soloScore += 6;
+
+  // 4. Property & Fixed Assets (4th House)
+  let propScore = 62;
+  const h4Occ = houseOccupants(4);
+  if ((savHouses[4] ?? 28) >= 28) propScore += 6;
+  if ((savHouses[4] ?? 28) < 25) propScore -= 10;
+  propScore += dignityDelta(hLords[4]);
+  if (h4Occ.includes("Ketu")) propScore -= 14;
+  if (h4Occ.includes("Rahu") || h4Occ.includes("Saturn")) propScore -= 8;
+
+  const job = toSuitabilityTrack(
+    "Job & Executive Service (6H/10H)",
+    jobScore,
+    `Anchored by 10th lord ${hLords[10]} and ${savHouses[6] ?? 28}-bindu 6th house.`
+  );
+  const business = toSuitabilityTrack(
+    "Partnership & Inventory Trade (7H/11H)",
+    bizScore,
+    d10H8Count >= 2
+      ? "D-10 8th-house friction & 7th-house pressure require written SLAs and low capex."
+      : `Driven by 7th lord ${hLords[7]} and ${savHouses[11] ?? 28}-bindu Labha Bhava.`
+  );
+  const soloAdvisory = toSuitabilityTrack(
+    "Solo Consulting & Digital Services (AmK)",
+    soloScore,
+    `Amatyakaraka ${amkPlanet} in House ${amkHouse} supports skill-led, low-overhead margin.`
+  );
+  const property = toSuitabilityTrack(
+    "Real Estate & Fixed Assets (4H)",
+    propScore,
+    `4th lord ${hLords[4]} (${savHouses[4] ?? 28} SAV bindus)${h4Occ.includes("Ketu") ? " with Ketu in 4th demands extra due diligence." : "."}`
+  );
+
+  const recommendedModel =
+    job.score >= business.score + 12
+      ? `Prioritize executive roles, consulting, or solo low-capital service (${job.score}/100 & ${soloAdvisory.score}/100) over heavy inventory or verbal partnerships (${business.score}/100).`
+      : `Balanced scope across structured business (${business.score}/100) and executive/advisory leverage (${soloAdvisory.score}/100) backed by written contracts.`;
+
+  return { job, business, soloAdvisory, property, recommendedModel };
+}
+
+const VIM_PD_ORDER = ["Ketu", "Venus", "Sun", "Moon", "Mars", "Rahu", "Jupiter", "Saturn", "Mercury"] as const;
+const VIM_PD_YEARS: Record<string, number> = {
+  Ketu: 7, Venus: 20, Sun: 6, Moon: 10, Mars: 7, Rahu: 18, Jupiter: 16, Saturn: 19, Mercury: 17,
+};
+
+export interface NavtaraBadgeInfo {
+  num: number;
+  name: string;
+  nature: "benefic" | "malefic" | "neutral";
+}
+
+const TARA_INDEX_TABLE: Record<number, { name: string; nature: "benefic" | "malefic" | "neutral" }> = {
+  1: { name: "Janma", nature: "neutral" },
+  2: { name: "Sampat", nature: "benefic" },
+  3: { name: "Vipat", nature: "malefic" },
+  4: { name: "Kshema", nature: "benefic" },
+  5: { name: "Pratyak", nature: "malefic" },
+  6: { name: "Sadhana", nature: "benefic" },
+  7: { name: "Naidhana", nature: "malefic" },
+  8: { name: "Mitra", nature: "benefic" },
+  9: { name: "Parama Mitra", nature: "benefic" },
+};
+
+export function getNavtaraFromNakIdx(birthNakIdx: number, targetNakIdx: number): NavtaraBadgeInfo {
+  const num = (((targetNakIdx - birthNakIdx) % 9) + 9) % 9 + 1;
+  return { num, ...TARA_INDEX_TABLE[num] };
+}
+
+export interface PratyantardashaRow {
+  md: string;
+  ad: string;
+  pd: string;
+  dateRange: string;
+  tara: NavtaraBadgeInfo;
+  guidance: string;
+  isCurrent: boolean;
+}
+
+function fmtShortPdDate(d: Date): string {
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  return `${String(d.getDate()).padStart(2, "0")} ${months[d.getMonth()]} ${d.getFullYear()}`;
+}
+
+function parseDashaDateSafe(val: unknown): Date | null {
+  if (val instanceof Date && !Number.isNaN(val.getTime())) return val;
+  if (typeof val === "string" || typeof val === "number") {
+    const parsed = new Date(val);
+    if (!Number.isNaN(parsed.getTime())) return parsed;
+  }
+  return null;
+}
+
+export function computeUpcomingPratyantardashas(params: {
+  mdPlanet: string;
+  adPeriods: Array<{ planet: string; start?: Date | string; end?: Date | string; startDate?: Date | string; endDate?: Date | string }>;
+  chart: ChartData;
+  birthNakIdx: number;
+  now?: Date;
+  horizonMonths?: number;
+  maxRows?: number;
+}): PratyantardashaRow[] {
+  const { mdPlanet, adPeriods, chart, birthNakIdx, now = new Date(), horizonMonths = 18, maxRows = 5 } = params;
+  const horizonEnd = new Date(now.getFullYear(), now.getMonth() + horizonMonths, now.getDate());
+  const rows: PratyantardashaRow[] = [];
+
+  for (const ad of adPeriods) {
+    const adStart = parseDashaDateSafe(ad.start ?? ad.startDate);
+    const adEnd = parseDashaDateSafe(ad.end ?? ad.endDate);
+    if (!adStart || !adEnd || adEnd < now || adStart > horizonEnd) continue;
+
+    const totalMs = adEnd.getTime() - adStart.getTime();
+    const startIdx = VIM_PD_ORDER.indexOf(ad.planet as (typeof VIM_PD_ORDER)[number]);
+    if (startIdx === -1) continue;
+
+    let cursorMs = adStart.getTime();
+    for (let i = 0; i < 9; i++) {
+      const pd = VIM_PD_ORDER[(startIdx + i) % 9];
+      const pdMs = totalMs * ((VIM_PD_YEARS[pd] ?? 10) / 120);
+      const pdStart = new Date(cursorMs);
+      const pdEnd = new Date(cursorMs + pdMs);
+      cursorMs += pdMs;
+
+      if (pdEnd < now || pdStart > horizonEnd) continue;
+
+      const pdData = chart.planets?.[pd];
+      const pdLon = getPlanetLon(pdData) || 0;
+      const pdNakIdx = Math.floor((((pdLon % 360) + 360) % 360) / (360 / 27));
+      const tara = getNavtaraFromNakIdx(birthNakIdx, pdNakIdx);
+      const isDebil = SUITABILITY_DEBILITATION_SIGN[pd] === pdData?.sign;
+      const pdHouse = pdData?.house ?? 1;
+
+      let guidance: string;
+      if (isDebil || tara.nature === "malefic") {
+        guidance = `High caution (${tara.name} Tara${isDebil ? ", debilitated" : ""}): avoid new debt, impulsive capex, or verbal deals.`;
+      } else if ([6, 8, 12].includes(pdHouse)) {
+        guidance = `House ${pdHouse} activation (${tara.name} Tara): focus on audit, debt clearing, and low-overhead service.`;
+      } else {
+        guidance = `Supportive window (${tara.name} Tara, House ${pdHouse}): favorable for structured contracts and steady growth.`;
+      }
+
+      rows.push({
+        md: mdPlanet,
+        ad: ad.planet,
+        pd,
+        dateRange: `${fmtShortPdDate(pdStart)} – ${fmtShortPdDate(pdEnd)}`,
+        tara,
+        guidance,
+        isCurrent: now >= pdStart && now <= pdEnd,
+      });
+
+      if (rows.length >= maxRows) return rows;
+    }
+  }
+  return rows;
 }

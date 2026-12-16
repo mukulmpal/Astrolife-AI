@@ -96,7 +96,7 @@ function reviveChartDates(chart: ChartData): ChartData {
       start: new Date(entry.start),
       end: new Date(entry.end),
     })),
-    antardasha: chart.antardasha.map((entry) => ({
+    antardasha: (chart.antardasha ?? []).map((entry) => ({
       ...entry,
       start: new Date(entry.start),
       end: new Date(entry.end),
@@ -347,9 +347,29 @@ function chartBirthKey(chart: Pick<ChartData, "name" | "dob" | "tob" | "city">) 
   return `${chart.name.trim().toLowerCase()}|${chart.dob}|${chart.tob}|${chart.city.trim().toLowerCase()}`;
 }
 
+export function chartFromSavedRow(row: Record<string, unknown>): ChartData | null {
+  const stored = row.chart_payload;
+  if (isStoredChart(stored)) {
+    const gender = typeof row.gender === "string" && row.gender.trim() ? row.gender.trim() : stored.gender;
+    return reviveChartDates({ ...stored, gender });
+  }
+  const birth = getSavedChartRowBirth(row);
+  return birth ? buildChart(birth) : null;
+}
+
 /** Load a saved chart without changing which chart is primary. */
 export async function loadSavedChart(chartId: string): Promise<ChartData | null> {
   try {
+    // Use the same owner-scoped endpoint as Saved Charts. Older rows
+    // may lack optional columns such as gender or timezone.
+    if (savedChartId(chartId)) {
+      const id = encodeURIComponent(stripSavedChartId(chartId));
+      const response = await fetch(`/api/charts/${id}`, { cache: "no-store" });
+      if (!response.ok) return null;
+      const { chart } = await response.json();
+      return chart ? chartFromSavedRow(chart) : null;
+    }
+
     const supabase = createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return null;
@@ -365,20 +385,6 @@ export async function loadSavedChart(chartId: string): Promise<ChartData | null>
       if (error || !data) return null;
       if (data.chart_data && isStoredChart(data.chart_data)) return reviveChartDates(data.chart_data);
       const birth = getLegacyChartRowBirth(data);
-      return birth ? buildChart(birth) : null;
-    }
-
-    if (savedChartId(chartId)) {
-      const { data, error } = await supabase
-        .from("saved_charts")
-        .select("chart_payload,name,birth_date,birth_time,birth_place,latitude,longitude,gender")
-        .eq("id", stripSavedChartId(chartId))
-        .eq("user_id", user.id)
-        .maybeSingle();
-
-      if (error || !data) return null;
-      if (data.chart_payload && isStoredChart(data.chart_payload)) return reviveChartDates({ ...data.chart_payload, gender: data.gender ?? data.chart_payload.gender });
-      const birth = getSavedChartRowBirth(data);
       return birth ? buildChart(birth) : null;
     }
 
@@ -515,7 +521,7 @@ export async function saveChartToAccount(chart: ChartData, options: { replacePri
   }
 }
 
-export async function listSavedCharts(): Promise<SavedChartSummary[]> {
+export async function listSavedCharts(options: { includeSavedCopies?: boolean } = {}): Promise<SavedChartSummary[]> {
   try {
     const supabase = createClient();
     const { data: { user } } = await supabase.auth.getUser();
@@ -579,7 +585,7 @@ export async function listSavedCharts(): Promise<SavedChartSummary[]> {
         isPrimary: false,
         createdAt: String(item.created_at),
       }))
-      .filter((item: SavedChartSummary) => !nextKeys.has(chartBirthKey(item)));
+      .filter((item: SavedChartSummary) => options.includeSavedCopies || !nextKeys.has(chartBirthKey(item)));
 
     return [...primaryCharts, ...legacyCharts, ...savedCharts];
   } catch (error) {

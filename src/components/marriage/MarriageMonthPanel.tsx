@@ -21,7 +21,7 @@ export function MarriageMonthPanel({ outlook, couple, missingP6 }: { outlook: Ou
         {right > left && <p>Consecutive leading months · {all[left].month} – {all[right].month}</p>}
       </>}
       <p style={{ marginBlock:12 }}>The index averages daily grades from occupied signs. A complete month needs at least one 6/8 day {couple ? "for both partners on the same date" : ""} to qualify. Expanded contacts are shown separately. This experimental index is not a probability.</p>
-      {missingP6 && <p>P6 is unspecified for a chart. Missing rules add no points. Set P6 above to include it.</p>}
+      {missingP6 && <p>P6 is unspecified for a chart. Missing rules add no points.</p>}
       {couple && <p>Each day gives more weight to the lower partner grade. The 6/8 count requires both charts to qualify on matching calendar dates at their own UTC offsets.</p>}
       <details>
         <summary>How daily grades work</summary>

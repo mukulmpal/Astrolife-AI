@@ -18,6 +18,7 @@
 // ============================================================================
 
 import type { ChartData, PlanetData } from "./calculations";
+import { analyzeBhagyaRituals, type BhagyaRitualAnalysis } from "./bhagya-ritual-engine";
 import { resolveActiveDashaPeriods } from "./dasha";
 import { NAKSHATRA_DATA } from "./nakshatra-data";
 import { calculateDivisional } from "./divisional";
@@ -122,6 +123,7 @@ export interface SimpleKundliDossierData {
     alternative: string;
   };
   remedies: SacredRemedyItem[];
+  bhagyaRitual: BhagyaRitualAnalysis;
   conclusion: string;
 }
 
@@ -1369,6 +1371,7 @@ export function generateSimpleKundliDossierData(chart: ChartData): SimpleKundliD
     fatherlyAdvice: fatherlyAdvice.slice(0, 3),
     gemstone: gemInfo,
     remedies: remedies.slice(0, 4),
+    bhagyaRitual: analyzeBhagyaRituals(chart),
     conclusion: `${displayName} जी, आपकी कुंडली एक गहरे विचारक, स्वतंत्र रणनीतिकार और जीवन में बड़ा प्रभाव छोड़ने वाले व्यक्तित्व की कुंडली है। अभी आप अपनी नींव को मजबूत करने के दौर में हैं। मन को एकाग्र रखें और कर्म करते रहें—${turningStartDateFormatted} से आने वाला समय आपके जीवन को सफलता के उस शिखर पर ले जाएगा, जिसके आप वास्तव में हकदार हैं!`,
   };
 }
@@ -1412,6 +1415,11 @@ ${d.personality.hiddenTrait}
 
 > 🔑 **भाग्य का ताला खोलने वाला गुप्त नियम:**  
 > ${d.personality.destinyKey}
+
+#### 🪔 नवम भाव भाग्य एवं रिचुअल संतुलन (${d.bhagyaRitual.ninthLordRule.themeTitle}):
+${d.bhagyaRitual.ninthLordRule.shastricStoryline}
+
+* **रिचुअल सूत्र:** ${d.bhagyaRitual.ninthLordRule.ritualRemedy}${d.bhagyaRitual.eighthNinthLink.hasLink ? `\n* **पितृ व विरासत संकेत:** ${d.bhagyaRitual.eighthNinthLink.ancestralGuidance} (${d.bhagyaRitual.eighthNinthLink.amavasyaPractice})` : ""}${d.bhagyaRitual.planetsInNinth.map((p) => `\n* **${p.ritualTitle}:** ${p.ritualAction}`).join("")}
 
 ---
 

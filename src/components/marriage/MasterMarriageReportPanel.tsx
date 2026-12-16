@@ -54,6 +54,7 @@ Partner 1: ${report.couple.partner1.name} | Partner 2: ${report.couple.partner2.
 नवांश D9 अक्ष: ${report.d9NavamshaCrossAudit.axisRelation} (${report.d9NavamshaCrossAudit.partner1D9Lagna} ↔ ${report.d9NavamshaCrossAudit.partner2D9Lagna})
 शयन सुख (H12): ${report.d9NavamshaCrossAudit.bedroomBlissIndex}
 ${report.timingAndMuhurat.targetWeddingDate} गोचर: ${report.timingAndMuhurat.timingVerdict}
+यह अंक संकेतों का मेल दिखाता है। यह विवाह की संभावना का प्रतिशत नहीं है।
 निष्कर्ष: ${report.executiveSummaryHindi}`;
 
     navigator.clipboard.writeText(text);
@@ -291,7 +292,7 @@ ${report.timingAndMuhurat.targetWeddingDate} गोचर: ${report.timingAndMuh
           { id: "d9", label: "💎 D9 नवांश चार-स्तंभ" },
           { id: "kp", label: "🧭 KP सब-लॉर्ड & मिलन" },
           { id: "punarbu", label: "🛡️ पुनर्भु योग शोध" },
-          { id: "timing", label: "⏳ विवाह समय निर्धारण (शास्त्रीय 8-मापदंड)" },
+          { id: "timing", label: "⏳ विवाह के समय के संकेत (8 मापदंड)" },
           { id: "remedies", label: "🌿 वैदिक व वास्तु उपाय" },
         ].map(tab => (
           <button
@@ -966,7 +967,7 @@ ${report.timingAndMuhurat.targetWeddingDate} गोचर: ${report.timingAndMuh
           </div>
 
           <p style={{ fontSize: 13, color: "#4A4238", lineHeight: 1.8, marginBottom: 16 }}>
-            दोनों कुंडलियों के लिए पहली कुंडली के समय क्षेत्र में दोपहर 12 बजे का गोचर लिया गया है।
+            हर कुंडली के अपने समय क्षेत्र में दोपहर 12 बजे का गोचर लिया गया है। यह अंक ज्योतिषीय संकेतों का मेल दिखाता है। इसे विवाह की संभावना का प्रतिशत या तय तारीख न मानें।
             चुनी हुई तारीख पर स्थानीय दोपहर के प्रत्यक्ष नियम · {timingAndMuhurat.directCounts.join("/8 और ")}/8। स्कोर मासिक गणना की दैनिक पद्धति से बना है। विस्तारित गोचर, पुराने संकेत और O1 अलग दिखाए गए हैं।
           </p>
 

@@ -1,9 +1,10 @@
 "use client";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
+import { rememberP6, resolveCopies, useActiveCopies } from "./chartCopies";
 import TimingEvidencePanel from "./TimingEvidencePanel";
 import { buildTimingEvidence } from "@/lib/astro-engine/marriage-evidence";
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import {
   ianaToUtcOffset,
   listSavedCharts,
@@ -228,7 +229,61 @@ interface AnalysisResult {
 
 // ── Main Component ─────────────────────────────────────────────
 export function MarriageTimingAnalyzer() {
-  const { chart, hasUserChart, birth } = useUserChart();
+  const { chart: active, hasUserChart } = useUserChart();
+  const [savedCharts, setSavedCharts] = useState<SavedChartSummary[]>([]);
+  const resolved = useActiveCopies(active, savedCharts);
+  const [first, setFirst] = useState<{ id: string; note?: string; chart?: ChartData; failed?: boolean }>({ id: "" });
+  useEffect(() => {
+    let live = true;
+    listSavedCharts({ includeSavedCopies: true }).then(rows => { if (live) setSavedCharts(rows); });
+    return () => { live = false; };
+  }, []);
+  const chooseFirst = async (id: string) => {
+    setFirst({ id });
+    if (!id) return;
+    const chart = await loadSavedChart(id);
+    const result = chart && await resolveCopies(chart, savedCharts, id);
+    setFirst(prev => prev.id !== id ? prev : result ? { id, ...result } : { id, failed: true });
+  };
+  const chart = first.chart ?? resolved?.chart ?? active;
+  return <>
+    <label>Chart 1 · preview only{" "}
+      <select style={{maxWidth:"100%"}} value={first.id} onChange={e => void chooseFirst(e.target.value)}>
+        <option value="">Active chart · {active.name}</option>
+        {savedCharts.map(c => <option key={c.id} value={c.id}>{chartLabel(c)}</option>)}
+      </select>
+    </label>
+    <div>{first.id ? first.note : resolved?.note}</div>
+    {first.chart && <label>Chart 1 P6{" "}
+      <select value={resolveMarriageGender(first.chart.gender) ?? ""} onChange={e => {
+        const value = e.target.value;
+        rememberP6(first.id, value);
+        setFirst({ ...first, chart: { ...first.chart!, gender: value || undefined }, note: "P6 preview updated." });
+      }}>
+        <option value="">Unspecified · P6 unavailable</option>
+        <option value="male">Male · Venus</option>
+        <option value="female">Female · Mars</option>
+      </select>
+      {first.note?.startsWith("P6 suggested") && <button type="button" onClick={() => {
+        rememberP6(first.id, first.chart?.gender ?? "");
+        setFirst({ ...first, note: "P6 confirmed for this preview." });
+      }}>Confirm</button>}
+    </label>}
+    {first.failed ? <p role="alert">Chart unavailable. Select another chart.</p>
+      : (first.id ? !first.chart : !resolved) ? <p>Loading chart…</p>
+      : <TimingView key={first.id || JSON.stringify([active.name, active.dob, active.tob, active.city])}
+          chart={chart} hasUserChart={!!first.chart || hasUserChart} savedCharts={savedCharts} />}
+  </>;
+}
+
+function chartLabel(c: SavedChartSummary) {
+  const source = c.id.startsWith("saved:") ? "Saved" : c.id.startsWith("legacy:") ? "Legacy" : "Account";
+  return `${c.name} · ${c.dob} · ${c.tob} · ${c.city} · ${source}`;
+}
+
+function TimingView({ chart, hasUserChart, savedCharts }: {
+  chart: ChartData; hasUserChart: boolean; savedCharts: SavedChartSummary[];
+}) {
   const divs = useMemo(() => {
     if (!hasUserChart) return [];
     try {
@@ -238,7 +293,7 @@ export function MarriageTimingAnalyzer() {
       return [];
     }
   }, [chart, hasUserChart]);
-  const gender = resolveMarriageGender(chart?.gender ?? birth.gender);
+  const gender = resolveMarriageGender(chart.gender);
   const [refresh, setRefresh] = useState<{ chart: ChartData; asOf: Date; live: boolean } | null>(null);
   const retry = () => setRefresh(refresh?.chart === chart && !refresh.live
     ? { ...refresh } : { chart, asOf: new Date(), live: true });
@@ -279,12 +334,9 @@ export function MarriageTimingAnalyzer() {
     tz: null as number | null,
   });
   const [partnerCity, setPartnerCity] = useState<CitySearchResult | null>(null);
-  const [savedCharts, setSavedCharts] = useState<SavedChartSummary[]>([]);
   const [partnerSavedId, setPartnerSavedId] = useState("");
-
-  useEffect(() => {
-    listSavedCharts().then(setSavedCharts).catch(() => setSavedCharts([]));
-  }, []);
+  const [partnerNote, setPartnerNote] = useState("");
+  const pendingPartner = useRef(0);
 
   const partnerMilan = useMemo(() => {
     if (!chart || !hasUserChart || !partnerChart) return null;
@@ -339,8 +391,11 @@ export function MarriageTimingAnalyzer() {
     }
     try {
       setError("");
-      setPartnerChart(
-        calculateChart(
+      setPartnerNote("");
+      pendingPartner.current++;
+      setPartnerSavedId("");
+      setPartnerChart({
+        ...calculateChart(
           partnerForm.name,
           partnerForm.dob,
           partnerForm.tob,
@@ -349,7 +404,8 @@ export function MarriageTimingAnalyzer() {
           partnerForm.lon ?? undefined,
           partnerForm.tz ?? undefined,
         ),
-      );
+        gender: partnerForm.gender || undefined,
+      });
     } catch (e) {
       setError(
         e instanceof Error
@@ -360,9 +416,17 @@ export function MarriageTimingAnalyzer() {
   };
 
   const applyPartnerFromSaved = async (chartId: string) => {
+    const request = ++pendingPartner.current;
+    setPartnerNote("");
     setPartnerSavedId(chartId);
+    setPartnerChart(null);
+    setError("");
+    if (!chartId) return;
     const loaded = await loadSavedChart(chartId);
-    if (loaded) setPartnerChart(loaded);
+    const result = loaded && await resolveCopies(loaded, savedCharts, chartId);
+    if (request !== pendingPartner.current) return;
+    if (result) { setPartnerChart(result.chart); setPartnerNote(result.note); }
+    else setError("Partner chart unavailable. Select another chart.");
   };
 
   useEffect(() => {
@@ -442,7 +506,7 @@ export function MarriageTimingAnalyzer() {
               <div style={{ fontSize:40, color:"#c8a030" }}>✦</div>
             </div>
           ) : result ? (
-            <ScoreRing score={scan?.report?.peakScore ?? score} />
+            <ScoreRing score={score} />
           ) : (
             <div style={{ width:88, height:88, borderRadius:"50%", border:"2px dashed #FFFFFF",
               display:"flex", alignItems:"center", justifyContent:"center" }}>
@@ -454,7 +518,7 @@ export function MarriageTimingAnalyzer() {
             <div className="page-tag" style={{ marginBottom:4 }}>💍 CLASSICAL MARRIAGE TIMING ENGINE</div>
             <div style={{ fontFamily:"Cormorant Garamond,serif", fontSize:20, fontWeight:600,
               color: "#1A1A1A", marginBottom:6 }}>
-              {chart.name}&apos;s Commitment Readiness Analysis
+              {chart.name}&apos;s Timing alignment today
             </div>
             {result && !loading && (
               <div style={{ display:"inline-flex", alignItems:"center", gap:6,
@@ -475,7 +539,7 @@ export function MarriageTimingAnalyzer() {
             <div style={{ display:"flex", gap:10, flexWrap:"wrap" }}>
               <div className="hstat">
                 <div className="hstat-n" style={{ color:scoreColor(score) }}>{score}</div>
-                <div className="hstat-l">SCORE</div>
+                <div className="hstat-l">TODAY / 100</div>
               </div>
               <div className="hstat">
                 <div className="hstat-n" style={{ color:"#22c55e" }}>{active}/8</div>
@@ -486,7 +550,7 @@ export function MarriageTimingAnalyzer() {
                   <div className="hstat-n" style={{ color:scoreColor(Math.round(outlook.ranked[0].index)) }}>
                     {Math.round(outlook.ranked[0].index)}
                   </div>
-                  <div className="hstat-l">MONTH INDEX</div>
+                  <div className="hstat-l">MONTH INDEX / 100</div>
                 </div>
               )}
             </div>
@@ -494,6 +558,10 @@ export function MarriageTimingAnalyzer() {
         </div>
       </div>
 
+      <p style={{ color: "#574d40", fontSize: 14, marginBlock: 12 }}>
+        The score shows how many timing rules align today. The month index compares windows across the scan.
+        Neither predicts a wedding date or measures the probability of marriage.
+      </p>
       {/* ── PARAMS CHIP STRIP ───────────────────────────────── */}
       {params && (
         <div className="summary-strip" style={{ marginBottom:16, fontSize:12, lineHeight:2 }}>
@@ -555,8 +623,7 @@ export function MarriageTimingAnalyzer() {
               value={partnerSavedId}
               onChange={(e) => {
                 const id = e.target.value;
-                if (id) applyPartnerFromSaved(id);
-                else { setPartnerChart(null); setPartnerSavedId(""); }
+                void applyPartnerFromSaved(id);
               }}
               style={{
                 width: "100%",
@@ -571,7 +638,7 @@ export function MarriageTimingAnalyzer() {
               <option value="">— Select saved chart —</option>
               {savedCharts.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.name} · {c.dob}
+                  {chartLabel(c)}
                 </option>
               ))}
             </select>
@@ -602,7 +669,6 @@ export function MarriageTimingAnalyzer() {
             onChange={(e) => {
               const g = e.target.value as "" | "male" | "female";
               setPartnerForm((f) => ({ ...f, gender: g }));
-              if (partnerChart) setPartnerRule({ chart: partnerChart, value: g });
             }}
             style={{ background: "#FAF7F2", border: "1px solid rgba(184,134,11,0.2)", borderRadius: 8, padding: "10px 12px", color: "#1A1A1A", fontSize: 12 }}
           >
@@ -649,13 +715,22 @@ export function MarriageTimingAnalyzer() {
           Calculate partner chart
         </button>
         {partnerChart && <div style={{ marginTop:12 }}>
+          {partnerNote && partnerRule?.chart !== partnerChart && <p>{partnerNote}</p>}
           <label>Partner P6 timing rule{" "}
-            <select value={partnerGender ?? ""} onChange={e => setPartnerRule({ chart:partnerChart, value:e.target.value })}>
+            <select value={partnerGender ?? ""} onChange={e => {
+              rememberP6(partnerSavedId, e.target.value);
+              setPartnerRule({ chart:partnerChart, value:e.target.value });
+            }}>
               <option value="">Unspecified · P6 unavailable</option>
               <option value="male">Male · Venus</option>
               <option value="female">Female · Mars</option>
             </select>
           </label>
+          {partnerNote.startsWith("P6 suggested") && partnerRule?.chart !== partnerChart &&
+            <button type="button" onClick={() => {
+              rememberP6(partnerSavedId, partnerGender ?? "");
+              setPartnerNote("P6 confirmed for this preview.");
+            }}>Confirm</button>}
           <button type="button" onClick={() => { setPartnerChart(null); setPartnerSavedId(""); }}>Clear partner</button>
         </div>}
         {partnerMilan && (
@@ -887,7 +962,7 @@ export function MarriageTimingAnalyzer() {
               {/* Safety Note */}
               <div style={{ padding:"12px 16px", borderRadius:10, background: "#FAF7F2",
                 border: "1px solid rgba(184,134,11,0.2)", fontSize:11, color: "#6B635B", textAlign:"center" }}>
-                ⚠️ No fixed destiny predictions. Classical framework is for timing confidence, not certainty.
+                These windows show when traditional timing rules align.
                 Combine with D1 promise, D9 quality, Ashtakoot compatibility and practical readiness.
               </div>
             </>

@@ -497,6 +497,81 @@ export default function SimpleKundliReportCard({
                 {data.personality.destinyKey}
               </p>
             </div>
+
+            {/* 9th House Bhagya & Ritual Alignment (Transcript #12) */}
+            {data.bhagyaRitual && (
+              <div
+                style={{
+                  marginTop: 16,
+                  padding: "16px 18px",
+                  background: "#FFFFFF",
+                  border: "1px solid rgba(184, 134, 11, 0.25)",
+                  borderLeft: "4px solid #8A6008",
+                  borderRadius: 10,
+                }}
+              >
+                <div
+                  style={{
+                    fontSize: 12,
+                    fontWeight: 800,
+                    color: "#8A6008",
+                    marginBottom: 6,
+                    letterSpacing: "0.4px",
+                  }}
+                >
+                  🪔 नवम भाव भाग्य एवं रिचुअल संतुलन — {data.bhagyaRitual.ninthLordRule.themeTitle}
+                </div>
+                <p
+                  style={{
+                    margin: "0 0 8px 0",
+                    fontSize: 15,
+                    lineHeight: 1.8,
+                    color: "#2A241F",
+                    fontFamily: "Cormorant Garamond, Georgia, serif",
+                    textAlign: "justify",
+                  }}
+                >
+                  {data.bhagyaRitual.ninthLordRule.shastricStoryline}
+                </p>
+                <p
+                  style={{
+                    margin: 0,
+                    fontSize: 13.5,
+                    lineHeight: 1.65,
+                    color: "#15803D",
+                    fontWeight: 600,
+                  }}
+                >
+                  ✦ रिचुअल सूत्र: {data.bhagyaRitual.ninthLordRule.ritualRemedy}
+                </p>
+                {data.bhagyaRitual.eighthNinthLink.hasLink && (
+                  <p
+                    style={{
+                      margin: "8px 0 0 0",
+                      fontSize: 13,
+                      lineHeight: 1.6,
+                      color: "#92400E",
+                    }}
+                  >
+                    <strong>पितृ व विरासत संकेत:</strong> {data.bhagyaRitual.eighthNinthLink.ancestralGuidance}{" "}
+                    {data.bhagyaRitual.eighthNinthLink.amavasyaPractice}
+                  </p>
+                )}
+                {data.bhagyaRitual.planetsInNinth.map((p) => (
+                  <p
+                    key={p.planet}
+                    style={{
+                      margin: "8px 0 0 0",
+                      fontSize: 13,
+                      lineHeight: 1.6,
+                      color: "#4A4238",
+                    }}
+                  >
+                    <strong>{p.ritualTitle}:</strong> {p.ritualAction}
+                  </p>
+                ))}
+              </div>
+            )}
           </article>
         )}
 

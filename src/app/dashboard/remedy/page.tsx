@@ -4,6 +4,7 @@ import { EngineIntro } from "@/components/engine/engine-intro";
 import { engineIntros } from "@/data/engine-intros";
 import { useUserChart } from "@/lib/user-chart";
 import { calculateRemedies, type RemedyCard } from "@/lib/astro-engine/remedy";
+import { analyzeBhagyaRituals } from "@/lib/astro-engine/bhagya-ritual-engine";
 import { REMEDY_CONTRADICTION_RULES } from "@/lib/astro-engine/lalkitab-knowledge";
 import {
   analyzePhase1Remedies,
@@ -35,6 +36,7 @@ const PLANET_EMOJI: Record<string, string> = {
 export default function RemedyPage() {
   const { chart, loading, hasUserChart } = useUserChart();
   const result = useMemo(() => (chart && hasUserChart ? calculateRemedies(chart) : null), [chart, hasUserChart]);
+  const bhagyaRituals = useMemo(() => (chart && hasUserChart ? analyzeBhagyaRituals(chart) : null), [chart, hasUserChart]);
   const [activeTab, setActiveTab] = useState<"all" | "urgent" | "lk" | "phase1" | "pilgrimage">("all");
   const [expanded, setExpanded] = useState<string | null>(null);
 
@@ -180,6 +182,49 @@ export default function RemedyPage() {
         <div style={{ marginBottom: 24 }}>
           <CorePlanetRemediesDossier chart={chart} />
         </div>
+
+        {/* 9th House Ritual Deficit & Bhagya Alignment */}
+        {bhagyaRituals && (
+          <div style={{ background: "#FFFFFF", border: "1px solid rgba(184,134,11,0.28)", borderRadius: 14, padding: "16px 18px", marginBottom: 18, boxShadow: "0 2px 10px rgba(0,0,0,0.02)" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
+              <div style={{ fontSize: 13, fontWeight: 800, color: "#8A6008", letterSpacing: ".4px", textTransform: "uppercase" }}>
+                ✦ 9th House Ritual Deficit &amp; Bhagya Alignment
+              </div>
+              <span style={{ fontSize: 11, fontWeight: 700, padding: "3px 10px", borderRadius: 999, background: "rgba(184,134,11,0.1)", color: "#8A6008" }}>
+                9th Lord {bhagyaRituals.ninthLord} → H{bhagyaRituals.ninthLordHouse} ({bhagyaRituals.ninthHouseSign})
+              </span>
+            </div>
+            <div style={{ fontSize: 13.5, fontWeight: 700, color: "#1A1A1A", marginBottom: 6 }}>
+              {bhagyaRituals.ninthLordRule.themeTitle}
+            </div>
+            <div style={{ fontSize: 12.5, color: "#3D3530", lineHeight: 1.65, marginBottom: 8 }}>
+              <strong>भाग्योदय सूत्र:</strong> {bhagyaRituals.ninthLordRule.bhagyaTrigger}
+            </div>
+            <div style={{ fontSize: 12, color: "#B91C1C", background: "rgba(220,38,38,0.05)", border: "1px solid rgba(220,38,38,0.18)", borderRadius: 8, padding: "8px 10px", marginBottom: 8, lineHeight: 1.6 }}>
+              <strong>सावधानी (Pitfall):</strong> {bhagyaRituals.ninthLordRule.pitfallToAvoid}
+            </div>
+            <div style={{ fontSize: 12.5, color: "#15803D", background: "rgba(21,128,61,0.06)", border: "1px solid rgba(21,128,61,0.2)", borderRadius: 8, padding: "8px 10px", lineHeight: 1.6 }}>
+              <strong>रिचुअल उपाय (Ritual Action):</strong> {bhagyaRituals.ninthLordRule.ritualRemedy}
+            </div>
+            {bhagyaRituals.planetsInNinth.length > 0 && (
+              <div style={{ display: "grid", gap: 8, marginTop: 10 }}>
+                {bhagyaRituals.planetsInNinth.map((p) => (
+                  <div key={p.planet} style={{ padding: "10px 12px", borderRadius: 9, background: "#FAF7F2", border: "1px solid rgba(184,134,11,0.2)" }}>
+                    <div style={{ fontSize: 12.5, fontWeight: 700, color: "#8A6008", marginBottom: 4 }}>
+                      {p.ritualTitle}
+                    </div>
+                    <div style={{ fontSize: 12, color: "#4A4238", lineHeight: 1.55, marginBottom: 4 }}>
+                      {p.deficitSign}
+                    </div>
+                    <div style={{ fontSize: 12, color: "#0F766E", fontWeight: 600, lineHeight: 1.55 }}>
+                      ✓ उपाय: {p.ritualAction}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Summary bar */}
         <div style={{ background: "#FFFFFF", border: "1px solid rgba(184,134,11,0.25)", borderRadius: "8px", padding: "10px 14px", marginBottom: "18px", fontSize: "12px", color: "#8A6008", fontWeight: 600 }}>
