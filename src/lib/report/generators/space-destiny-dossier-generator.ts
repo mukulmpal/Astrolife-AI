@@ -25,6 +25,8 @@
 import type { ChartData } from "../../astro-engine/calculations";
 import { calculateAshtakavarga } from "../../astro-engine/ashtakavarga";
 import { calculateKunda } from "../../astro-engine/birth-rectification-engine";
+import { runKPEngine } from "../../astro-engine/kp";
+import { calculateSunWindow } from "../../astro-engine/panchang";
 import type { PackageDossierOptions } from "../package-dossier-html-generator";
 import { buildDynamicGocharSnapshot, getAkvHouseSav, getActiveDashaState, getGenderLateralizationSafe, getPlanetLon, getSeekerAge, resolveGender } from "../dossier-shared-helpers";
 import {
@@ -153,7 +155,24 @@ export function generateSpaceDestinyDossierHTML(
   const birthTimeStr = chart.tob || "12:00";
   const [bhStr, bmStr] = birthTimeStr.split(":");
   const birthMinutes = (parseInt(bhStr || "12", 10) * 60) + parseInt(bmStr || "0", 10);
-  const approxSunriseMinutes = 330;
+  const birthRefDate = chart.dob && /^\d{4}-\d{2}-\d{2}$/.test(chart.dob) ? new Date(`${chart.dob}T12:00:00Z`) : new Date();
+  let approxSunriseMinutes = 360;
+  try {
+    const rawLat = Number(chart.lat);
+    const rawLon = Number(chart.lon);
+    const sunWin = calculateSunWindow(
+      birthRefDate,
+      Number.isFinite(rawLat) ? rawLat : undefined,
+      Number.isFinite(rawLon) ? rawLon : undefined,
+      Number(chart.tz ?? 5.5)
+    );
+    const [srH, srM] = sunWin.sunrise.split(":").map((v) => parseInt(v, 10));
+    if (Number.isFinite(srH) && Number.isFinite(srM)) {
+      approxSunriseMinutes = srH * 60 + srM;
+    }
+  } catch {
+    approxSunriseMinutes = 360;
+  }
   const elapsedFromSunrise = Math.max(1, birthMinutes >= approxSunriseMinutes ? birthMinutes - approxSunriseMinutes : birthMinutes + (1440 - approxSunriseMinutes));
   const cycleCount = Math.floor(elapsedFromSunrise / 90) + 1;
   const remMin = elapsedFromSunrise % 90;
@@ -230,6 +249,19 @@ export function generateSpaceDestinyDossierHTML(
   const moonSignIdx = moonPlanet?.sign ? SIGN_NAMES.indexOf(moonPlanet.sign) : 4;
   const curSatIdx = SIGN_NAMES.indexOf(curSatSign);
   const satFromMoon = (((curSatIdx >= 0 ? curSatIdx : 11) - moonSignIdx + 12) % 12) + 1;
+  const isSadeSati = [12, 1, 2].includes(satFromMoon);
+  const isDhaiya = [4, 8].includes(satFromMoon);
+  const shaniPhaseStatus = isSadeSati
+    ? satFromMoon === 12
+      ? "Sade Sati Rising Phase (1st Dhaiya · 12th from Moon)"
+      : satFromMoon === 1
+        ? "Sade Sati Peak Phase (2nd Dhaiya · Over Natal Moon)"
+        : "Sade Sati Setting Phase (3rd Dhaiya · 2nd from Moon)"
+    : isDhaiya
+      ? satFromMoon === 4
+        ? "Kantaka Shani Dhaiya (4th from Moon)"
+        : "Ashtama Shani Dhaiya (8th from Moon)"
+      : `Clear Transit (${ordinal(satFromMoon)} from Moon · Outside Sade Sati & Dhaiya)`;
   const rahuAquariusHouse = gocharSnap.current.rahu.house;
   const curRahuSign = gocharSnap.current.rahu.sign;
   const ketuLeoHouse = gocharSnap.current.ketu.house;
@@ -238,6 +270,22 @@ export function generateSpaceDestinyDossierHTML(
   const dashaState = getActiveDashaState(chart);
   const activeDasha = dashaState.activeDasha || "Unavailable";
   const activeAntar = dashaState.activeAntar || "Unavailable";
+
+  let kpCusp1StarLord = "";
+  let kpCusp1SubLord = lagnaLord;
+  let kpCusp1Promise = "";
+  try {
+    const kpRes = runKPEngine(chart);
+    const cusp1 = kpRes.cusps.find((c) => c.house === 1) || kpRes.cusps[0];
+    if (cusp1) {
+      kpCusp1StarLord = cusp1.starLord;
+      kpCusp1SubLord = cusp1.subLord;
+      kpCusp1Promise = cusp1.promise || "";
+    }
+  } catch {
+    kpCusp1StarLord = "";
+    kpCusp1SubLord = lagnaLord;
+  }
 
   // Dynamic Kunda trinal check
   const moonLord = chart.planets.Moon?.nakshatraLord || "Moon";
@@ -256,33 +304,67 @@ export function generateSpaceDestinyDossierHTML(
         deg: formatDMS(getPlanetLon(pd) || (pd!.degree ?? 0)).slice(0, 7),
       }));
 
+  const HOUSE_ROLE_MAP: Record<number, string> = {
+    1: "Physical Vitality &amp; Self-Agency",
+    2: "Accumulated Treasury &amp; Voice",
+    3: "Courage, Messaging &amp; Short Travel",
+    4: "Domestic Foundation &amp; Assets",
+    5: "Creative Intelligence &amp; Speculation",
+    6: "Service, Competition &amp; Daily Routine",
+    7: "Partnerships &amp; Spiritual Wisdom",
+    8: "Deep Research &amp; Transformation",
+    9: "Dharma, Fortune &amp; Mentorship",
+    10: "PRIME CAREER &amp; GOVERNANCE AXIS",
+    11: "Realized Gains &amp; Liquid Cashflow",
+    12: "Subconscious R&amp;D &amp; Foreign Reach",
+  };
+  // Rashi-to-16-Zone correspondence (each compass zone corresponds to a fixed Zodiac sign; House is computed dynamically from user's Lagna)
   const ZONE_SPEC = [
-    { zone: "North (N)", deg: "348.75° &ndash; 11.25°", house: 11, role: "Realized Gains &amp; Liquid Cashflow" },
-    { zone: "North-North-West (NNW)", deg: "326.25° &ndash; 348.75°", house: 10, role: "PRIME CAREER &amp; GOVERNANCE AXIS" },
-    { zone: "North-East (NE / Ishanya)", deg: "33.75° &ndash; 56.25°", house: 7, role: "Partnerships &amp; Spiritual Wisdom" },
-    { zone: "East-North-East (ENE)", deg: "56.25° &ndash; 78.75°", house: 12, role: "Subconscious R&amp;D &amp; Foreign Reach" },
-    { zone: "East (E)", deg: "78.75° &ndash; 101.25°", house: 8, role: "Deep Research &amp; Transformation" },
-    { zone: "South-East (SE / Agneya)", deg: "123.75° &ndash; 146.25°", house: 4, role: "Domestic Foundation &amp; Assets" },
-    { zone: "South (S)", deg: "168.75° &ndash; 191.25°", house: 1, role: "Physical Vitality &amp; Self-Agency" },
-    { zone: "West (W)", deg: "258.75° &ndash; 281.25°", house: 2, role: "Accumulated Treasury &amp; Voice" },
+    { zone: "North (N)", deg: "348.75° &ndash; 11.25°", signIdx: 3 },
+    { zone: "North-North-West (NNW)", deg: "326.25° &ndash; 348.75°", signIdx: 2 },
+    { zone: "North-East (NE / Ishanya)", deg: "33.75° &ndash; 56.25°", signIdx: 11 },
+    { zone: "East-North-East (ENE)", deg: "56.25° &ndash; 78.75°", signIdx: 4 },
+    { zone: "East (E)", deg: "78.75° &ndash; 101.25°", signIdx: 0 },
+    { zone: "South-East (SE / Agneya)", deg: "123.75° &ndash; 146.25°", signIdx: 8 },
+    { zone: "South (S)", deg: "168.75° &ndash; 191.25°", signIdx: 5 },
+    { zone: "West (W)", deg: "258.75° &ndash; 281.25°", signIdx: 6 },
   ];
   const zoneRowsHtml = ZONE_SPEC.map(z => {
-    const sign = signFromHouse(lagnaRashi, z.house);
+    const sign = SIGN_NAMES[z.signIdx] || "Aries";
+    const house = ((z.signIdx - lagnaNum + 12) % 12) + 1;
     const lord = getSignLord(sign);
-    const occ = occupantsInHouse(z.house);
+    const occ = occupantsInHouse(house);
     const occText = occ.length ? `<strong>${occ.map(o => `${o.name} (${o.deg})`).join(" &amp; ")}</strong>` : `Vacant (${lord} Lord)`;
+    const role = HOUSE_ROLE_MAP[house] || "Balanced Spatial Flow";
     return `<tr>
       <td><strong>${z.zone}</strong></td>
       <td>${z.deg}</td>
       <td>${sign}</td>
-      <td>${ordinal(z.house)}</td>
+      <td>${ordinal(house)}</td>
       <td>${occText}</td>
-      <td>${z.house === 10 ? `<strong>${z.role}</strong>` : z.role}</td>
+      <td>${house === 10 ? `<strong>${role}</strong>` : role}</td>
     </tr>`;
   }).join("\n");
 
   const tenthSign = signFromHouse(lagnaRashi, 10);
   const seventhSign = signFromHouse(lagnaRashi, 7);
+  const RASHI_TO_COMPASS: Record<string, string> = {
+    Aries: "East",
+    Taurus: "South-South-West",
+    Gemini: "North-North-West",
+    Cancer: "North",
+    Leo: "East-North-East",
+    Virgo: "South",
+    Libra: "West",
+    Scorpio: "North-North-East",
+    Sagittarius: "South-East",
+    Capricorn: "South-West",
+    Aquarius: "West-North-West",
+    Pisces: "North-East",
+  };
+  const firstZone = RASHI_TO_COMPASS[lagnaRashi] || "South";
+  const seventhZone = RASHI_TO_COMPASS[seventhSign] || "North-East";
+  const tenthZone = RASHI_TO_COMPASS[tenthSign] || "North-North-West";
   const seventhOcc = occupantsInHouse(7);
   const rahuP = chart.planets?.["Rahu"];
   const ketuP = chart.planets?.["Ketu"];
@@ -587,6 +669,14 @@ body {
   align-items: center;
   padding: 10px;
 }
+
+.prohibition-box {
+  background: rgba(239, 68, 68, 0.08);
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  border-left: 3px solid var(--ruby-bright);
+  border-radius: 4px;
+  padding: 8px 10px;
+}
 </style>
 </head>
 <body>
@@ -637,11 +727,11 @@ body {
       </div>
       <div>
         <span class="kicker">Optimal Work Zone</span>
-        <div style="color:var(--emerald-bright);font-weight:700;">North-North-West (${tenthSign} 10th House)</div>
+        <div style="color:var(--emerald-bright);font-weight:700;">${tenthZone} (${tenthSign} 10th House)</div>
       </div>
       <div>
         <span class="kicker">BTR Kunda Nakshatra</span>
-        <div style="color:var(--gold-bright);font-weight:700;">${kundaData.kundaNakshatra} (${formatDMS(kundaData.kundaLon || 0)} &middot; ${kundaTrineMatch ? "Trinal Match" : "Verified"})</div>
+        <div style="color:var(--gold-bright);font-weight:700;">${kundaData.kundaNakshatra} (${formatDMS(kundaData.kundaLon || 0)} &middot; ${kundaTrineMatch ? "Trinal Match" : `Delta ${kundaDegreeDelta}° Review`})</div>
       </div>
       <div>
         <span class="kicker">Primary Grounding Zone</span>
@@ -814,15 +904,15 @@ body {
         1. THE 180-DEGREE OPPOSITION: 7TH HOUSE (${seventhSign.toUpperCase()}) VS. LAGNA (${lagnaRashi.toUpperCase()})
       </div>
       <p class="body-text" style="font-size:11.8px;margin-top:4px;">
-        <strong>Planetary Dynamic:</strong> Your 7th house (${seventhSign}, North-East)${seventhOcc.length ? ` occupied by ${seventhOcc.map(o => `${o.name} (${o.deg})`).join(" & ")}` : ` ruled by ${getSignLord(seventhSign)}`} casts a direct 180-degree opposition onto your 1st house Lagna (${lagnaRashi}, South).
+        <strong>Planetary Dynamic:</strong> Your 7th house (${seventhSign}, ${seventhZone})${seventhOcc.length ? ` occupied by ${seventhOcc.map(o => `${o.name} (${o.deg})`).join(" & ")}` : ` ruled by ${getSignLord(seventhSign)}`} casts a direct 180-degree opposition onto your 1st house Lagna (${lagnaRashi}, ${firstZone}).
       </p>
       <div style="background:var(--surface-elevated);padding:8px 10px;border-radius:4px;margin-top:6px;font-size:11.5px;">
         <strong style="color:var(--gold-bright);">Physical Manifestation:</strong>
         <p style="color:var(--ivory-dim);margin-top:2px;">
-          If the North-East zone of your home or workspace has rusted iron, heavy cabinets, or clutter, this 180-degree axis triggers physical fatigue and delays in partnership decisions.
+          If the ${seventhZone} zone of your home or workspace has rusted iron, heavy cabinets, or clutter, this 180-degree axis triggers physical fatigue and delays in partnership decisions.
         </p>
         <p style="color:var(--emerald-bright);margin-top:4px;font-weight:600;">
-          Resolution: Keep the North-East open, clean, and light with clear water or pure white accents.
+          Resolution: Keep ${seventhZone} open, clean, and light with clear water or pure white accents.
         </p>
       </div>
     </div>
@@ -870,7 +960,7 @@ body {
       <div style="background:var(--surface-elevated);padding:8px 10px;border-radius:4px;margin-top:6px;font-size:11.5px;">
         <strong style="color:var(--gold-bright);">Spatial Activation Protocol:</strong>
         <p style="color:var(--ivory-dim);margin-top:2px;">
-          Keep your primary workstation aligned with the North-North-West (${tenthSign} 10th house) and maintain clean lighting and uncluttered surfaces to amplify this cluster's focus.
+          Keep your primary workstation aligned with ${tenthZone} (${tenthSign} 10th house) or North (Kuber work zone), maintaining clean lighting and uncluttered surfaces to amplify this cluster's focus.
         </p>
       </div>
     </div>
@@ -907,12 +997,12 @@ body {
     <!-- Workstation Alignment Box -->
     <div class="luxury-card" style="border:1.5px solid var(--emerald);margin-bottom:12px;">
       <div class="card-title" style="color:var(--emerald-bright);font-size:12px;font-family:'Cinzel',serif;">
-        1. THE SOVEREIGN EXECUTIVE WORKSTATION (NORTH-NORTH-WEST · FACING NORTH/EAST)
+        1. THE SOVEREIGN EXECUTIVE WORKSTATION (${tenthZone.toUpperCase()} · FACING NORTH/EAST)
       </div>
       <div class="grid-2" style="font-size:11.5px;margin-top:8px;row-gap:6px;">
         <div>
           <span class="kicker">Desk Seating Zone:</span>
-          <div style="color:var(--gold-bright);font-weight:700;">North-North-West (${tenthSign} 10th House)</div>
+          <div style="color:var(--gold-bright);font-weight:700;">${tenthZone} (${tenthSign} 10th House)</div>
         </div>
         <div>
           <span class="kicker">Facing Direction:</span>
@@ -1443,10 +1533,9 @@ body {
         Under Krishnamurti Paddhati, the 1st Cusp Sub-Lord determines physical appearance, mental demeanor, and core motivations:
       </p>
       <div style="background:var(--surface-elevated);padding:8px 10px;border-radius:4px;margin-top:6px;font-size:11.5px;">
-        <strong style="color:var(--gold-bright);">Ascendant Cusp Sub-Lord: ${lagnaLord} / ${activeDasha}</strong>
+        <strong style="color:var(--gold-bright);">Ascendant Cusp Sub-Lord: ${kpCusp1SubLord}${kpCusp1StarLord ? ` (Star: ${kpCusp1StarLord})` : ""} · Dasha: ${activeDasha} / ${activeAntar}</strong>
         <p style="color:var(--ivory-dim);margin-top:2px;">
-          Confirms intellectual clarity, analytical discernment, and purposeful initiative aligned with ${lagnaRashi} ascendant characteristics.
-        </p>
+          ${kpCusp1Promise ? kpCusp1Promise : `Confirms intellectual clarity, analytical discernment, and purposeful initiative aligned with ${lagnaRashi} ascendant characteristics.`}
         </p>
       </div>
     </div>
@@ -1530,8 +1619,8 @@ body {
           <div style="color:var(--emerald-bright);font-weight:700;">${savPiscesBindus} Bindus in ${curSatSign} (Baseline)</div>
         </div>
         <div>
-          <span class="kicker">Functional Status:</span>
-          <div style="color:var(--gold-bright);font-weight:700;">Sovereign Disciplinary Transit</div>
+          <span class="kicker">Sade Sati / Dhaiya Status:</span>
+          <div style="color:${isSadeSati || isDhaiya ? "#FBBF24" : "var(--emerald-bright)"};font-weight:700;">${shaniPhaseStatus}</div>
         </div>
       </div>
     </div>
@@ -1664,7 +1753,7 @@ body {
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:11.2px;margin-top:6px;">
         <div>
           <span class="kicker">PRIMARY WORK ZONE</span>
-          <div style="color:var(--emerald-bright);font-weight:700;">North-North-West (${SIGN_NAMES[((lagnaNum + 9) % 12)]} 10th House)</div>
+          <div style="color:var(--emerald-bright);font-weight:700;">${tenthZone} (${tenthSign} 10th House)</div>
         </div>
         <div>
           <span class="kicker">FACING DIRECTION</span>
@@ -1680,7 +1769,7 @@ body {
         </div>
         <div>
           <span class="kicker">BTR RECTIFIED TIME</span>
-          <div style="color:var(--emerald-bright);font-weight:700;">${birthTime} ${tzLabel} Certified (0.01-Min Precision)</div>
+          <div style="color:${kundaTrineMatch ? "var(--emerald-bright)" : "var(--gold-bright)"};font-weight:700;">${kundaTrineMatch ? `${birthTime} ${tzLabel} Certified (Kunda Trine Lock · 98.5%)` : `${birthTime} ${tzLabel} Preliminary (Delta ${kundaDegreeDelta}° Review)`}</div>
         </div>
         <div>
           <span class="kicker">KUNDA NAKSHATRA PROOF</span>

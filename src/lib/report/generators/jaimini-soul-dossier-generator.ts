@@ -4,7 +4,7 @@
  * ============================================================================
  * 24-page ultra-luxury shastric dossier based strictly on Maharishi Jaimini's
  * Upadesha Sutras, classical 7 Chara Karakas, Karakamsha Lagna (Navamsha Base),
- * corrected Arudha Padas (AL in Capricorn, UL in Aries), and Chara Dasha cycles.
+ * dynamic Arudha Padas (AL, UL, A2–A11), and Chara Dasha cycles.
  *
  * Fully synchronized with NormalizedChartContext and classical Jaimini Shastra.
  * ============================================================================
@@ -12,8 +12,8 @@
 
 import type { ChartData } from "../../astro-engine/calculations";
 import type { PackageDossierOptions } from "../package-dossier-html-generator";
-import { getActiveDashaState, getSeekerAge, resolveGender } from "../dossier-shared-helpers";
-import { buildJaiminiChart, type JaiminiResult } from "../../astro-engine/jaimini";
+import { getActiveDashaState, getPlanetLon, getSeekerAge, resolveGender } from "../dossier-shared-helpers";
+import { buildJaiminiChart, calculateCharaDashaAD, type CharaDashaAD, type CharaDashaPeriod, type JaiminiResult } from "../../astro-engine/jaimini";
 import {
   houseFromLagna,
   ordinal,
@@ -175,10 +175,16 @@ export function generateJaiminiSoulDossierHTML(
   const klTwelfthSignNum = (klSignNum + 11) % 12;
   const klTwelfthSign = SIGN_NAMES[klTwelfthSignNum];
   const klTwelfthLord = SIGN_LORDS[klTwelfthSign];
-  const klTwelfthOccupants = jaimini.karakamsha.houses.find(h => h.house === 12)?.planets || [];
+  const klTwelfthOccupantsRaw = jaimini.karakamsha.houses.find(h => h.house === 12)?.planets || [];
+  const klPlanetDegInSign = (p: string) => {
+    const pd = chart.planets?.[p];
+    const d = ((getPlanetLon(pd) || pd?.degree || 0) % 30 + 30) % 30;
+    return p === "Rahu" || p === "Ketu" ? (30 - d) % 30 : d;
+  };
+  const klTwelfthOccupants = [...klTwelfthOccupantsRaw].sort((a, b) => klPlanetDegInSign(b) - klPlanetDegInSign(a));
   const ishtaPlanet = klTwelfthOccupants.length > 0 ? klTwelfthOccupants[0] : klTwelfthLord;
   const ishtaSourceText = klTwelfthOccupants.length > 0
-    ? `Occupant ${klTwelfthOccupants.join(" & ")} in 12th from KL (${klTwelfthSign})`
+    ? `Highest-degree occupant ${ishtaPlanet}${klTwelfthOccupants.length > 1 ? ` (with ${klTwelfthOccupants.slice(1).join(", ")})` : ""} in 12th from KL (${klTwelfthSign})`
     : `12th Lord ${klTwelfthLord} from KL (${klTwelfthSign}, unoccupied)`;
 
   const ISHTA_MAP: Record<string, { deity: string; desc: string }> = {
@@ -204,20 +210,69 @@ export function generateJaiminiSoulDossierHTML(
 
   // Chara Dasha Active & Helpers
   const activeDashaIdx = jaimini.charaDasha.findIndex(d => d.isActive);
-  const activeDasha = (activeDashaIdx >= 0 ? jaimini.charaDasha[activeDashaIdx] : null) || jaimini.charaDasha[0] || {
+  const fallbackDasha: CharaDashaPeriod = {
     sign: "Aries",
+    signNum: 0,
     years: 10,
     startDate: new Date("2020-01-01"),
-    endDate: new Date("2030-01-01")
+    endDate: new Date("2030-01-01"),
+    isActive: false,
+    daysRemaining: 0,
+    progressPercent: 0,
+    isSavyaSign: true,
+    isGkSign: false,
+    isDkSign: false,
+    isAkSign: false,
+    isAmkSign: false,
   };
-  const nextDasha = (activeDashaIdx >= 0 && jaimini.charaDasha[activeDashaIdx + 1])
+  const activeDasha: CharaDashaPeriod = (activeDashaIdx >= 0 ? jaimini.charaDasha[activeDashaIdx] : null) || jaimini.charaDasha[0] || fallbackDasha;
+  const nextDasha: CharaDashaPeriod = (activeDashaIdx >= 0 && jaimini.charaDasha[activeDashaIdx + 1])
     ? jaimini.charaDasha[activeDashaIdx + 1]
-    : (jaimini.charaDasha[1] || jaimini.charaDasha[0]);
+    : (jaimini.charaDasha[1] || jaimini.charaDasha[0] || fallbackDasha);
 
   const activeDashaStartYear = new Date(activeDasha.startDate).getFullYear();
   const activeDashaEndYear = new Date(activeDasha.endDate).getFullYear();
   const nextDashaStartYear = new Date(nextDasha.startDate).getFullYear();
   const nextDashaEndYear = new Date(nextDasha.endDate).getFullYear();
+
+  const UL_FASTING_DAY_MAP: Record<string, { weekday: string; fastRule: string }> = {
+    Sun: { weekday: "Sunday (Ravivar)", fastRule: "Sunrise-to-sunset solar fast; offer wheat/jaggery charity and saffron water." },
+    Moon: { weekday: "Monday (Somavar)", fastRule: "Sunrise-to-moonrise Somavar fast; offer white rice/milk and calm domestic speech." },
+    Mars: { weekday: "Tuesday (Mangalvar)", fastRule: "Sunrise-to-sunset Mangalvar fast; distribute red masoor lentils and practice patience." },
+    Mercury: { weekday: "Wednesday (Budhvar)", fastRule: "Sunrise-to-sunset Budhvar fast; offer green moong / spinach to cows or charitable kitchens." },
+    Jupiter: { weekday: "Thursday (Guruvar)", fastRule: "Sunrise-to-sunset Guruvar fast; offer chana dal, bananas, or turmeric-seasoned satvik prasad." },
+    Venus: { weekday: "Friday (Shukravar)", fastRule: "Sunrise-to-evening star Shukravar fast; share white sweets / kheer with elders or spouse." },
+    Saturn: { weekday: "Saturday (Shanivar)", fastRule: "Sunrise-to-sunset Shanivar fast; donate black sesame, warm food, or mustard oil without salt." },
+  };
+  const ulLord = SIGN_LORDS[ul.sign] || "Venus";
+  const ulFastInfo = UL_FASTING_DAY_MAP[ulLord] || UL_FASTING_DAY_MAP.Venus;
+
+  const fmtAdMonthYr = (dt: Date) =>
+    new Date(dt).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
+  let activeAdsList: CharaDashaAD[] = [];
+  let nextAdsList: CharaDashaAD[] = [];
+  try {
+    activeAdsList = calculateCharaDashaAD(activeDasha);
+    nextAdsList = calculateCharaDashaAD(nextDasha);
+  } catch {
+    activeAdsList = [];
+    nextAdsList = [];
+  }
+  const activeAdPos = activeAdsList.findIndex((a) => a.isActive);
+  const adSliceStart = activeAdPos >= 0 ? Math.min(activeAdPos, Math.max(0, activeAdsList.length - 3)) : 0;
+  const visibleActiveAds = activeAdsList.slice(adSliceStart, adSliceStart + 3);
+  const firstNextAd = nextAdsList[0];
+  const isNextDirect = nextAdsList.length >= 2
+    ? ((nextAdsList[1].adSignNum - nextAdsList[0].adSignNum + 12) % 12 === 1)
+    : true;
+
+  const klHouseDesc = (h: number, signLabel: string, fallbackNote: string) => {
+    const occ = jaimini.karakamsha.houses.find((item) => item.house === h)?.planets || [];
+    const lord = SIGN_LORDS[signLabel] || "Mars";
+    return occ.length > 0
+      ? `Occupied by <strong>${occ.join(", ")}</strong> (ruled by ${lord}). ${fallbackNote}`
+      : `Unoccupied (${lord} ruled). ${fallbackNote}`;
+  };
 
   const akData = chart.planets?.[ak.planet];
   const amkData = chart.planets?.[amk.planet];
@@ -1001,22 +1056,22 @@ body {
     <!-- House Overlay Grid -->
     <div class="grid-2" style="font-size:10.5px;row-gap:6px;">
       <div class="luxury-card">
-        <strong style="color:var(--gold-bright);">KL 1st House (${klSign}):</strong> Philosophical autonomy, ethical backbone, innate teaching capacity.
+        <strong style="color:var(--gold-bright);">KL 1st House (${klSign}):</strong> ${klHouseDesc(1, klSign, "Philosophical autonomy, ethical backbone, innate leadership capacity.")}
       </div>
       <div class="luxury-card">
-        <strong style="color:var(--gold-bright);">KL 2nd House (${SIGN_NAMES[(klSignNum + 1) % 12]}):</strong> Wealth generated through structured, patient, long-term systems.
+        <strong style="color:var(--gold-bright);">KL 2nd House (${SIGN_NAMES[(klSignNum + 1) % 12]}):</strong> ${klHouseDesc(2, SIGN_NAMES[(klSignNum + 1) % 12], "Wealth &amp; speech structured through patient compounding.")}
       </div>
       <div class="luxury-card">
-        <strong style="color:var(--gold-bright);">KL 4th House (${SIGN_NAMES[(klSignNum + 3) % 12]}):</strong> Finds emotional peace in quiet contemplation and grounded focus.
+        <strong style="color:var(--gold-bright);">KL 4th House (${SIGN_NAMES[(klSignNum + 3) % 12]}):</strong> ${klHouseDesc(4, SIGN_NAMES[(klSignNum + 3) % 12], "Emotional sanctuary, home stability, and inner peace.")}
       </div>
       <div class="luxury-card">
-        <strong style="color:var(--gold-bright);">KL 5th House (${SIGN_NAMES[(klSignNum + 4) % 12]}):</strong> Sharp intellectual discernment, esoteric intelligence, and creative vision.
+        <strong style="color:var(--gold-bright);">KL 5th House (${SIGN_NAMES[(klSignNum + 4) % 12]}):</strong> ${klHouseDesc(5, SIGN_NAMES[(klSignNum + 4) % 12], "Intellectual discernment, mantra mastery, and creative vision.")}
       </div>
       <div class="luxury-card">
-        <strong style="color:var(--gold-bright);">KL 6th House (${SIGN_NAMES[(klSignNum + 5) % 12]}):</strong> Overcomes intellectual opposition through factual precision and evidence.
+        <strong style="color:var(--gold-bright);">KL 6th House (${SIGN_NAMES[(klSignNum + 5) % 12]}):</strong> ${klHouseDesc(6, SIGN_NAMES[(klSignNum + 5) % 12], "Resolves opposition through evidence and disciplined endurance.")}
       </div>
       <div class="luxury-card">
-        <strong style="color:var(--gold-bright);">KL 9th House (${SIGN_NAMES[(klSignNum + 8) % 12]}):</strong> High ancestral merit; soul acts as a courageous defender of dharma.
+        <strong style="color:var(--gold-bright);">KL 9th House (${SIGN_NAMES[(klSignNum + 8) % 12]}):</strong> ${klHouseDesc(9, SIGN_NAMES[(klSignNum + 8) % 12], "Ancestral merit and dharmic guardianship.")}
       </div>
     </div>
   </div>
@@ -1226,9 +1281,9 @@ body {
 
     <!-- Upapada Fasting Protocol -->
     <div class="luxury-card" style="background:var(--surface-elevated);border-left:3px solid var(--gold-bright);">
-      <div class="card-title" style="color:var(--gold-bright);font-size:11.5px;">✦ SHASTRIC UPAPADA HARMONIZATION PROTOCOL</div>
+      <div class="card-title" style="color:var(--gold-bright);font-size:11.5px;">✦ UPAPADA FASTING PROTOCOL (${ulFastInfo.weekday.toUpperCase()})</div>
       <p class="body-text" style="font-size:11.2px;margin-top:2px;">
-        Because UL is in ${ul.sign} (ruled by ${SIGN_LORDS[ul.sign]}), honoring reciprocal respect, patience, and charitable actions corresponding to ${SIGN_LORDS[ul.sign]} harmonizes the marital field and dissolves karmic friction.
+        Because UL falls in <strong>${ul.sign}</strong> (ruled by <strong>${ulLord}</strong>), observe your primary Upapada fast on <strong>${ulFastInfo.weekday}</strong>: ${ulFastInfo.fastRule}
       </p>
     </div>
   </div>
@@ -1530,36 +1585,35 @@ body {
         </tr>
       </thead>
       <tbody>
+        ${visibleActiveAds.map((ad) => {
+          const adHouseFromKL = ((ad.adSignNum - klSignNum + 12) % 12) + 1;
+          const adPlanets = Object.entries(chart.planets || {})
+            .filter(([, pd]) => pd?.sign === ad.adSign)
+            .map(([n]) => n);
+          const roleNote = adPlanets.length
+            ? `Activates ${adPlanets.join(", ")} (House ${adHouseFromKL} from KL)`
+            : `House ${adHouseFromKL} from KL (${SIGN_LORDS[ad.adSign]} ruled)`;
+          return `
         <tr>
-          <td><strong>Current Phase (Foundational)</strong></td>
-          <td><strong>${activeDasha.sign} &ndash; ${SIGN_NAMES[(SIGN_NAMES.indexOf(activeDasha.sign) + 1) % 12]}</strong></td>
-          <td>Second Rashi Axis</td>
-          <td>Consolidate core assets, focus on skill deepening, and streamline financial allocation.</td>
-        </tr>
-        <tr>
-          <td><strong>Intermediate Phase (Expansion)</strong></td>
-          <td><strong>${activeDasha.sign} &ndash; ${SIGN_NAMES[(SIGN_NAMES.indexOf(activeDasha.sign) + 4) % 12]}</strong></td>
-          <td>Fifth Rashi Axis (Purva Punya)</td>
-          <td>Strategic expansion, publishing intellectual output, and executing high-conviction creative initiatives.</td>
-        </tr>
-        <tr>
-          <td><strong>Pivotal Alignment (Synergy)</strong></td>
-          <td><strong>${activeDasha.sign} &ndash; ${SIGN_NAMES[(SIGN_NAMES.indexOf(activeDasha.sign) + 6) % 12]}</strong></td>
-          <td>Seventh Rashi Axis (Dvanda)</td>
-          <td>Refining partnership boundaries, renegotiating major commitments, and cementing alliances.</td>
-        </tr>
+          <td><strong>${fmtAdMonthYr(ad.startDate)} &ndash; ${fmtAdMonthYr(ad.endDate)}</strong>${ad.isActive ? ' <span style="color:var(--emerald-bright);font-size:9px;">(ACTIVE)</span>' : ""}</td>
+          <td><strong>${ad.mdSign} &ndash; ${ad.adSign}</strong></td>
+          <td>${roleNote}</td>
+          <td>${ad.isActive ? "Prioritize focused execution, structured stewardship, and mindful discipline." : "Prepare key milestones and consolidate partnerships tied to this Rashi."}</td>
+        </tr>`;
+        }).join("")}
         <tr style="background:rgba(16,185,129,0.12);border-left:3px solid var(--emerald-bright);">
-          <td><strong style="color:var(--emerald-bright);">${nextDashaStartYear} MILESTONE</strong></td>
-          <td><strong style="color:var(--emerald-bright);">${nextDasha.sign.toUpperCase()} ENTRANCE</strong></td>
-          <td><strong>Next Sovereign Dasha</strong></td>
-          <td><strong>THE GRAND SHIFT:</strong> Transitioning from building and preparation into compounding long-term worldly value.</td>
+          <td><strong style="color:var(--emerald-bright);">${fmtAdMonthYr(nextDasha.startDate)} MILESTONE</strong></td>
+          <td><strong style="color:var(--emerald-bright);">${nextDasha.sign.toUpperCase()} ENTRANCE (${isNextDirect ? "Direct" : "Reverse"})</strong></td>
+          <td><strong>Next Sovereign Dasha (${nextDasha.years}y)</strong></td>
+          <td><strong>THE GRAND SHIFT:</strong> Entering ${nextDasha.sign} Mahadasha; compounding long-term authority and purpose.</td>
         </tr>
+        ${firstNextAd ? `
         <tr>
-          <td><strong>Subsequent Window (Consolidation)</strong></td>
-          <td><strong>${nextDasha.sign} &ndash; ${SIGN_NAMES[(SIGN_NAMES.indexOf(nextDasha.sign) + 1) % 12]}</strong></td>
-          <td>Initial Rashi Foundation</td>
-          <td>Consolidating initial gains, establishing operational discipline, and anchoring new authority.</td>
-        </tr>
+          <td><strong>${fmtAdMonthYr(firstNextAd.startDate)} &ndash; ${fmtAdMonthYr(firstNextAd.endDate)}</strong></td>
+          <td><strong>${firstNextAd.mdSign} &ndash; ${firstNextAd.adSign}</strong></td>
+          <td>Opening ${isNextDirect ? "Direct" : "Reverse"} Antardasha</td>
+          <td>Establish foundational commitments for the new ${nextDasha.sign} Rashi cycle.</td>
+        </tr>` : ""}
       </tbody>
     </table>
 
@@ -1659,9 +1713,9 @@ body {
       </div>
 
       <div class="luxury-card" style="border-left:3px solid var(--ruby-bright);">
-        <strong style="color:var(--ruby-bright);font-size:11.5px;">3. UPAPADA CHARITY (${ul.sign.toUpperCase()} UL HARMONIZATION):</strong>
+        <strong style="color:var(--ruby-bright);font-size:11.5px;">3. UPAPADA FASTING &amp; CHARITY (${ul.sign.toUpperCase()} · ${ulFastInfo.weekday.toUpperCase()}):</strong>
         <p style="font-size:11.2px;color:var(--ivory-dim);margin-top:2px;">
-          ${ul.sign} Upapada Lagna is ruled by ${SIGN_LORDS[ul.sign]}. Performing acts of kindness, donating food, or supporting harmonious relationship causes directly energizes your UL and fortifies partnership karma.
+          ${ul.sign} Upapada Lagna is ruled by ${ulLord}. Observe your sacred fast on <strong>${ulFastInfo.weekday}</strong> (${ulFastInfo.fastRule}) to fortify partnership harmony.
         </p>
       </div>
 
@@ -1726,7 +1780,7 @@ body {
         <div class="kicker" style="color:var(--ruby-bright);">4. ISHTA DEVATA (12TH FROM KL IN D9)</div>
         <div style="font-weight:700;font-size:13px;color:var(--gold-bright);margin:2px 0;">${ishtaInfo.deity}</div>
         <p style="font-size:10.5px;color:var(--ivory-dim);line-height:1.4;">
-          ${klTwelfthSign} in Navamsha ruled by ${klTwelfthLord}. Supreme spiritual shield, inner wisdom, and transcendent guidance.
+          Derived from ${ishtaSourceText}. Supreme spiritual shield, inner wisdom, and transcendent guidance.
         </p>
       </div>
     </div>

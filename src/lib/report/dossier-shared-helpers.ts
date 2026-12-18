@@ -11,7 +11,7 @@
  */
 
 import type { ChartData, DashaEntry, PlanetData, VedicPlanet } from "../astro-engine/calculations";
-import { buildAntarDasha, computePlanets, getJD, getMahadashaFullStart } from "../astro-engine/calculations";
+import { buildAntarDasha, computePlanets, getJD, getMahadashaFullStart, NAK } from "../astro-engine/calculations";
 import { resolveActiveDashaPeriods } from "../astro-engine/dasha";
 import {
   getGenderLateralization,
@@ -1758,6 +1758,113 @@ const TARA_INDEX_TABLE: Record<number, { name: string; nature: "benefic" | "male
 export function getNavtaraFromNakIdx(birthNakIdx: number, targetNakIdx: number): NavtaraBadgeInfo {
   const num = (((targetNakIdx - birthNakIdx) % 9) + 9) % 9 + 1;
   return { num, ...TARA_INDEX_TABLE[num] };
+}
+
+export function resolveNakshatraIndexSafe(nakName?: string, lon?: number): number {
+  if (typeof lon === "number" && Number.isFinite(lon)) {
+    return Math.floor((((lon % 360) + 360) % 360) / (360 / 27)) % 27;
+  }
+  if (nakName) {
+    const clean = nakName.toLowerCase().trim();
+    const idx = NAK.findIndex((n) => n.toLowerCase() === clean);
+    if (idx >= 0) return idx;
+  }
+  return 0;
+}
+
+export function getPlanetNavtaraSafe(
+  chart: ChartData,
+  planetName: string,
+  birthNakIdx: number
+): NavtaraBadgeInfo & { isFriction: boolean } {
+  const pd = chart.planets?.[planetName];
+  const lon = getPlanetLon(pd);
+  const targetIdx = resolveNakshatraIndexSafe(pd?.nakshatra, lon > 0 || pd?.lon === 0 ? lon : undefined);
+  const info = getNavtaraFromNakIdx(birthNakIdx, targetIdx);
+  return { ...info, isFriction: [3, 5, 7].includes(info.num) };
+}
+
+const LUNAR_EPHEMERIS_CACHE = new Map<string, ReturnType<typeof computePlanets>>();
+
+export function computeDynamicLunarActionDates(params: {
+  year: number;
+  monthZeroIdx: number;
+  lagnaNum: number;
+  moonSignNum: number;
+  birthNakIdx: number;
+  tz?: number;
+}): { daysText: string; cautionDaysText: string; taraSummary: string } {
+  const { year, monthZeroIdx, lagnaNum, moonSignNum, birthNakIdx, tz = 5.5 } = params;
+  try {
+    const daysInMonth = new Date(year, monthZeroIdx + 1, 0).getDate();
+    const candidates: Array<{ day: number; rank: number; tara: string }> = [];
+    const fallback: Array<{ day: number; rank: number; tara: string }> = [];
+    const cautionDates: number[] = [];
+    const GOOD_TARA_RANK: Record<number, number> = { 9: 5, 2: 4, 6: 3, 4: 2, 8: 1 };
+
+    for (let day = 1; day <= daysInMonth; day++) {
+      const ds = `${year}-${String(monthZeroIdx + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+      const key = `${ds}|${tz}`;
+      let tp = LUNAR_EPHEMERIS_CACHE.get(key);
+      if (!tp) {
+        tp = computePlanets(getJD(ds, "12:00", tz));
+        if (LUNAR_EPHEMERIS_CACHE.size > 600) LUNAR_EPHEMERIS_CACHE.clear();
+        LUNAR_EPHEMERIS_CACHE.set(key, tp);
+      }
+
+      const mLon = (((tp.Moon % 360) + 360) % 360);
+      const mNakIdx = Math.floor(mLon / (360 / 27)) % 27;
+      const nav = getNavtaraFromNakIdx(birthNakIdx, mNakIdx);
+      const mSign = Math.floor(mLon / 30);
+      const chandraHouse = ((mSign - moonSignNum + 12) % 12) + 1;
+      if (chandraHouse === 8) {
+        cautionDates.push(day);
+        continue;
+      }
+      const rank = GOOD_TARA_RANK[nav.num];
+      if (!rank) continue;
+      const lagnaHouse = ((mSign - lagnaNum + 12) % 12) + 1;
+      if (![6, 8, 12].includes(chandraHouse) && ![6, 8, 12].includes(lagnaHouse)) {
+        candidates.push({ day, rank, tara: nav.name });
+      } else if (![6, 8, 12].includes(chandraHouse)) {
+        fallback.push({ day, rank, tara: nav.name });
+      }
+    }
+
+    const pool = candidates.length >= 4 ? candidates : [...candidates, ...fallback];
+    const picked: Array<{ day: number; tara: string }> = [];
+    const usedWeeks = new Set<number>();
+    for (const c of [...pool].sort((a, b) => b.rank - a.rank || a.day - b.day)) {
+      const wk = Math.floor((c.day - 1) / 7);
+      if (!usedWeeks.has(wk) && picked.every((p) => Math.abs(p.day - c.day) >= 4)) {
+        picked.push({ day: c.day, tara: c.tara });
+        usedWeeks.add(wk);
+        if (picked.length === 4) break;
+      }
+    }
+    if (picked.length < 4) {
+      for (const c of pool) {
+        if (picked.every((p) => Math.abs(p.day - c.day) >= 3)) {
+          picked.push({ day: c.day, tara: c.tara });
+          if (picked.length === 4) break;
+        }
+      }
+    }
+
+    const cautionDaysText = cautionDates.length ? cautionDates.slice(0, 3).join(", ") : "";
+    if (picked.length > 0) {
+      picked.sort((a, b) => a.day - b.day);
+      const taras = Array.from(new Set(picked.map((p) => p.tara))).slice(0, 2).join("/");
+      return {
+        daysText: picked.map((p) => p.day).join(", "),
+        cautionDaysText,
+        taraSummary: `${taras} Tara &amp; Benefic Moon`,
+      };
+    }
+    return { daysText: "Lunar Transit Check", cautionDaysText, taraSummary: "Lunar Rhythm Alignment" };
+  } catch {
+    return { daysText: "Lunar Transit Check", cautionDaysText: "", taraSummary: "Lunar Rhythm Alignment" };
+  }
 }
 
 export interface PratyantardashaRow {

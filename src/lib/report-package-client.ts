@@ -13,6 +13,16 @@ export interface PackageDossierMeta {
 
 export const POWER_BUNDLE_DOSSIERS: PackageDossierMeta[] = [
   {
+    id: "hindi_3p_complete",
+    title: "📜 संपूर्ण कुंडली, गोचर एवं उपाय (3-Page Hindi)",
+    shortTitle: "3-Page Hindi Dossier",
+    tagline: "D1/D9/D10, Navtara Chakra, Career vs Business, 2-Year Gochar & Bhagya Remedies.",
+    pages: "3-page Dossier",
+    badge: "Hindi Quick Dossier",
+    color: "#8B4513",
+    engines: ["D1/D9/D10 Table", "9-Planet Navtara", "Career vs Business", "2-Year Gochar", "Bhagya & Lal Kitab"],
+  },
+  {
     id: "pkg_union_family",
     title: "💍 Sacred Union & Family Destiny Pack",
     shortTitle: "Sacred Union & Vivah",

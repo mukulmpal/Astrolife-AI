@@ -61,6 +61,7 @@ __pycache__/
 *.pyc
 
 # Scratch scripts
+scratch/
 scripts/test-*
 scripts/generate_*
 MED/

@@ -24,18 +24,20 @@ import type { ChartData } from "../../astro-engine/calculations";
 import { evaluateTransitNakshatraRemedy } from "../../astro-engine/transit-nakshatra-remedies";
 import type { PackageDossierOptions } from "../package-dossier-html-generator";
 import {
+  buildDynamicGocharSnapshot,
   getActiveDashaState,
   getGenderLateralizationSafe,
   getPlanetLon,
+  getPlanetNavtaraSafe,
   getSeekerAge,
   isDusthanaLord,
   resolveGender,
+  resolveNakshatraIndexSafe,
 } from "../dossier-shared-helpers";
 import {
   getDynamicGemstonePrescription,
   getPlanetaryDignity,
   getSignLord,
-  houseFromLagna,
   ordinal,
   signFromHouse,
   withArticle
@@ -186,9 +188,11 @@ export function generateBioVedicRemediesDossierHTML(
   const moonNakshatra = moonPlanet?.nakshatra || "Ashwini";
 
   const resolvedGender = resolveGender(options, chart);
-  const subjectGender = resolvedGender || "neutral";
   const latGender = getGenderLateralizationSafe(resolvedGender);
   const gemPrescription = getDynamicGemstonePrescription(lagnaRashi, resolvedGender);
+  const birthNakIdx = resolveNakshatraIndexSafe(moonNakshatra, moonPlanet?.lon);
+  const lagnaLordNavtara = getPlanetNavtaraSafe(chart, lagnaLord, birthNakIdx);
+  const lagnaLordRetro = Boolean(chart.planets?.[lagnaLord]?.retrograde);
   const seekerAge = getSeekerAge(chart.dob);
   const seekerAgeStr = typeof seekerAge === "number" ? `${seekerAge} years` : "Recorded";
   const moonPada = moonPlanet?.pada || 1;
@@ -273,7 +277,6 @@ export function generateBioVedicRemediesDossierHTML(
   const ketuHouse = chart.planets?.["Ketu"]?.house || 8;
   const ketuSign = chart.planets?.["Ketu"]?.sign || "Aries";
   const moonHouse = chart.planets?.["Moon"]?.house || 1;
-  const isFemale = (subjectGender || "").toLowerCase().trim() === "female";
   const isSaturnLagna = lagnaLord === "Saturn";
 
   const totalPages = 24;
@@ -313,6 +316,144 @@ export function generateBioVedicRemediesDossierHTML(
   const bvQ2 = `${bvOffset(3).shortUpper} &ndash; ${bvOffset(5).shortUpper}`;
   const bvQ3 = `${bvOffset(6).shortUpper} &ndash; ${bvOffset(8).shortUpper}`;
   const bvQ4 = `${bvOffset(9).shortUpper} &ndash; ${bvOffset(11).shortUpper}`;
+
+  const RUDRAKSHA_BY_PLANET: Record<string, { mukhi: string; deity: string; chakra: string; desc: string; mantra: string; day: string; trait: string }> = {
+    Sun: {
+      mukhi: "12-Mukhi",
+      deity: "Lord Surya",
+      chakra: "MANIPURA (SOLAR PLEXUS)",
+      desc: "Governed by Lord Surya. Its twelve natural facets radiate executive authority, dissolve self-doubt, restore vitality, and command effortless institutional respect.",
+      mantra: "<em>Om Kraum Kshraum Raum Namah</em> (108&times; Sunday)",
+      day: "Sunday",
+      trait: "Sovereign Radiance",
+    },
+    Moon: {
+      mukhi: "2-Mukhi",
+      deity: "Ardhanarishwara &amp; Chandra",
+      chakra: "SWADHISHTHANA &amp; AJNA",
+      desc: "Governed by Ardhanarishwara and Chandra. Harmonizes emotional tides, stabilizes autonomic nervous rhythm, and deepens intuitive relational equilibrium.",
+      mantra: "<em>Om Namah</em> (108&times; Monday)",
+      day: "Monday",
+      trait: "Emotional Equilibrium",
+    },
+    Mars: {
+      mukhi: "3-Mukhi",
+      deity: "Lord Agni &amp; Mangala",
+      chakra: "MANIPURA",
+      desc: "Governed by Agni and Mangala. Burns stagnant karmic inertia, sharpens decisive courage, and protects blood and metabolic vitality under high pressure.",
+      mantra: "<em>Om Kleem Namah</em> (108&times; Tuesday)",
+      day: "Tuesday",
+      trait: "Executive Courage",
+    },
+    Mercury: {
+      mukhi: "4-Mukhi",
+      deity: "Lord Brahma &amp; Budha",
+      chakra: "ANAHATA &amp; VISHUDDHA",
+      desc: "Governed by creator Brahma and planetary lord Mercury. Its four natural clefts balance the four lobes of the brain, enhancing memory retention, analytical clarity, and oratory.",
+      mantra: "<em>Om Hreem Namah</em> (108&times; Wednesday)",
+      day: "Wednesday",
+      trait: "Analytical Intellect",
+    },
+    Jupiter: {
+      mukhi: "5-Mukhi",
+      deity: "Lord Brihaspati &amp; Kalagni",
+      chakra: "VISHUDDHA &amp; AJNA",
+      desc: "Governed by Brihaspati and Kalagni Rudra. Stabilizes blood pressure, expands dharmic wisdom, and anchors long-term prosperity without side effects.",
+      mantra: "<em>Om Hreem Namah</em> (108&times; Thursday)",
+      day: "Thursday",
+      trait: "Dharmic Wisdom",
+    },
+    Venus: {
+      mukhi: "6-Mukhi",
+      deity: "Lord Kartikeya &amp; Shukra",
+      chakra: "ANAHATA &amp; SWADHISHTHANA",
+      desc: "Governed by Lord Kartikeya and Shukra. Cultivates magnetic poise, refines creative discernment, and protects against emotional burnout.",
+      mantra: "<em>Om Hreem Hoom Namah</em> (108&times; Friday)",
+      day: "Friday",
+      trait: "Creative Magnetism",
+    },
+    Saturn: {
+      mukhi: "7-Mukhi",
+      deity: "Mahalakshmi &amp; Shani",
+      chakra: "MANIPURA &amp; MULADHARA",
+      desc: "Blessed by Goddess Mahalakshmi and the seven sages. Dissolves sudden financial blockages, unlocks stagnant cashflows, and harmonizes Shani&rsquo;s karmic discipline.",
+      mantra: "<em>Om Hoom Namah</em> (108&times; Saturday)",
+      day: "Saturday",
+      trait: "Karmic Treasury",
+    },
+  };
+  const rud1 = RUDRAKSHA_BY_PLANET[lagnaLord] || RUDRAKSHA_BY_PLANET.Jupiter;
+  const rud2 = RUDRAKSHA_BY_PLANET[secLord1] || RUDRAKSHA_BY_PLANET.Sun;
+
+  const bvGochar = buildDynamicGocharSnapshot(lagnaNum, Number(chart?.tz ?? 5.5), now);
+  const buildSeasonalQuarterCard = (qNum: number, rangeStr: string, monthOffset: number, snap: { saturn: { sign: string; house: number }; jupiter: { sign: string; house: number } }) => {
+    const startMonth = (now.getMonth() + monthOffset) % 12;
+    const isWinter = startMonth === 11 || startMonth <= 1;
+    const isSpring = startMonth >= 2 && startMonth <= 4;
+    const isMonsoon = startMonth >= 5 && startMonth <= 7;
+    const satHouseTxt = `${ordinal(snap.saturn.house)} House (${snap.saturn.sign})`;
+    const jupHouseTxt = `${ordinal(snap.jupiter.house)} House (${snap.jupiter.sign})`;
+
+    if (isWinter) {
+      return {
+        heading: `QUARTER ${qNum} (${rangeStr}): SATURNIAN GROUNDING &amp; COLD DEFENSE`,
+        badgeClass: "tag-sapphire",
+        badgeText: "WINTER FOCUS",
+        transitFocus: `Sun transits Sagittarius–Capricorn–Aquarius arcs. Saturn anchors ${satHouseTxt}; Jupiter activates ${jupHouseTxt}.`,
+        risk: "Lower back stiffness, peripheral dryness, sluggish morning Agni.",
+        action: `Daily warm sesame oil foot-sole massage before sleep; apply ${latGender.side.toLowerCase()} knee kajal micro-dot on Saturdays; continue the 2-inch navel A2 cow ghee seal.`,
+      };
+    }
+    if (isSpring) {
+      return {
+        heading: `QUARTER ${qNum} (${rangeStr}): SPRING SOLAR RENEWAL &amp; VITALITY PEAK`,
+        badgeClass: "tag-emerald",
+        badgeText: "RENEWAL WINDOW",
+        transitFocus: `Sun transits Pisces–Aries–Taurus. Jupiter activates ${jupHouseTxt} while Saturn stabilizes ${satHouseTxt}.`,
+        risk: "Seasonal Kapha liquefaction, mild spring heat rise, daytime dehydration.",
+        action: `Re-purify ${gemPrescription.primaryGem.replace(/^Natural\s+/i, "")} in Ganga Jal; sip copper-vessel water at dawn and keep fresh Tulsi leaves at home.`,
+      };
+    }
+    if (isMonsoon) {
+      return {
+        heading: `QUARTER ${qNum} (${rangeStr}): MONSOON DIGESTIVE DEFENSE &amp; CONSOLIDATION`,
+        badgeClass: "tag-amber",
+        badgeText: "CAUTION &amp; CONSOLIDATION",
+        transitFocus: `Sun transits Gemini–Cancer–Leo arcs. Saturn guards ${satHouseTxt}; Jupiter guides ${jupHouseTxt}.`,
+        risk: "Mandagni digestive sluggishness, acidity, Vata humidity sensitivity, vivid dreams.",
+        action: `Consume warm, lightly spiced Satvik dinners before 8:00 PM; offer cold milk with white sesame on Mondays; avoid heavy deep-fried foods.`,
+      };
+    }
+    return {
+      heading: `QUARTER ${qNum} (${rangeStr}): AUTUMN EQUINOX &amp; ${lagnaRashi.toUpperCase()} EQUILIBRIUM`,
+      badgeClass: "tag-gold",
+      badgeText: "EQUILIBRIUM FOCUS",
+      transitFocus: `Sun transits Virgo–Libra–Scorpio. Jupiter illuminates ${jupHouseTxt} alongside Saturn in ${satHouseTxt}.`,
+      risk: "Residual Pitta heat flares, seasonal sleep transition, executive overwork.",
+      action: `Consecrate a fresh Raksha Sutra (${latGender.wrist}); offer green fodder or cooling fruits; light a pure cow ghee lamp in the North-East at dusk.`,
+    };
+  };
+  const bvQuartersHtml = [
+    buildSeasonalQuarterCard(1, bvQ1, 0, bvGochar.current),
+    buildSeasonalQuarterCard(2, bvQ2, 3, { saturn: bvGochar.current.saturn, jupiter: bvGochar.halfYearAhead.jupiter }),
+    buildSeasonalQuarterCard(3, bvQ3, 6, bvGochar.halfYearAhead),
+    buildSeasonalQuarterCard(4, bvQ4, 9, bvGochar.yearAhead),
+  ]
+    .map((q, idx) => `
+    <div class="luxury-card"${idx < 3 ? ' style="margin-bottom:8px;"' : ""}>
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <span style="font-family:'Cinzel',serif;font-size:11.5px;font-weight:700;color:var(--gold-bright);">
+          ${q.heading}
+        </span>
+        <span class="tag-badge ${q.badgeClass}">${q.badgeText}</span>
+      </div>
+      <p class="body-text" style="font-size:11.5px;margin-top:4px;">
+        <strong>Transit Focus:</strong> ${q.transitFocus}<br/>
+        <strong>Biological Profile:</strong> ${q.risk}<br/>
+        <strong>Prescribed Action:</strong> ${q.action}
+      </p>
+    </div>`)
+    .join("");
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -569,6 +710,7 @@ body {
 .tag-ruby { background: rgba(239, 68, 68, 0.2); color: var(--ruby-bright); border: 1px solid var(--ruby); }
 .tag-gold { background: rgba(201, 169, 97, 0.2); color: var(--gold-bright); border: 1px solid var(--gold); }
 .tag-sapphire { background: rgba(59, 130, 246, 0.2); color: var(--sapphire-bright); border: 1px solid var(--sapphire); }
+.tag-amber { background: rgba(245, 158, 11, 0.2); color: #FBBF24; border: 1px solid #F59E0B; }
 
 .prohibition-box {
   background: rgba(239, 68, 68, 0.08);
@@ -812,6 +954,13 @@ body {
 ${tableRowsHtml}
       </tbody>
     </table>
+
+    <div class="luxury-card" style="margin-top:6px;padding:7px 11px;border-left:3px solid ${mrityuAlerts.length ? "var(--ruby-bright)" : "var(--emerald-bright)"};background:var(--surface-elevated);font-size:10.5px;">
+      <strong style="color:${mrityuAlerts.length ? "var(--ruby-bright)" : "var(--emerald-bright)"};">Mrityu Bhaga (MB) Degree Audit:</strong>
+      ${mrityuAlerts.length
+        ? `${mrityuAlerts.join(" &middot; ")}. <em>Prioritize calm mantra japa &amp; Satvik charity rather than gemstone amplification for any MB-flagged graha.</em>`
+        : "Zero Mrityu Bhaga degree afflictions detected across all 9 planetary longitudes."}
+    </div>
   </div>
   ${footerRail("D-1 Natal Shield & Vulnerability Matrix", 4)}
 </section>
@@ -830,8 +979,12 @@ ${tableRowsHtml}
         ✦ NATURAL UNTREATED ${gemPrescription.primaryGem.replace(/^Natural\s+/i, "").toUpperCase()}
       </div>
       <p class="body-text" style="font-size:11.8px;margin-top:4px;">
-        Acts as a targeted optical resonator concentrating ${lagnaLord}'s benefic wave into ${subjectName}'s ${lagnaRashi} aura, sharpening somatic stamina and ${activeDasha}-era clarity.
+        Acts as a targeted optical resonator concentrating ${lagnaLord}'s benefic wave (${lagnaLordNavtara.name} Tara #${lagnaLordNavtara.num}${lagnaLordRetro ? " · Retrograde" : ""}) into ${subjectName}'s ${lagnaRashi} aura, sharpening somatic stamina and ${activeDasha}-era clarity.
       </p>
+      ${lagnaLordNavtara.isFriction || lagnaLordRetro ? `
+      <div style="margin-top:6px;font-size:10.8px;color:#FBBF24;background:rgba(245,158,11,0.1);border-left:2.5px solid #F59E0B;padding:5px 9px;border-radius:0 4px 4px 0;">
+        <strong>Navtara &amp; Trial Guardrail:</strong> Because ${lagnaLord} occupies <strong>${lagnaLordNavtara.name} Tara (#${lagnaLordNavtara.num})</strong>${lagnaLordRetro ? " and is Retrograde" : ""}, wear only after a strict 3-to-7 day personal trial wrapped in white cloth before permanent metal setting.
+      </div>` : ""}
     </div>
 
     <table class="data-table" style="margin-bottom:10px;">
@@ -988,75 +1141,6 @@ ${tableRowsHtml}
       Unlike gemstones, sacred Rudraksha beads harmonize ${subjectName}'s ${moonRashi} Moon (${moonNakshatra}) and ${activeDasha} stress pathways gently without negative amplification.
     </p>
 
-    ${(() => {
-      const RUDRAKSHA_BY_PLANET: Record<string, { mukhi: string; deity: string; chakra: string; desc: string; mantra: string; day: string; trait: string }> = {
-        Sun: {
-          mukhi: "12-Mukhi",
-          deity: "Lord Surya",
-          chakra: "MANIPURA (SOLAR PLEXUS)",
-          desc: "Governed by Lord Surya. Its twelve natural facets radiate executive authority, dissolve self-doubt, restore vitality, and command effortless institutional respect.",
-          mantra: "<em>Om Kraum Kshraum Raum Namah</em> (108&times; Sunday)",
-          day: "Sunday",
-          trait: "Sovereign Radiance",
-        },
-        Moon: {
-          mukhi: "2-Mukhi",
-          deity: "Ardhanarishwara &amp; Chandra",
-          chakra: "SWADHISHTHANA &amp; AJNA",
-          desc: "Governed by Ardhanarishwara and Chandra. Harmonizes emotional tides, stabilizes autonomic nervous rhythm, and deepens intuitive relational equilibrium.",
-          mantra: "<em>Om Namah</em> (108&times; Monday)",
-          day: "Monday",
-          trait: "Emotional Equilibrium",
-        },
-        Mars: {
-          mukhi: "3-Mukhi",
-          deity: "Lord Agni &amp; Mangala",
-          chakra: "MANIPURA",
-          desc: "Governed by Agni and Mangala. Burns stagnant karmic inertia, sharpens decisive courage, and protects blood and metabolic vitality under high pressure.",
-          mantra: "<em>Om Kleem Namah</em> (108&times; Tuesday)",
-          day: "Tuesday",
-          trait: "Executive Courage",
-        },
-        Mercury: {
-          mukhi: "4-Mukhi",
-          deity: "Lord Brahma &amp; Budha",
-          chakra: "ANAHATA &amp; VISHUDDHA",
-          desc: "Governed by creator Brahma and planetary lord Mercury. Its four natural clefts balance the four lobes of the brain, enhancing memory retention, analytical clarity, and oratory.",
-          mantra: "<em>Om Hreem Namah</em> (108&times; Wednesday)",
-          day: "Wednesday",
-          trait: "Analytical Intellect",
-        },
-        Jupiter: {
-          mukhi: "5-Mukhi",
-          deity: "Lord Brihaspati &amp; Kalagni",
-          chakra: "VISHUDDHA &amp; AJNA",
-          desc: "Governed by Brihaspati and Kalagni Rudra. Stabilizes blood pressure, expands dharmic wisdom, and anchors long-term prosperity without side effects.",
-          mantra: "<em>Om Hreem Namah</em> (108&times; Thursday)",
-          day: "Thursday",
-          trait: "Dharmic Wisdom",
-        },
-        Venus: {
-          mukhi: "6-Mukhi",
-          deity: "Lord Kartikeya &amp; Shukra",
-          chakra: "ANAHATA &amp; SWADHISHTHANA",
-          desc: "Governed by Lord Kartikeya and Shukra. Cultivates magnetic poise, refines creative discernment, and protects against emotional burnout.",
-          mantra: "<em>Om Hreem Hoom Namah</em> (108&times; Friday)",
-          day: "Friday",
-          trait: "Creative Magnetism",
-        },
-        Saturn: {
-          mukhi: "7-Mukhi",
-          deity: "Mahalakshmi &amp; Shani",
-          chakra: "MANIPURA &amp; MULADHARA",
-          desc: "Blessed by Goddess Mahalakshmi and the seven sages. Dissolves sudden financial blockages, unlocks stagnant cashflows, and harmonizes Shani&rsquo;s karmic discipline.",
-          mantra: "<em>Om Hoom Namah</em> (108&times; Saturday)",
-          day: "Saturday",
-          trait: "Karmic Treasury",
-        },
-      };
-      const rud1 = RUDRAKSHA_BY_PLANET[lagnaLord] || RUDRAKSHA_BY_PLANET.Jupiter;
-      const rud2 = RUDRAKSHA_BY_PLANET[secLord1] || RUDRAKSHA_BY_PLANET.Sun;
-      return `
     <div class="grid-2" style="margin-bottom:10px;">
       <!-- Primary Lagnesh Rudraksha -->
       <div class="luxury-card" style="border:1.5px solid var(--emerald);">
@@ -1109,8 +1193,7 @@ ${tableRowsHtml}
           <div style="color:var(--ivory);font-weight:600;">Condition with pure almond oil monthly</div>
         </div>
       </div>
-    </div>`;
-    })()}
+    </div>
 
     <div class="luxury-card" style="background:var(--surface-elevated);">
       <span class="kicker" style="color:var(--sapphire-bright);">Active Dasha Shield (${activeDasha} Mahadasha &middot; ${lagnaLord} Lagnesh):</span>
@@ -1181,10 +1264,10 @@ ${tableRowsHtml}
           <td>Sun</td>
           <td>Saffron (Kesar) Tilak</td>
         </tr>
-        <tr style="background:rgba(16,185,129,0.12);font-weight:700;">
-          <td style="color:var(--emerald-bright);"><strong>Virgo (Kanya · Rashi 06)</strong></td>
-          <td style="color:var(--emerald-bright);">Navel &amp; Abdominal Core (2-Inch Zone)</td>
-          <td style="color:var(--emerald-bright);">Mercury</td>
+        <tr>
+          <td><strong>Virgo (Kanya · Rashi 06)</strong></td>
+          <td>Navel &amp; Abdominal Core (2-Inch Zone)</td>
+          <td>Mercury</td>
           <td style="color:var(--gold-bright);">PURE COW DESI GHEE (NO SINDOOR)</td>
         </tr>
         <tr>
@@ -1492,7 +1575,7 @@ ${tableRowsHtml}
       </div>
       <div style="display:flex;flex-direction:column;gap:6px;font-size:11.5px;margin-top:4px;">
         <div>
-          <strong style="color:var(--gold);">Rule 1 (${isFemale ? "Female Left Lateralization" : "Male Right Lateralization"}):</strong> For ${isFemale ? "female" : "male"} natives, planetary sigils must be inscribed exclusively on the <strong>${latGender.side} of the Body</strong> (${latGender.side.toLowerCase()} arm, ${latGender.side.toLowerCase()} shoulder, ${latGender.side.toLowerCase()} calf). This channels ${latGender.channel}.
+          <strong style="color:var(--gold);">Rule 1 (${resolvedGender === "female" ? "Female Left Lateralization" : resolvedGender === "male" ? "Male Right Lateralization" : "Polarity-Matched Meridian Lateralization"}):</strong> ${resolvedGender ? `For ${resolvedGender} natives, planetary` : "Planetary"} sigils must be inscribed exclusively on the <strong>${latGender.side} of the Body</strong> (${latGender.side.toLowerCase()} arm, ${latGender.side.toLowerCase()} shoulder, ${latGender.side.toLowerCase()} calf). This channels ${latGender.channel}.
         </div>
         <div>
           <strong style="color:var(--gold);">Rule 2 (No Sacred Deities Below Waist):</strong> Never inscribe images of Gods, Om, or sacred Devanagari mantras below the navel or on the feet. Geometric yantras and planetary glyphs are strictly upper-body only.
@@ -1771,65 +1854,7 @@ ${tableRowsHtml}
       Quarterly remedial calibrations aligning your physical biology with planetary transits from ${bvRangeFull}.
     </p>
 
-    <!-- Q1 -->
-    <div class="luxury-card" style="margin-bottom:8px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <span style="font-family:'Cinzel',serif;font-size:11.5px;font-weight:700;color:var(--gold-bright);">
-          QUARTER 1 (${bvQ1}): SATURNIAN GROUNDING &amp; COLD DEFENSE
-        </span>
-        <span class="tag-badge tag-sapphire">WINTER FOCUS</span>
-      </div>
-      <p class="body-text" style="font-size:11.5px;margin-top:4px;">
-        <strong>Transit Focus:</strong> Sun in Sagittarius &amp; Capricorn. Saturn in ${ordinal(houseFromLagna("Pisces", lagnaRashi))} house (Pisces).<br/>
-        <strong>Biological Risk:</strong> Lower back stiffness, dry skin, sluggish morning metabolism.<br/>
-        <strong>Prescribed Action:</strong> Daily warm sesame oil massage on soles of feet before sleep; maintain ${latGender.side.toLowerCase()} knee kajal micro-dot on high-stress Saturdays; continue the 2-inch navel desi ghee application.
-      </p>
-    </div>
-
-    <!-- Q2 -->
-    <div class="luxury-card" style="margin-bottom:8px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <span style="font-family:'Cinzel',serif;font-size:11.5px;font-weight:700;color:var(--gold-bright);">
-          QUARTER 2 (${bvQ2}): SPRING SOLAR EQUINOX &amp; ENERGY PEAK
-        </span>
-        <span class="tag-badge tag-emerald">PEAK HARVEST</span>
-      </div>
-      <p class="body-text" style="font-size:11.5px;margin-top:4px;">
-        <strong>Transit Focus:</strong> Sun transits exalted Aries (${ordinal(houseFromLagna("Aries", lagnaRashi))} House) and Taurus (${ordinal(houseFromLagna("Taurus", lagnaRashi))} House).<br/>
-        <strong>Biological Opportunity:</strong> Peak vitality, clear focus, and strong metabolic momentum.<br/>
-        <strong>Prescribed Action:</strong> Re-purify your primary ${gemPrescription.primaryGem.replace(/^Natural\s+/i, "")} on Akshaya Tritiya; drink water stored in pure copper vessels; keep a green Tulsi plant at home.
-      </p>
-    </div>
-
-    <!-- Q3 -->
-    <div class="luxury-card" style="margin-bottom:8px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <span style="font-family:'Cinzel',serif;font-size:11.5px;font-weight:700;color:var(--gold-bright);">
-          QUARTER 3 (${bvQ3}): MONSOON GUT HEALTH &amp; LEO TRANSIT
-        </span>
-        <span class="tag-badge tag-amber">CAUTION &amp; CONSOLIDATION</span>
-      </div>
-      <p class="body-text" style="font-size:11.5px;margin-top:4px;">
-        <strong>Transit Focus:</strong> Sun enters Leo (${ordinal(houseFromLagna("Leo", lagnaRashi))} House).<br/>
-        <strong>Biological Risk:</strong> Acidity, digestive sluggishness, vivid nocturnal dreams.<br/>
-        <strong>Prescribed Action:</strong> Consume light Satvik meals before 8:00 PM; offer cold milk with white sesame on Shivling every Monday; strictly avoid heavy fried food and excess sodium.
-      </p>
-    </div>
-
-    <!-- Q4 -->
-    <div class="luxury-card">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <span style="font-family:'Cinzel',serif;font-size:11.5px;font-weight:700;color:var(--gold-bright);">
-          QUARTER 4 (${bvQ4}): AUTUMN EQUINOX &amp; ${lagnaRashi.toUpperCase()} ALIGNMENT
-        </span>
-        <span class="tag-badge tag-emerald">ANNUAL ZENITH</span>
-      </div>
-      <p class="body-text" style="font-size:11.5px;margin-top:4px;">
-        <strong>Transit Focus:</strong> Sun transits Virgo (${ordinal(houseFromLagna("Virgo", lagnaRashi))} House) &amp; Libra (${ordinal(houseFromLagna("Libra", lagnaRashi))} House).<br/>
-        <strong>Biological Triumph:</strong> Steady physical stamina and executive negotiation clarity.<br/>
-        <strong>Prescribed Action:</strong> Consecrate a fresh red/yellow sacred wrist thread (${latGender.wrist}); distribute fresh fruit or green fodder during Navratri; light a pure cow ghee lamp in Ishanya (North-East).
-      </p>
-    </div>
+    ${bvQuartersHtml}
   </div>
   ${footerRail("12-Month Bio-Energetic Defense Calendar", 20)}
 </section>
@@ -1973,7 +1998,7 @@ ${tableRowsHtml}
         </div>
         <div>
           <span class="kicker">SECONDARY BIO-SHIELD</span>
-          <div style="color:var(--sapphire-bright);font-weight:700;">Harmonious Trine Gem / Uparatna (${gemPrescription.uparatna})</div>
+          <div style="color:${sec1Contraindicated && sec2Contraindicated ? "#FBBF24" : "var(--sapphire-bright)"};font-weight:700;">${sec1Contraindicated && sec2Contraindicated ? `${secLord1} &amp; ${secLord2} Mantra / Dana (Gems Contraindicated)` : !sec1Contraindicated ? `${secGem1.gem} (${secLord1} · ${secGem1.metal})` : `${secGem2.gem} (${secLord2} · ${secGem2.metal})`}</div>
         </div>
         <div>
           <span class="kicker">STRICTLY PROHIBITED GEMS</span>
@@ -1981,7 +2006,7 @@ ${tableRowsHtml}
         </div>
         <div>
           <span class="kicker">RUDRAKSHA PAIRING</span>
-          <div style="color:var(--ivory);font-weight:600;">Consecrated beads on raw silk thread</div>
+          <div style="color:var(--ivory);font-weight:600;">${rud1.mukhi} (${rud1.deity}) + ${rud2.mukhi} (${rud2.deity})</div>
         </div>
         <div>
           <span class="kicker">CORE DOT THERAPY PROTOCOL</span>

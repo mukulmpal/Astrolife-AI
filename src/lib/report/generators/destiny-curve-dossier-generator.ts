@@ -24,7 +24,15 @@ import { calculateShadbala } from "../../astro-engine/shadbala";
 import { calculateAshtakavarga } from "../../astro-engine/ashtakavarga";
 import { calculateDestiny, type DestinyPoint, type DashaBand, type YoginiOverlayPoint } from "../../astro-engine/destiny";
 import type { PackageDossierOptions } from "../package-dossier-html-generator";
-import { getActiveDashaState, getSeekerAge, resolveGender } from "../dossier-shared-helpers";
+import {
+  buildDynamicGocharSnapshot,
+  getActiveDashaState,
+  getPlanetNavtaraSafe,
+  getSeekerAge,
+  isDusthanaLord,
+  resolveGender,
+  resolveNakshatraIndexSafe,
+} from "../dossier-shared-helpers";
 import {
   ordinal,
   withArticle,
@@ -233,6 +241,17 @@ function renderDestinyCurveSVG(
     </g>
   `;
 
+  const chalMidAge = Math.min(75, Math.max(18, (challenge.startAge + challenge.endAge) / 2));
+  const chalX = toX(chalMidAge);
+  const chalY = toY(challenge.score);
+  const chalBoxY = Math.min(padT + plotH - 22, chalY + 8);
+  const challengeCallout = `
+    <g transform="translate(${(Math.min(W - padR - 98, Math.max(padL, chalX - 48))).toFixed(1)}, ${chalBoxY.toFixed(1)})">
+      <rect width="96" height="20" rx="3" fill="#7F1D1D" stroke="#F87171" stroke-width="1"/>
+      <text x="48" y="13.5" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="700" fill="#FFFFFF">▼ DIP: ${challenge.planet} (${challenge.score}%)</text>
+    </g>
+  `;
+
   return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" class="destiny-svg" style="max-width:100%;height:auto;display:block;margin:0 auto;">
   <defs>
     <linearGradient id="destinyAreaGrad" x1="0" y1="0" x2="0" y2="1">
@@ -265,6 +284,7 @@ function renderDestinyCurveSVG(
 
   <!-- Markers -->
   ${peakCallout}
+  ${challengeCallout}
   ${curPin}
 </svg>`;
 }
@@ -373,7 +393,26 @@ export function generateDestinyCurveDossierHTML(chart: ChartData, options: Packa
   const ninthSign = signFromHouse(lagnaRashi, 9);
   const fifthLord = getSignLord(fifthSign);
   const ninthLord = getSignLord(ninthSign);
+  const lagnaNum = chart.lagnaNum ?? 0;
   const secBenefic = ninthLord !== lagnaLord ? ninthLord : fifthLord;
+  const isSecBeneficContraindicated = secBenefic !== lagnaLord && isDusthanaLord(secBenefic, lagnaNum);
+  const birthNakIdx = resolveNakshatraIndexSafe(nakshatra, moonPlanet?.lon);
+  const lagnaLordNavtara = getPlanetNavtaraSafe(chart, lagnaLord, birthNakIdx);
+  const lagnaLordRetro = Boolean(chart.planets?.[lagnaLord]?.retrograde);
+  const secBeneficNavtara = getPlanetNavtaraSafe(chart, secBenefic, birthNakIdx);
+  const secBeneficRetro = Boolean(chart.planets?.[secBenefic]?.retrograde);
+  const secRequiresTrial = secBenefic === "Saturn" || secBeneficNavtara.isFriction || secBeneficRetro;
+  const dcGochar = buildDynamicGocharSnapshot(lagnaNum, Number(chart?.tz ?? 5.5));
+  const jupAspectHousesFrom = (h: number) => [h, ((h - 1 + 4) % 12) + 1, ((h - 1 + 6) % 12) + 1, ((h - 1 + 8) % 12) + 1];
+  const satAspectHousesFrom = (h: number) => [h, ((h - 1 + 2) % 12) + 1, ((h - 1 + 6) % 12) + 1, ((h - 1 + 9) % 12) + 1];
+  const liveJupTargets = new Set(jupAspectHousesFrom(dcGochar.current.jupiter.house));
+  const liveSatTargets = new Set(satAspectHousesFrom(dcGochar.current.saturn.house));
+  const doubleTransitHouses = Array.from({ length: 12 }, (_, idx) => idx + 1)
+    .filter((h) => liveJupTargets.has(h) && liveSatTargets.has(h));
+  const nextJupTargets = new Set(jupAspectHousesFrom(dcGochar.yearAhead.jupiter.house));
+  const nextSatTargets = new Set(satAspectHousesFrom(dcGochar.yearAhead.saturn.house));
+  const nextDoubleTransitHouses = Array.from({ length: 12 }, (_, idx) => idx + 1)
+    .filter((h) => nextJupTargets.has(h) && nextSatTargets.has(h));
   const ninthLordData = chart.planets?.[ninthLord];
   const jupData = chart.planets?.["Jupiter"];
   const satData = chart.planets?.["Saturn"];
@@ -418,6 +457,7 @@ export function generateDestinyCurveDossierHTML(chart: ChartData, options: Packa
   const b11 = savRows[10]?.b ?? 28;
   const b12 = savRows[11]?.b ?? 24;
   const bDelta = b11 - b12;
+  const peakSavHouse = [...savRows].sort((a, b) => b.b - a.b)[0] || savRows[0];
 
   const nakIdx = Math.max(0, ALL_NAKSHATRAS.indexOf(nakshatra));
   const supportStar27 = ALL_NAKSHATRAS[(nakIdx + 26) % 27] || "Revati";
@@ -427,6 +467,9 @@ export function generateDestinyCurveDossierHTML(chart: ChartData, options: Packa
   const shadbalaRows = (shadbalaRes?.planets && shadbalaRes.planets.length > 0)
     ? shadbalaRes.planets.map((sp) => ({
         p: sp.planet,
+        sthana: `${Math.round(sp.sthanaVirupas ?? 120)}v (${sp.sthanaTxt || "Positional"})`,
+        dig: `${Math.round(sp.digVirupas ?? 30)}v (${sp.digTxt || "Directional"})`,
+        kala: `${Math.round(sp.kalaVirupas ?? 90)}v (${sp.kalaTxt || "Temporal"})`,
         rupa: Number((sp.totalRupas ?? 6.0).toFixed(2)),
         req: Number((sp.requiredRupas ?? 5.5).toFixed(2)),
         ratio: Number((sp.shadbalaRatio ?? 1.05).toFixed(2)),
@@ -434,11 +477,11 @@ export function generateDestinyCurveDossierHTML(chart: ChartData, options: Packa
         passes: sp.passesThreshold ?? true,
       }))
     : ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn"].map((p) => ({
-        p, rupa: 6.5, req: 5.5, ratio: 1.18, status: "Balanced", passes: true,
+        p, sthana: "120v", dig: "30v", kala: "90v", rupa: 6.5, req: 5.5, ratio: 1.18, status: "Balanced", passes: true,
       }));
   const strongestShadbala = [...shadbalaRows].sort((a, b) => b.ratio - a.ratio)[0] || shadbalaRows[0];
 
-  const gemRx = getDynamicGemstonePrescription(lagnaRashi, options.gender);
+  const gemRx = getDynamicGemstonePrescription(lagnaRashi, resolvedGender);
   const PLANET_GEM_MAP: Record<string, { gem: string; sanskrit: string; finger: string; metal: string; day: string; weight: string; benefit: string }> = {
     Sun: { gem: "Natural Ruby", sanskrit: "Manikya", finger: "Ring Finger", metal: "22k Gold / Copper", day: "Sunday Sunrise", weight: "3.25 – 4.5 Ratti", benefit: "vitality, royal authority, and decisive clarity" },
     Moon: { gem: "Natural Pearl", sanskrit: "Moti", finger: "Little Finger", metal: "Pure Silver", day: "Monday Dawn", weight: "4.25 – 5.5 Ratti", benefit: "emotional equilibrium, sleep quality, and intuitive calm" },
@@ -449,7 +492,7 @@ export function generateDestinyCurveDossierHTML(chart: ChartData, options: Packa
     Saturn: { gem: "Blue Sapphire (Trial-Verified)", sanskrit: "Neelam", finger: "Middle Finger", metal: "Silver / Panchadhatu", day: "Saturday Dawn", weight: "3.5 – 4.5 Ratti", benefit: "structural discipline, longevity, and institutional scale" },
   };
   const secGemInfo = PLANET_GEM_MAP[secBenefic] || PLANET_GEM_MAP.Jupiter;
-  const handSide = options.gender === "female" ? "Left" : options.gender === "male" ? "Right" : "Right / Left (Male: Right · Female: Left)";
+  const handSide = resolvedGender === "female" ? "Left" : resolvedGender === "male" ? "Right" : "Right / Left (Male: Right · Female: Left)";
   const dusthana6Sign = signFromHouse(lagnaRashi, 6);
   const dusthana8Sign = signFromHouse(lagnaRashi, 8);
   const banned6Lord = getSignLord(dusthana6Sign);
@@ -1142,6 +1185,9 @@ h1, h2, h3 { font-family: 'Cormorant Garamond', serif; font-weight: 700; color: 
           const rowBg = m.age === currentAge ? "background:rgba(201,169,97,0.18);" : "";
           const ageCol = m.age === currentAge ? "var(--saffron)" : "var(--gold)";
           const scoreCol = m.score >= 60 ? "var(--jade)" : "var(--gold)";
+          const matchedPt = points.find((pt) => pt.age === m.age);
+          const planetMatch = m.message.match(/\b(Sun|Moon|Mars|Mercury|Jupiter|Venus|Saturn|Rahu|Ketu)\b/);
+          const milestonePlanet = matchedPt?.dasha || planetMatch?.[1] || currentDasha;
           return `
             <tr style="${rowBg}">
               <td style="font-weight:700; color:${ageCol};">
@@ -1151,7 +1197,7 @@ h1, h2, h3 { font-family: 'Cormorant Garamond', serif; font-weight: 700; color: 
               <td style="text-transform:capitalize; color:${trendCol}; font-weight:600;">
                 ${trendLabel}
               </td>
-              <td>${m.message.split(" ")[0]}</td>
+              <td>${milestonePlanet}</td>
               <td style="font-size:10px; color:var(--ivory);">${m.message}</td>
             </tr>
           `;
@@ -1181,37 +1227,52 @@ h1, h2, h3 { font-family: 'Cormorant Garamond', serif; font-weight: 700; color: 
       every dasha planet's real-world outcome depends heavily on whether it occupies a friendly or hostile Tara star.
     </p>
 
-    <!-- Tara Grid -->
-    <div class="matrix-grid" style="grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px;">
-      <div class="luxury-card" style="border-top:3px solid #34D399;">
+    <!-- Full 9-Tara Grid (3x3 Complete Classification) -->
+    <div class="matrix-grid" style="grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px;">
+      <div class="luxury-card" style="padding:8px 10px;border-top:3px solid #D9BE7B;">
+        <div class="kicker">1. JANMA TARA (BIRTH CORE)</div>
+        <div class="display-s" style="font-size:11px;color:var(--gold-bright);">${taraStars(1)}</div>
+        <p class="body-s" style="font-size:9.5px;margin-top:3px;">Self-reflection &amp; somatic reset; avoid heavy external pressure when Moon crosses ${taraStars(1)}.</p>
+      </div>
+      <div class="luxury-card" style="padding:8px 10px;border-top:3px solid #34D399;">
         <div class="kicker">2. SAMPAT TARA (WEALTH)</div>
-        <div class="display-s" style="color:var(--jade);">${taraStars(2)}</div>
-        <p class="body-s" style="margin-top:4px;">For ${nakshatra} Moon, Sampat transits (${taraStars(2)}) bring liquidity, sudden windfalls, and commercial expansion.</p>
+        <div class="display-s" style="font-size:11px;color:var(--jade);">${taraStars(2)}</div>
+        <p class="body-s" style="font-size:9.5px;margin-top:3px;">For ${nakshatra} Moon, Sampat transits (${taraStars(2)}) bring liquidity, windfalls, and commercial expansion.</p>
       </div>
-      <div class="luxury-card" style="border-top:3px solid #34D399;">
-        <div class="kicker">4. KSHEMA TARA (WELLBEING)</div>
-        <div class="display-s" style="color:var(--jade);">${taraStars(4)}</div>
-        <p class="body-s" style="margin-top:4px;">Kshema stars (${taraStars(4)}) protect ${lagnaRashi} vitality, domestic peace, and emotional equilibrium.</p>
-      </div>
-      <div class="luxury-card" style="border-top:3px solid #34D399;">
-        <div class="kicker">6. SADHAKA TARA (ACCOMPLISHMENT)</div>
-        <div class="display-s" style="color:var(--jade);">${taraStars(6)}</div>
-        <p class="body-s" style="margin-top:4px;">Sadhaka stars (${taraStars(6)}) elevate high-stakes negotiations, exams, and ${currentDasha} initiatives.</p>
-      </div>
-      <div class="luxury-card" style="border-top:3px solid #EF4444;">
+      <div class="luxury-card" style="padding:8px 10px;border-top:3px solid #EF4444;">
         <div class="kicker">3. VIPAT TARA (MISFORTUNE)</div>
-        <div class="display-s" style="color:var(--crimson);">${taraStars(3)}</div>
-        <p class="body-s" style="margin-top:4px;">Relative to ${nakshatra}, avoid initiating major contracts when Moon crosses Vipat (${taraStars(3)}).</p>
+        <div class="display-s" style="font-size:11px;color:var(--crimson);">${taraStars(3)}</div>
+        <p class="body-s" style="font-size:9.5px;margin-top:3px;">Relative to ${nakshatra}, avoid initiating major contracts when Moon crosses Vipat (${taraStars(3)}).</p>
       </div>
-      <div class="luxury-card" style="border-top:3px solid #EF4444;">
+      <div class="luxury-card" style="padding:8px 10px;border-top:3px solid #34D399;">
+        <div class="kicker">4. KSHEMA TARA (WELLBEING)</div>
+        <div class="display-s" style="font-size:11px;color:var(--jade);">${taraStars(4)}</div>
+        <p class="body-s" style="font-size:9.5px;margin-top:3px;">Kshema stars (${taraStars(4)}) protect ${lagnaRashi} vitality, domestic peace, and emotional equilibrium.</p>
+      </div>
+      <div class="luxury-card" style="padding:8px 10px;border-top:3px solid #EF4444;">
         <div class="kicker">5. PRATYARI TARA (OBSTACLES)</div>
-        <div class="display-s" style="color:var(--crimson);">${taraStars(5)}</div>
-        <p class="body-s" style="margin-top:4px;">Pratyari stars (${taraStars(5)}) induce resistance, rivalry, and procedural delays for ${subjectName}.</p>
+        <div class="display-s" style="font-size:11px;color:var(--crimson);">${taraStars(5)}</div>
+        <p class="body-s" style="font-size:9.5px;margin-top:3px;">Pratyari stars (${taraStars(5)}) induce friction, rivalry, and procedural delays for ${subjectName}.</p>
       </div>
-      <div class="luxury-card" style="border-top:3px solid #EF4444;">
+      <div class="luxury-card" style="padding:8px 10px;border-top:3px solid #34D399;">
+        <div class="kicker">6. SADHAKA TARA (ACHIEVEMENT)</div>
+        <div class="display-s" style="font-size:11px;color:var(--jade);">${taraStars(6)}</div>
+        <p class="body-s" style="font-size:9.5px;margin-top:3px;">Sadhaka stars (${taraStars(6)}) elevate high-stakes negotiations, exams, and ${currentDasha} initiatives.</p>
+      </div>
+      <div class="luxury-card" style="padding:8px 10px;border-top:3px solid #EF4444;">
         <div class="kicker">7. NAIDHANA / VADHA (DANGER)</div>
-        <div class="display-s" style="color:var(--crimson);">${taraStars(7)}</div>
-        <p class="body-s" style="margin-top:4px;">Strictly avoid high-risk surgery, debt, or long travel under Vadha stars (${taraStars(7)}).</p>
+        <div class="display-s" style="font-size:11px;color:var(--crimson);">${taraStars(7)}</div>
+        <p class="body-s" style="font-size:9.5px;margin-top:3px;">For ${subjectName}, avoid elective risk, heavy leverage, or rushed travel on Vadha stars (${taraStars(7)}).</p>
+      </div>
+      <div class="luxury-card" style="padding:8px 10px;border-top:3px solid #34D399;">
+        <div class="kicker">8. MITRA TARA (ALLY)</div>
+        <div class="display-s" style="font-size:11px;color:var(--jade);">${taraStars(8)}</div>
+        <p class="body-s" style="font-size:9.5px;margin-top:3px;">Mitra stars (${taraStars(8)}) strengthen mentorship, partnership trust, and ${lagnaRashi} momentum.</p>
+      </div>
+      <div class="luxury-card" style="padding:8px 10px;border-top:3px solid #34D399;">
+        <div class="kicker">9. ATI-MITRA (DEEP SUPPORT)</div>
+        <div class="display-s" style="font-size:11px;color:var(--jade);">${taraStars(9)}</div>
+        <p class="body-s" style="font-size:9.5px;margin-top:3px;">Sanctuary stars (${taraStars(9)}) nourish ${moonRashi} Moon poise, commitments, and inner recharge.</p>
       </div>
     </div>
 
@@ -1396,9 +1457,9 @@ h1, h2, h3 { font-family: 'Cormorant Garamond', serif; font-weight: 700; color: 
         ${shadbalaRows.map((item) => `
           <tr>
             <td style="font-weight:700; color:${PLANET_COLORS[item.p] || "var(--gold)"};">${item.p}</td>
-            <td>${item.passes ? "Strong" : "Moderate"}</td>
-            <td>${item.ratio >= 1.1 ? "Elevated" : "Balanced"}</td>
-            <td>Favorable</td>
+            <td style="font-size:10px;">${item.sthana}</td>
+            <td style="font-size:10px;">${item.dig}</td>
+            <td style="font-size:10px;">${item.kala}</td>
             <td style="font-weight:700; color:var(--gold-bright);">${item.rupa} Rupas</td>
             <td>${item.req} Rupas</td>
             <td style="color:${item.passes ? "var(--jade)" : "var(--saffron)"}; font-weight:700;">${item.ratio.toFixed(2)}x</td>
@@ -1467,28 +1528,26 @@ h1, h2, h3 { font-family: 'Cormorant Garamond', serif; font-weight: 700; color: 
       require the dual aspect of Saturn (foundational karma) and Jupiter (divine grace).
     </p>
 
-    <div class="matrix-grid" style="grid-template-columns: repeat(2, 1fr); gap: 14px; margin-bottom: 20px;">
+    <div class="matrix-grid" style="grid-template-columns: repeat(2, 1fr); gap: 14px; margin-bottom: 16px;">
       <div class="luxury-card">
-        <div class="card-title">✦ SHANI NATAL &amp; TRANSIT AXIS (${satData?.sign?.toUpperCase() || "NATAL"} · H${satHouse})</div>
+        <div class="card-title">✦ LIVE SHANI TRANSIT (${dcGochar.current.saturn.sign.toUpperCase()} · H${dcGochar.current.saturn.house})</div>
         <p class="body-text">
-          Natal Saturn in your ${ordinal(satHouse)} house (${satData?.sign || lagnaRashi}) rewards patient structural commitments, 
-          filters out fragile alliances, and anchors long-term institutional agreements.
+          Transit Saturn in <strong>${dcGochar.current.saturn.sign} (${ordinal(dcGochar.current.saturn.house)} House)</strong> projects structural discipline onto Houses ${satAspectHousesFrom(dcGochar.current.saturn.house).map(ordinal).join(", ")}, complemented by natal Saturn in ${ordinal(satHouse)} (${satData?.sign || lagnaRashi}).
         </p>
       </div>
       <div class="luxury-card">
-        <div class="card-title">✦ GURU DRISHTI AXIS (${jupData?.sign?.toUpperCase() || "NATAL"} · H${jupHouse})</div>
+        <div class="card-title">✦ LIVE GURU TRANSIT (${dcGochar.current.jupiter.sign.toUpperCase()} · H${dcGochar.current.jupiter.house})</div>
         <p class="body-text">
-          Natal Jupiter in your ${ordinal(jupHouse)} house casts protective drishti across Houses ${jupAspectHouses.map(ordinal).join(", ")}, 
-          expanding wisdom, mentorship, and timely material growth.
+          Transit Jupiter in <strong>${dcGochar.current.jupiter.sign} (${ordinal(dcGochar.current.jupiter.house)} House, ${dcGochar.current.jupiter.dignityTag})</strong> casts expansion drishti across Houses ${jupAspectHousesFrom(dcGochar.current.jupiter.house).map(ordinal).join(", ")} (natal Guru in ${ordinal(jupHouse)}, aspecting ${jupAspectHouses.map(ordinal).join(", ")}).
         </p>
       </div>
     </div>
 
     <div class="luxury-card">
-      <div class="card-title">✦ DOUBLE-TRANSIT SANCTION FOR ${lagnaRashi.toUpperCase()} LAGNA</div>
+      <div class="card-title">✦ DOUBLE-TRANSIT SANCTION FOR ${lagnaRashi.toUpperCase()} LAGNA (${dcGochar.nearWindowLabel})</div>
       <p class="body-text">
-        Whenever transit Jupiter and transit Saturn simultaneously aspect your 1st, 9th, or 10th houses from ${lagnaRashi}, 
-        major career and wealth milestones receive full karmic sanction for durable execution.
+        <strong>Current Dual-Aspect Convergence:</strong> ${doubleTransitHouses.length > 0 ? `Houses <strong>${doubleTransitHouses.map((h) => `${ordinal(h)} (${signFromHouse(lagnaRashi, h)})`).join(", ")}</strong> receive simultaneous Jupiter and Saturn activation right now.` : `Jupiter (H${dcGochar.current.jupiter.house}) and Saturn (H${dcGochar.current.saturn.house}) energize complementary sectors; monitor your ${ordinal(dcGochar.current.jupiter.house)} house directly.`}<br/>
+        <strong>Upcoming 12-Month Shift (${dcGochar.lateWindowLabel}):</strong> As Jupiter moves into <strong>${dcGochar.yearAhead.jupiter.sign} (H${dcGochar.yearAhead.jupiter.house})</strong>, convergence shifts onto ${nextDoubleTransitHouses.length > 0 ? `Houses <strong>${nextDoubleTransitHouses.map(ordinal).join(", ")}</strong>` : `your ${ordinal(dcGochar.yearAhead.jupiter.house)} house horizon`}.
       </p>
     </div>
   </div>
@@ -1547,7 +1606,7 @@ h1, h2, h3 { font-family: 'Cormorant Garamond', serif; font-weight: 700; color: 
       <div class="luxury-card" style="border-top:3px solid #34D399;">
         <div class="card-title">✦ PRIMARY LIFE GEM: ${gemRx.primaryGem.toUpperCase()}</div>
         <p class="body-text" style="margin-bottom:8px;">
-          ${gemRx.rationale}
+          ${gemRx.rationale} (${lagnaLordNavtara.name} Tara #${lagnaLordNavtara.num}${lagnaLordRetro ? " · Retrograde" : ""})
         </p>
         <div class="matrix-grid" style="grid-template-columns: repeat(2, 1fr); gap: 8px;">
           <div><span class="kicker">CARAT</span><span class="body-s" style="color:var(--gold);">${PLANET_GEM_MAP[lagnaLord]?.weight || "3.5 – 5.0 Ratti"}</span></div>
@@ -1555,12 +1614,27 @@ h1, h2, h3 { font-family: 'Cormorant Garamond', serif; font-weight: 700; color: 
           <div><span class="kicker">METAL</span><span class="body-s" style="color:var(--gold);">${gemRx.metal}</span></div>
           <div><span class="kicker">DAY</span><span class="body-s" style="color:var(--gold);">${gemRx.day}</span></div>
         </div>
+        ${lagnaLordNavtara.isFriction || lagnaLordRetro ? `
+        <div style="margin-top:8px;font-size:10px;color:#FBBF24;background:rgba(245,158,11,0.1);border-left:2.5px solid #F59E0B;padding:4px 8px;">
+          <strong>Trial Guardrail:</strong> ${lagnaLord} sits in ${lagnaLordNavtara.name} Tara${lagnaLordRetro ? " (Retrograde)" : ""}; complete a 3–7 day cloth-wrapped trial first.
+        </div>` : ""}
       </div>
 
+      ${isSecBeneficContraindicated ? `
+      <div class="luxury-card" style="border-top:3px solid #EF4444;">
+        <div class="card-title" style="color:var(--crimson);">✦ SECONDARY BENEFIC (${secBenefic.toUpperCase()}): GEM WITHHELD</div>
+        <p class="body-text" style="margin-bottom:8px;">
+          Because <strong>${secBenefic}</strong> co-rules a Dusthana bhava (6th/8th/12th) for ${lagnaRashi} Lagna and is not your Lagna Lord, its physical stone (${secGemInfo.gem}) is contraindicated. Harmonize ${secBenefic} safely via mantra japa &amp; charity instead.
+        </p>
+        <div style="background:rgba(239,68,68,0.1);padding:6px 8px;border-radius:4px;font-size:10px;color:var(--gold-bright);">
+          <strong>Safe Alternative:</strong> Weekly ${secGemInfo.day} mantra recitation &amp; Rudraksha pairing.
+        </div>
+      </div>
+      ` : `
       <div class="luxury-card" style="border-top:3px solid #C9A961;">
         <div class="card-title">✦ FORTUNE GEM: ${secGemInfo.gem.toUpperCase()} (${secGemInfo.sanskrit.toUpperCase()})</div>
         <p class="body-text" style="margin-bottom:8px;">
-          Strengthens your trinal benefic <strong>${secBenefic}</strong>, enhancing ${secGemInfo.benefit}.
+          Strengthens your trinal benefic <strong>${secBenefic}</strong>, enhancing ${secGemInfo.benefit}. (${secBeneficNavtara.name} Tara #${secBeneficNavtara.num}${secBeneficRetro ? " · Retrograde" : ""})
         </p>
         <div class="matrix-grid" style="grid-template-columns: repeat(2, 1fr); gap: 8px;">
           <div><span class="kicker">CARAT</span><span class="body-s" style="color:var(--gold);">${secGemInfo.weight}</span></div>
@@ -1568,7 +1642,11 @@ h1, h2, h3 { font-family: 'Cormorant Garamond', serif; font-weight: 700; color: 
           <div><span class="kicker">METAL</span><span class="body-s" style="color:var(--gold);">${secGemInfo.metal}</span></div>
           <div><span class="kicker">DAY</span><span class="body-s" style="color:var(--gold);">${secGemInfo.day}</span></div>
         </div>
-      </div>
+        ${secRequiresTrial ? `
+        <div style="margin-top:8px;font-size:10px;color:#FBBF24;background:rgba(245,158,11,0.1);border-left:2.5px solid #F59E0B;padding:4px 8px;">
+          <strong>Trial Guardrail:</strong> ${secBenefic} (${secBenefic === "Saturn" ? "Saturnian discipline" : secBeneficNavtara.name + " Tara"}${secBeneficRetro ? ", Retrograde" : ""}) requires a strict 3–7 day cloth-wrapped trial before permanent setting.
+        </div>` : ""}
+      </div>`}
     </div>
 
     <div class="luxury-card">
@@ -1629,7 +1707,7 @@ h1, h2, h3 { font-family: 'Cormorant Garamond', serif; font-weight: 700; color: 
     <!-- Mantra 1: Lagnesh -->
     <div class="luxury-card" style="margin-bottom:16px;">
       <div class="card-title">1. ${m1.title} (LAGNA LORD ${lagnaLord.toUpperCase()})</div>
-      <div style="font-family:'Noto Serif Devanagari',serif; font-size:18px; color:var(--gold-bright); margin:8px 0; font-weight:600;">
+      <div style="font-family:'Noto Serif Devanagari',serif; font-size:18px; color:var(--gold-bright); margin:8px 0; font-weight:600; letter-spacing:0 !important;">
         ${m1.dev}
       </div>
       <div class="body-s" style="font-family:'JetBrains Mono',monospace; color:var(--ivory);">
@@ -1641,7 +1719,7 @@ h1, h2, h3 { font-family: 'Cormorant Garamond', serif; font-weight: 700; color: 
     <!-- Mantra 2: Active Mahadasha -->
     <div class="luxury-card" style="margin-bottom:16px;">
       <div class="card-title">2. ${m2.title} (ACTIVE ${currentDasha.toUpperCase()} MAHADASHA)</div>
-      <div style="font-family:'Noto Serif Devanagari',serif; font-size:18px; color:var(--gold-bright); margin:8px 0; font-weight:600;">
+      <div style="font-family:'Noto Serif Devanagari',serif; font-size:18px; color:var(--gold-bright); margin:8px 0; font-weight:600; letter-spacing:0 !important;">
         ${m2.dev}
       </div>
       <div class="body-s" style="font-family:'JetBrains Mono',monospace; color:var(--ivory);">
@@ -1701,20 +1779,20 @@ h1, h2, h3 { font-family: 'Cormorant Garamond', serif; font-weight: 700; color: 
 
     <div style="display:flex; flex-direction:column; gap:12px;">
       <div class="luxury-card" style="border-left:4px solid var(--jade);">
-        <strong style="color:var(--jade); font-size:13px;">Q1 · ARCHITECTURE &amp; LEVERAGE</strong>
-        <p class="body-s" style="margin-top:2px;">Consolidate your core operational systems and lock in long-term intellectual or asset foundations.</p>
+        <strong style="color:var(--jade); font-size:13px;">Q1 (${dcGochar.nearWindowLabel}) · JUPITER H${dcGochar.current.jupiter.house} (${dcGochar.current.jupiter.sign}) ARCHITECTURE</strong>
+        <p class="body-s" style="margin-top:2px;">Anchor your ${currentDasha}–${dashaState.activeAntar || currentDasha} foundations while Jupiter transits ${dcGochar.current.jupiter.sign} (House ${dcGochar.current.jupiter.house}) and Saturn stabilizes House ${dcGochar.current.saturn.house} (${dcGochar.current.saturn.sign}).</p>
       </div>
       <div class="luxury-card" style="border-left:4px solid var(--gold);">
-        <strong style="color:var(--gold-bright); font-size:13px;">Q2 · COMMERCIAL NEGOTIATION &amp; PARTNERSHIPS</strong>
-        <p class="body-s" style="margin-top:2px;">Enter into high-value alliances on your ${lagnaLord}-favorable windows. Expand outbound reach.</p>
+        <strong style="color:var(--gold-bright); font-size:13px;">Q2 · EXPANSION &amp; SAV PEAK LEVERAGE (HOUSE ${peakSavHouse.h} · ${peakSavHouse.b} BINDUS)</strong>
+        <p class="body-s" style="margin-top:2px;">Channel agreements and alliances through your highest-bindu ${peakSavHouse.sign} (${peakSavHouse.role}) sector on ${lagnaLord}-ruled and Sampat/Sadhaka Tara days.</p>
       </div>
       <div class="luxury-card" style="border-left:4px solid var(--saffron);">
-        <strong style="color:var(--saffron); font-size:13px;">Q3 · AUDIT &amp; BIOLOGICAL RECOVERY</strong>
-        <p class="body-s" style="margin-top:2px;">Consolidate gains, audit balance sheets, and prioritize nervous-system recovery and family time.</p>
+        <strong style="color:var(--saffron); font-size:13px;">Q3 · MID-YEAR GOCHAR SHIFT (GURU ${dcGochar.halfYearAhead.jupiter.sign} · H${dcGochar.halfYearAhead.jupiter.house})</strong>
+        <p class="body-s" style="margin-top:2px;">With Jupiter in ${dcGochar.halfYearAhead.jupiter.sign} (House ${dcGochar.halfYearAhead.jupiter.house}) and Rahu in ${dcGochar.halfYearAhead.rahu.sign} (House ${dcGochar.halfYearAhead.rahu.house}), audit risk limits and pause speculative over-extension.</p>
       </div>
       <div class="luxury-card" style="border-left:4px solid var(--jade);">
-        <strong style="color:var(--jade); font-size:13px;">Q4 – Q1 · EXPANSIVE BREAKTHROUGH SURGE</strong>
-        <p class="body-s" style="margin-top:2px;">Launch major sovereign initiatives aligned with your highest Ashtakavarga and Tara Bala windows.</p>
+        <strong style="color:var(--jade); font-size:13px;">Q4 (${dcGochar.lateWindowLabel}) · DUAL-SANCTION CULMINATION (GURU ${dcGochar.yearAhead.jupiter.sign})</strong>
+        <p class="body-s" style="margin-top:2px;">Execute milestone launches as Jupiter advances into ${dcGochar.yearAhead.jupiter.sign} (House ${dcGochar.yearAhead.jupiter.house}) alongside Saturn in ${dcGochar.yearAhead.saturn.sign} (House ${dcGochar.yearAhead.saturn.house}).</p>
       </div>
     </div>
   </div>
@@ -1747,7 +1825,7 @@ h1, h2, h3 { font-family: 'Cormorant Garamond', serif; font-weight: 700; color: 
 
     <!-- Sacred Sanskrit Benediction -->
     <div style="padding:16px; background:rgba(201,169,97,0.06); border-radius:8px; border:1px solid rgba(201,169,97,0.2);">
-      <div style="font-family:'Noto Serif Devanagari',serif; font-size:18px; color:var(--gold-bright); font-weight:700;">
+      <div style="font-family:'Noto Serif Devanagari',serif; font-size:18px; color:var(--gold-bright); font-weight:700; letter-spacing:0 !important;">
         ॐ सर्वे भवन्तु सुखिनः सर्वे सन्तु निरामयाः ।<br/>
         सर्वे भद्राणि पश्यन्तु मा कश्चिद्दुःखभाग्भवेत् ॥
       </div>

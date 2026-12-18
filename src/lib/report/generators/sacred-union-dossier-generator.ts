@@ -23,18 +23,22 @@
 import type { ChartData } from "../../astro-engine/calculations";
 import { calculateDivisional, type DivChart } from "../../astro-engine/divisional";
 import { calculateKarakas } from "../../astro-engine/jaimini";
+import { scanMarriageWindows, type MarriageWindowScanResult } from "../../astro-engine/marriage-window-scanner";
 import { calculateShadbala } from "../../astro-engine/shadbala";
 import type { PackageDossierOptions } from "../package-dossier-html-generator";
 import {
   buildDynamicGocharSnapshot,
   buildDynamicRollingMonths,
+  computeDynamicLunarActionDates,
   getActiveDashaState,
   getGenderLateralizationSafe,
+  getPlanetNavtaraSafe,
   getSeekerAge,
   isDusthanaLord,
   renderBottomActionCard,
   renderTopSutraStrip,
   resolveGender,
+  resolveNakshatraIndexSafe,
 } from "../dossier-shared-helpers";
 
 const SIGN_NAMES = [
@@ -373,7 +377,7 @@ export function generateSacredUnionDossierHTML(
   const isMangalDoshaRaw = [1, 4, 7, 8, 12].includes(marsHouse);
   const isMarsExalted = marsRashi === "Capricorn";
   const isMarsOwnExempt = ["Aries", "Scorpio"].includes(marsRashi) || (marsHouse === 12 && marsRashi === "Sagittarius");
-  const isGuruAspectingMars = Math.abs(jupiterHouse - marsHouse) === 4 || Math.abs(jupiterHouse - marsHouse) === 8 || jupiterHouse === marsHouse || jupiterHouse === 7;
+  const isGuruAspectingMars = [0, 4, 6, 8].includes((marsHouse - jupiterHouse + 12) % 12);
   const isSaturnParihara = [1, 4, 7, 8, 12].includes(saturnHouse);
   const isMangalNeutralized = !isMangalDoshaRaw || isMarsExalted || isMarsOwnExempt || isGuruAspectingMars || isSaturnParihara;
 
@@ -444,13 +448,36 @@ export function generateSacredUnionDossierHTML(
     </div>
   `;
 
+  const birthNakIdx = resolveNakshatraIndexSafe(nakshatra, moonP?.lon);
+  const moonSignNum = Math.max(0, SIGN_NAMES.indexOf(moonRashi));
+  const adNavtara = getPlanetNavtaraSafe(chart, activeAntar, birthNakIdx);
+  const seventhLordNavtara = getPlanetNavtaraSafe(chart, seventhLord, birthNakIdx);
+  const seventhLordIsRetro = Boolean(chart.planets?.[seventhLord]?.retrograde);
+  const navtaraFrictionPenalty = adNavtara.isFriction ? (adNavtara.num === 7 ? 12 : 8) : 0;
+
+  let marriageScan: MarriageWindowScanResult | null = null;
+  try {
+    const scanGender = resolvedGender === "male" || resolvedGender === "female" ? resolvedGender : undefined;
+    marriageScan = scanMarriageWindows(chart, scanGender);
+  } catch {
+    marriageScan = null;
+  }
+
   const shadbalaAvg = (Number(sbMap.Venus || 5.0) + Number(sbMap.Jupiter || 5.5)) / 2;
-  const overallAlignmentPct = Math.min(96, Math.max(74, Math.round(78 + (shadbalaAvg - 4.5) * 4 + (lagnaNum % 5) + (activeAntar === "Jupiter" || activeAntar === "Venus" ? 3 : 0))));
+  const rawAlignmentBase =
+    marriageScan && marriageScan.bestWindow
+      ? Math.round(marriageScan.bestWindow.adjustedScore * 0.6 + (78 + (shadbalaAvg - 4.5) * 4) * 0.4)
+      : Math.round(78 + (shadbalaAvg - 4.5) * 4 + (lagnaNum % 5) + (activeAntar === "Jupiter" || activeAntar === "Venus" ? 3 : 0));
+  const overallAlignmentPct = Math.min(96, Math.max(46, rawAlignmentBase - navtaraFrictionPenalty));
   const monthProb = (base: number, transitSign: string, mIdx: number): number => {
     const h = getHouseFromLagna(transitSign, lagnaNum);
     const houseBonus = [1, 5, 7, 9, 11].includes(h) ? 4 : [2, 4, 10].includes(h) ? 2 : [6, 8, 12].includes(h) ? -5 : 0;
     const chartOffset = ((lagnaNum * 3 + mIdx * 2 + Math.round(Number(sbMap.Venus || 5) * 2)) % 7) - 3;
-    return Math.min(97, Math.max(58, base + houseBonus + chartOffset));
+    const scanWin = marriageScan?.windows?.[mIdx - 1];
+    const blended = scanWin && scanWin.canRank
+      ? Math.round((base + houseBonus + chartOffset) * 0.45 + scanWin.adjustedScore * 0.55)
+      : base + houseBonus + chartOffset;
+    return Math.min(96, Math.max(42, blended - navtaraFrictionPenalty));
   };
 
   const partnerDirectionMap: Record<string, string> = {
@@ -678,6 +705,8 @@ export function generateSacredUnionDossierHTML(
     const m = d.getMonth();
     const y = d.getFullYear();
     return {
+      year: y,
+      monthZeroIdx: m,
       full: `${MONTH_NAMES[m]} ${y}`,
       upper: `${MONTH_NAMES[m].toUpperCase()} ${y}`,
       short: `${MONTH_SHORT[m]} ${y}`,
@@ -698,10 +727,55 @@ export function generateSacredUnionDossierHTML(
     cityTz: tzNumForGochar,
   });
 
-  const primaryWindowLabel = `${getOffsetMonth(0).full} — ${getOffsetMonth(5).full}`;
-  const secondaryWindowLabel = `${getOffsetMonth(7).full} — ${getOffsetMonth(11).full}`;
-  const jupiterSanctionLabel = `Active (${getOffsetMonth(0).short} · ${gocharSnap.current.jupiter.sign})`;
-  const topActionDatesStr = `${getOffsetMonth(1).shortName} 6, 12, 19, 27 | ${getOffsetMonth(2).shortName} 4, 11, 18 | ${getOffsetMonth(5).shortName} 7, 15`;
+  const rankedWindows = (marriageScan?.windows || [])
+    .filter((w) => w.canRank)
+    .slice()
+    .sort((a, b) => b.adjustedScore - a.adjustedScore);
+  const bestMonthIdx = marriageScan?.bestWindow?.monthIndex ?? rankedWindows[0]?.monthIndex ?? 1;
+  const primaryStartIdx = Math.max(0, bestMonthIdx - 1);
+  const primaryEndIdx = Math.min(11, primaryStartIdx + 3);
+  const secondaryCandidate = rankedWindows.find((w) => Math.abs(w.monthIndex - bestMonthIdx) >= 3);
+  const secondaryStartIdx = secondaryCandidate ? Math.max(0, secondaryCandidate.monthIndex) : (primaryEndIdx < 7 ? 7 : 0);
+  const secondaryEndIdx = Math.min(11, secondaryStartIdx + 3);
+
+  const primaryWindowLabel = `${getOffsetMonth(primaryStartIdx).full} — ${getOffsetMonth(primaryEndIdx).full}`;
+  const secondaryWindowLabel = `${getOffsetMonth(secondaryStartIdx).full} — ${getOffsetMonth(secondaryEndIdx).full}`;
+  const jupiterSanctionLabel = `Active (${getOffsetMonth(0).short} · ${gocharSnap.current.jupiter.sign} H${gocharSnap.current.jupiter.house})`;
+
+  const lunarActionM1 = computeDynamicLunarActionDates({
+    year: getOffsetMonth(primaryStartIdx).year,
+    monthZeroIdx: getOffsetMonth(primaryStartIdx).monthZeroIdx,
+    lagnaNum,
+    moonSignNum,
+    birthNakIdx,
+    tz: tzNumForGochar,
+  });
+  const secondActionIdx = primaryStartIdx < 11 ? primaryStartIdx + 1 : 10;
+  const lunarActionM2 = computeDynamicLunarActionDates({
+    year: getOffsetMonth(secondActionIdx).year,
+    monthZeroIdx: getOffsetMonth(secondActionIdx).monthZeroIdx,
+    lagnaNum,
+    moonSignNum,
+    birthNakIdx,
+    tz: tzNumForGochar,
+  });
+  const topActionDatesStr = `${getOffsetMonth(primaryStartIdx).shortName} ${lunarActionM1.daysText} | ${getOffsetMonth(secondActionIdx).shortName} ${lunarActionM2.daysText}`;
+
+  const seventhLordHouse = chart.planets?.[seventhLord]?.house || 1;
+  const doesJupiterActivateUnion = (jHouse: number) =>
+    [1, 3, 7, 11].includes(jHouse) || [0, 4, 6, 8].includes((seventhLordHouse - jHouse + 12) % 12);
+  const jCur = gocharSnap.current.jupiter;
+  const jNext = gocharSnap.yearAhead.jupiter;
+  const sCur = gocharSnap.current.saturn;
+  const sNext = gocharSnap.yearAhead.saturn;
+  const jCurActivates = doesJupiterActivateUnion(jCur.house);
+  const jNextActivates = doesJupiterActivateUnion(jNext.house);
+  const jupiterTransitNarrative = jCurActivates
+    ? `Transit Jupiter in ${jCur.sign} (House ${jCur.house}) directly activates your 7th-bhava axis (${seventhSign}, ruled by ${seventhLord}) via classical drishti before shifting into ${jNext.sign} (House ${jNext.house}).`
+    : jNextActivates
+      ? `Transit Jupiter traverses ${jCur.sign} (House ${jCur.house}) and advances into ${jNext.sign} (House ${jNext.house}), casting direct sanctioning drishti onto your 7th-bhava axis (${seventhSign}, ruled by ${seventhLord}).`
+      : `Transit Jupiter traverses ${jCur.sign} (House ${jCur.house}) toward ${jNext.sign} (House ${jNext.house}), channeling blessing via your natal Jupiter (${jupiterRashi}, House ${jupiterHouse}) while reinforcing ${seventhSign} (${seventhLord}).`;
+  const saturnTransitNarrative = `Saturn transiting ${sCur.sign} (House ${sCur.house})${sNext.sign !== sCur.sign ? ` moving toward ${sNext.sign} (House ${sNext.house})` : ""} shifts discipline into structural commitment, ensuring that alliances formed in this cycle endure with ${lagnaRashi} stability.`;
 
   const RADAR_TEMPLATES = [
     {
@@ -836,20 +910,33 @@ export function generateSacredUnionDossierHTML(
     const renderCard = (cfg: typeof pair.months[0], mNum: number, mDate: ReturnType<typeof getOffsetMonth>, isFirst: boolean) => {
       const h = getHouseFromLagna(cfg.sign, lagnaNum);
       const prob = monthProb(cfg.base, cfg.sign, mNum);
-      const barColor = cfg.badgeClass === "badge-caution" ? "#FB7185" : cfg.badgeClass === "badge-favorable" ? "#10B981" : "#E5C378";
+      const effectiveBadgeClass = prob < 68 ? "badge-caution" : cfg.badgeClass;
+      const effectiveBadgeText = prob < 68 ? "CAUTION &amp; CONSOLIDATE" : cfg.badge;
+      const barColor = effectiveBadgeClass === "badge-caution" ? "#FB7185" : effectiveBadgeClass === "badge-favorable" ? "#10B981" : "#E5C378";
+      const lunarDates = computeDynamicLunarActionDates({
+        year: mDate.year,
+        monthZeroIdx: mDate.monthZeroIdx,
+        lagnaNum,
+        moonSignNum,
+        birthNakIdx,
+        tz: tzNumForGochar,
+      });
+      const cautionNote = lunarDates.cautionDaysText && lunarDates.cautionDaysText !== "None"
+        ? ` · Avoid ${lunarDates.cautionDaysText} (Chandrashtama)`
+        : "";
       return `
-        <div class="luxury-card" style="${isFirst ? "margin-bottom:14px;" : "margin-bottom:12px;"}border-left:4px solid ${cfg.border};">
+        <div class="luxury-card" style="${isFirst ? "margin-bottom:14px;" : "margin-bottom:12px;"}border-left:4px solid ${prob < 68 ? "var(--rose)" : cfg.border};">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
             <span class="card-title" style="font-size:14px;margin-bottom:0;">MONTH ${mNum}: ${mDate.upper}</span>
-            <span class="badge-tag ${cfg.badgeClass}">${cfg.badge} · ${prob}% PROBABILITY</span>
+            <span class="badge-tag ${effectiveBadgeClass}">${effectiveBadgeText} · ${prob}% PROBABILITY</span>
           </div>
           ${renderCardProgress(prob, barColor)}
           <div class="kicker" style="font-size:9.5px;color:var(--ivory-mute);margin:6px 0 8px;">
-            Active Transit: ${cfg.transit} (House ${h}) · Sub-Period: ${activeAntar} (${activeAntarSanskrit})
+            Active Transit: ${cfg.transit} (House ${h}) · Sub-Period: ${activeAntar} (${activeAntarSanskrit} · ${adNavtara.name} Tara #${adNavtara.num})
           </div>
           <p class="body-text" style="font-size:13px;margin-bottom:8px;">${cfg.body(h)}</p>
           <div style="background:var(--surface-elevated);padding:8px 12px;border-radius:6px;font-size:11px;color:var(--gold);">
-            ✦ <strong>${cfg.datesLabel}:</strong> ${mDate.name} ${cfg.days} · <em>${cfg.note}</em>
+            ✦ <strong>${cfg.datesLabel}:</strong> ${mDate.name} ${lunarDates.daysText}${cautionNote} · <em>${cfg.note}</em>
           </div>
         </div>
       `;
@@ -1289,7 +1376,7 @@ body {
         ${primaryWindowLabel}
       </div>
       <p class="body-text" style="font-size:13.5px;">
-        Transit Jupiter enters Cancer and Leo, casting a direct golden 5th/9th drishti (aspect) upon your natal 7th house (${seventhSign}, ruled by ${seventhLord}). Concurrently, operating in your active <strong>${activeDasha} Mahadasha & ${activeAntar} (${activeAntarSanskrit}) Antardasha</strong>, your dasha dispositors reach harmonious aspect with your D-9 Navamsha lagnesh (${d9LagnaLord}), dissolving prior timing blockages.
+        ${jupiterTransitNarrative} Concurrently, operating in your active <strong>${activeDasha} Mahadasha &amp; ${activeAntar} (${activeAntarSanskrit}) Antardasha</strong> (${adNavtara.name} Tara #${adNavtara.num}), your dasha dispositors align with your D-9 Navamsha lagnesh (${d9LagnaLord}), clarifying partnership timing.${adNavtara.isFriction ? ` <em>Navtara Caution:</em> ${activeAntar} falls in ${adNavtara.name} Tara—proceed through steady family verification rather than impulse.` : ""}
       </p>
     </div>
 
@@ -1861,14 +1948,14 @@ ${radarPagesHtml}
     <div class="luxury-card" style="margin-bottom:14px;">
       <div class="card-title">1. JUPITER (GURU) SANCTIONING TRANSIT</div>
       <p class="body-text">
-        Transit Jupiter enters Cancer and Leo, casting a direct 5th and 9th trine aspect onto your 7th house (${seventhSign}) and 7th lord (${seventhLord}). Guru dissolves prior misunderstandings and sends elder blessings into your life.
+        ${jupiterTransitNarrative}
       </p>
     </div>
 
     <div class="luxury-card" style="margin-bottom:14px;">
       <div class="card-title">2. SATURN (SHANI) ANCHORING TRANSIT</div>
       <p class="body-text">
-        Saturn transiting Pisces and Aries concludes its prior harsh aspects. Shani now shifts from being a delaying taskmaster to a cementing anchor, ensuring that the matrimonial bond formed in this cycle endures across lifetimes.
+        ${saturnTransitNarrative}
       </p>
     </div>
 
@@ -1969,7 +2056,7 @@ ${radarPagesHtml}
     <div class="luxury-card" style="margin-bottom:14px;">
       <div class="card-title">✦ PRIMARY MARITAL GEMSTONE: ${primaryGem.name}</div>
       <p class="body-text" style="margin-bottom:8px;">
-        Strengthens your 7th lord ${seventhLord} (${seventhSign}) for ${lagnaRashi} Ascendant—easing ${saturnRashi} Saturn relationship tension and inviting dignified alliances.
+        Strengthens your 7th lord ${seventhLord} (${seventhSign}, ${seventhLordNavtara.name} Tara #${seventhLordNavtara.num}${seventhLordIsRetro ? " · Retrograde" : ""}) for ${lagnaRashi} Ascendant—easing ${saturnRashi} Saturn relationship tension and inviting dignified alliances.
       </p>
       <div style="display:grid;grid-template-columns:repeat(4, 1fr);gap:8px;margin-top:8px;">
         <div class="matrix-item"><span class="kicker">CARAT WEIGHT</span><div class="val" style="font-size:11px;">5.25 &ndash; 7.25 Ratti</div></div>
@@ -1977,6 +2064,10 @@ ${radarPagesHtml}
         <div class="matrix-item"><span class="kicker">WEARING FINGER</span><div class="val" style="font-size:11px;">${gemFinger} (${latGender.hand})</div></div>
         <div class="matrix-item"><span class="kicker">PURIFICATION DAY</span><div class="val" style="font-size:11px;">${primaryGem.day}</div></div>
       </div>
+      ${seventhLordNavtara.isFriction || seventhLordIsRetro ? `
+      <div style="margin-top:8px;font-size:10.8px;color:#FBBF24;background:rgba(245,158,11,0.1);border-left:2.5px solid #F59E0B;padding:5px 9px;border-radius:0 4px 4px 0;">
+        <strong>Navtara &amp; Trial Guardrail:</strong> Because ${seventhLord} occupies <strong>${seventhLordNavtara.name} Tara (#${seventhLordNavtara.num})</strong>${seventhLordIsRetro ? " and is Retrograde" : ""}, wear only after a strict 3-to-7 day personal trial and prior Shastric check; prioritize Rudraksha &amp; Dana first if emotional friction arises.
+      </div>` : ""}
       <div style="margin-top:10px;background:var(--surface-elevated);padding:8px 12px;border-radius:6px;font-size:11.5px;color:var(--ivory-dim);">
         <strong style="color:var(--gold);">Alternative Uparatna (Substitute):</strong> ${uparatnaNote} · Cleanse in raw milk &amp; Ganga Jal on ${primaryGem.day} before first wear.
       </div>

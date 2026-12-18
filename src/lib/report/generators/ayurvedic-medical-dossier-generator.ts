@@ -23,7 +23,17 @@
 
 import type { ChartData } from "../../astro-engine/calculations";
 import type { PackageDossierOptions } from "../package-dossier-html-generator";
-import { buildDynamicGocharSnapshot, getActiveDashaState, getPlanetLon, getSeekerAge, resolveGender, PLANET_WEEKDAYS } from "../dossier-shared-helpers";
+import {
+  buildDynamicGocharSnapshot,
+  getActiveDashaState,
+  getPlanetLon,
+  getPlanetNavtaraSafe,
+  getSeekerAge,
+  isDusthanaLord,
+  resolveGender,
+  resolveNakshatraIndexSafe,
+  PLANET_WEEKDAYS,
+} from "../dossier-shared-helpers";
 import { calculateMedical, type MedicalResult } from "../../astro-engine/medical";
 import {
   getPlanetaryDignity,
@@ -363,7 +373,92 @@ export function generateAyurvedicMedicalDossierHTML(
 
   const tzLabel = Number(chart?.tz ?? 5.5) === 5.5 ? "IST" : `UTC${Number(chart?.tz ?? 0) >= 0 ? "+" : ""}${Number(chart?.tz ?? 0)}`;
   const medNowYear = new Date().getFullYear();
-  const medRiskPct = (base: number, idx: number) => Math.min(82, Math.max(18, base + ((((chart.lagnaNum ?? 0) * 3 + idx * 5) % 15) - 7)));
+  const birthNakIdx = resolveNakshatraIndexSafe(nakshatra, moonPlanet?.lon);
+  const dhatuBadge = (planets: string[]): { badgeClass: string; tagText: string; isStrained: boolean } => {
+    let strain = 0;
+    let strong = 0;
+    for (const p of planets) {
+      const pd = chart.planets?.[p];
+      const h = pd?.house || 1;
+      const dig = getPlanetaryDignity(p, pd?.sign || lagnaRashi).toLowerCase();
+      if ([6, 8, 12].includes(h)) strain += 1;
+      if (p !== lagnaLord && isDusthanaLord(p, lagnaIndex)) strain += 1;
+      if (dig.includes("debilitated") || dig.includes("enemy")) strain += 1;
+      if (dig.includes("exalted") || dig.includes("own") || [1, 4, 5, 9, 10].includes(h)) strong += 1;
+    }
+    if (strain >= 2) {
+      return { badgeClass: "tag-ruby", tagText: `GOVERNOR${planets.length > 1 ? "S" : ""}: ${planets.join(" / ").toUpperCase()} &middot; SENSITIVE`, isStrained: true };
+    }
+    if (strain === 1) {
+      return { badgeClass: "tag-amber", tagText: `GOVERNOR${planets.length > 1 ? "S" : ""}: ${planets.join(" / ").toUpperCase()} &middot; MONITOR`, isStrained: true };
+    }
+    if (strong >= planets.length) {
+      return { badgeClass: "tag-emerald", tagText: `GOVERNOR${planets.length > 1 ? "S" : ""}: ${planets.join(" / ").toUpperCase()} &middot; RESILIENT`, isStrained: false };
+    }
+    return { badgeClass: "tag-gold", tagText: `GOVERNOR${planets.length > 1 ? "S" : ""}: ${planets.join(" / ").toUpperCase()} &middot; BALANCED`, isStrained: false };
+  };
+  const dhatuRasa = dhatuBadge(["Moon"]);
+  const dhatuRakta = dhatuBadge(["Mars", "Sun"]);
+  const dhatuMamsa = dhatuBadge(["Mars"]);
+  const dhatuMeda = dhatuBadge(["Jupiter"]);
+  const dhatuAsthi = dhatuBadge(["Saturn", "Sun"]);
+  const dhatuMajja = dhatuBadge(["Mercury", "Mars"]);
+  const dhatuShukra = dhatuBadge(["Venus"]);
+
+  const computeMdHealthRisk = (planet: string) => {
+    const pd = chart.planets?.[planet];
+    const house = pd?.house || 1;
+    const sign = pd?.sign || lagnaRashi;
+    const dignity = getPlanetaryDignity(planet, sign).toLowerCase();
+    const nav = getPlanetNavtaraSafe(chart, planet, birthNakIdx);
+    const isDusthana = planet !== lagnaLord && isDusthanaLord(planet, lagnaIndex);
+    let risk = 30;
+    if (isDusthana) risk += 16;
+    if ([6, 8, 12].includes(house)) risk += 14;
+    if (nav.isFriction) risk += 12;
+    if (dignity.includes("debilitated") || dignity.includes("enemy")) risk += 10;
+    if (planet === lagnaLord) risk -= 12;
+    if (dignity.includes("exalted") || dignity.includes("own") || dignity.includes("friend")) risk -= 8;
+    const pct = Math.min(82, Math.max(12, Math.round(risk)));
+    const grade = pct >= 62 ? "Elevated" : pct >= 45 ? "Moderate" : pct >= 32 ? "Low-Mod" : "Low";
+    const badgeClass = pct >= 62 ? "tag-ruby" : pct >= 45 ? "tag-amber" : pct >= 32 ? "tag-gold" : "tag-emerald";
+    return { pct, grade, badgeClass, nav, house };
+  };
+  const MD_HEALTH_SPECS = [
+    { p: "Ketu", label: "Ketu", color: "var(--purple-bright)", dur: "7 Years", organ: "Pineal gland, nerve endings, viral sensitivity", vuln: "Subconscious restlessness, psychosomatic fatigue" },
+    { p: "Venus", label: "Venus (Shukra)", color: "var(--gold-bright)", dur: "20 Years", organ: "Endocrine system, kidneys, reproductive vitality", vuln: "Endocrine sugar/lipid load; guard indulgence" },
+    { p: "Sun", label: "Sun (Surya)", color: "var(--ruby-bright)", dur: "6 Years", organ: "Cardiac rhythm, spine, eyesight, cranial heat", vuln: "Pitta heat spikes, eye strain, solar burnout" },
+    { p: "Moon", label: "Moon (Chandra)", color: "var(--teal-bright)", dur: "10 Years", organ: "Lymphatic drainage, sleep quality, mucosal fluids", vuln: "Circadian fatigue, fluid sensitivity, emotional load" },
+    { p: "Mars", label: "Mars (Mangala)", color: "var(--ruby)", dur: "7 Years", organ: "Muscular tissue, blood pressure, bile, adrenal drive", vuln: "Inflammatory heat, physical exertion sprains" },
+    { p: "Rahu", label: "Rahu", color: "var(--amber)", dur: "18 Years", organ: "Enteric gut-brain axis, neurological tone, teeth", vuln: "Irregular meal timing, digital sensory fatigue" },
+    { p: "Jupiter", label: "Jupiter (Guru)", color: "var(--gold)", dur: "16 Years", organ: "Liver metabolism, arterial lipid balance, cellular repair", vuln: "Hepatic richness &amp; adipose storage pace" },
+    { p: "Saturn", label: "Saturn (Shani)", color: "var(--teal)", dur: "19 Years", organ: "Skeletal bones, teeth, knees, joints, longevity", vuln: "Joint stiffness &amp; dry tissue rigidity under stress" },
+    { p: "Mercury", label: "Mercury (Budha)", color: "var(--emerald)", dur: "17 Years", organ: "Nervous system, speech, skin, respiratory ease", vuln: "Neural overdrive; requires deep mental rest" },
+  ];
+  const mdRiskRowsHtml = MD_HEALTH_SPECS.map((spec) => {
+    const res = computeMdHealthRisk(spec.p);
+    const isActiveMd = activeDasha === spec.p;
+    return `
+        <tr${isActiveMd ? ' style="background:rgba(139,92,246,0.14);"' : ""}>
+          <td><strong style="color:${spec.color};">${spec.label}</strong>${isActiveMd ? ' <span style="font-size:8.5px;color:var(--gold-bright);">(ACTIVE)</span>' : ""}</td>
+          <td>${spec.dur}</td>
+          <td>${lagnaLord === spec.p ? "<strong>Lagna Lord!</strong> " : ""}${spec.organ}</td>
+          <td>${spec.vuln} (H${res.house} &middot; ${res.nav.name} Tara)</td>
+          <td><span class="tag-badge ${res.badgeClass}">${res.grade} &middot; ${res.pct}%</span></td>
+        </tr>`;
+  }).join("");
+
+  const ACTIVE_MD_AGENDA: Record<string, string> = {
+    Sun: "cardiac rhythm, spinal posture, ocular strain, and cranial Pitta regulation",
+    Moon: "lymphatic hydration, circadian sleep latency, and autonomic emotional steadiness",
+    Mars: "muscular drive, blood pressure regulation, and Pitta heat discharge",
+    Mercury: "nervous transmission speed, thyroid/respiratory tone, and mental recovery",
+    Jupiter: "liver glycogen, lipid balance, and steady Ojas tissue repair",
+    Venus: "endocrine harmony, kidney filtration, and refined cellular Ojas",
+    Saturn: "skeletal joints, knee/dental mineral density, and steady metabolic pacing",
+    Rahu: "enteric vagal signaling, circadian regularity, and sensory decompression",
+    Ketu: "nerve endings, pineal sleep cycles, and immune boundary clarity",
+  };
   const somaticBase = (b: number, h: number) => Math.min(95, Math.max(62, b + (([1, 4, 5, 9, 10, 11].includes(h) ? 4 : -4)) + (((chart.lagnaNum ?? 0) * 2 + h) % 5) - 2));
   const somaticStamina = somaticBase(82, lagneshData?.house || 1);
   const somaticHeat = somaticBase(78, sunHouse);
@@ -373,6 +468,13 @@ export function generateAyurvedicMedicalDossierHTML(
   const cogStressLabel = cogStressIdx <= 24 ? "LOW" : cogStressIdx <= 34 ? "LOW-MODERATE" : "MODERATE";
   const isVataDom = dominantDosha.toLowerCase().includes("vata");
   const isKaphaDom = dominantDosha.toLowerCase().includes("kapha");
+  const isPittaDom = dominantDosha.toLowerCase().includes("pitta");
+  const domLower = dominantDosha.toLowerCase();
+  const primaryDoshaTier: "kapha" | "vata" | "pitta" = domLower.startsWith("kapha") || (isKaphaDom && !isVataDom && !isPittaDom)
+    ? "kapha"
+    : domLower.startsWith("vata") || (isVataDom && !domLower.startsWith("pitta"))
+      ? "vata"
+      : "pitta";
   const powerHerb = isKaphaDom ? "Trikatu &amp; Guduchi" : isVataDom ? "Ashwagandha &amp; Bala" : "Brahmi &amp; Ghee";
   const restorativeHz = isKaphaDom ? "417 &amp; 285 Hz" : isVataDom ? "396 &amp; 141 Hz" : "528 &amp; 174 Hz";
 
@@ -997,7 +1099,13 @@ body {
         Your baseline constitution is a ${dominantDosha.includes("-") ? `dynamic <strong>${dominantDosha}</strong> blend` : `focused <strong>${dominantDosha}</strong> constitution`} driven by your natal Moon in ${moonRashi} (${moonPlanet?.nakshatra || "Ashwini"}), Ascendant in ${lagnaRashi}, and metabolic fire profile (${agniType}). Dietary, circadian, and herbal alignment must honor this primary elemental signature rather than generic one-size-fits-all regimens.
       </p>
       <p class="body-text" style="font-size:11px;margin-top:4px;">
-        <strong>The Latent Hazard:</strong> When overloaded with deadlines, Pitta overheats the gut (creating hyperacidity or inflammatory bile), while Vata dries out cellular hydration (causing dry eyes, nervous fatigue, or neck stiffness). Pacifying both requires <em>cooling moisture</em>: warm milk with cardamom, ghee, and evening walks.
+        <strong>The Latent Hazard:</strong> ${
+          primaryDoshaTier === "kapha"
+            ? `When overloaded or sedentary, Kapha heaviness slows digestive enzymes and creates mucosal congestion, morning sluggishness, or fluid retention. Balancing Kapha requires warming lightness: ginger-cinnamon tea, brisk morning movement, and light cooked greens.`
+            : primaryDoshaTier === "vata"
+              ? `When overloaded with irregular schedules, Vata dries cellular moisture—triggering dry skin, nervous tension, cervical stiffness, and variable appetite. Pacifying Vata requires grounding warmth: sesame abhyanga, warm soupy grains with A2 ghee, and fixed sleep rhythms.`
+              : `When overloaded with deadlines, Pitta elevates gastric acidity and hepatic heat${isVataDom ? ", while Vata simultaneously dries mucosal hydration" : ""}. Pacifying this intensity requires cooling nourishment: coriander-fennel infusions, sweet ripe fruits, A2 cow ghee at lunch, and calm evening walks.`
+        }
       </p>
     </div>
   </div>
@@ -1037,7 +1145,7 @@ body {
           <strong>1. Ushnam Ashniyat (Consume Warm Meals):</strong> Food must always be warm and cooked. Cold salads, refrigerated leftovers, or iced drinks disrupt ${agniType} digestion and generate toxic endotoxins (<em>Ama</em>).
         </div>
         <div>
-          <strong>2. Snigdham Ashniyat (Include Healthy Fats):</strong> Add 1 tsp pure A2 Desi Ghee at lunch so ${subjectName}'s ${dominantDosha} mucosa stays lubricated.
+          <strong>2. Snigdham Ashniyat (${primaryDoshaTier === "kapha" ? "Light Measured Fats" : "Include Healthy Fats"}):</strong> ${primaryDoshaTier === "kapha" ? `Use light cold-pressed mustard or 1/2 tsp sesame oil with warming spices rather than heavy dairy so ${subjectName}'s ${dominantDosha} channels stay clear.` : `Add 1 tsp pure A2 Desi Ghee at lunch so ${subjectName}'s ${dominantDosha} mucosa stays lubricated.`}
         </div>
         <div>
           <strong>3. Matravat Ashniyat (Eat to 75% Capacity):</strong> Reserve one-third stomach space so ${agniType} Agni digests smoothly for ${lagnaRashi}.
@@ -1059,30 +1167,85 @@ body {
         </tr>
       </thead>
       <tbody>
+        ${
+          primaryDoshaTier === "kapha"
+            ? `
+        <tr>
+          <td><strong style="color:var(--emerald-bright);">Katu (Pungent)</strong></td>
+          <td>Mars &middot; Sun</td>
+          <td>Kindles Agni &amp; clears ${dominantDosha} congestion</td>
+          <td>Favor ginger, black pepper, long pepper (Trikatu), garlic, and cinnamon</td>
+        </tr>
+        <tr>
+          <td><strong style="color:var(--teal-bright);">Tikta (Bitter)</strong></td>
+          <td>Ketu &middot; Saturn</td>
+          <td>Scrapes excess lipid/mucous stagnation (Meda/Ama)</td>
+          <td>Include fenugreek greens, bitter gourd, neem, and turmeric in daily meals</td>
+        </tr>
+        <tr>
+          <td><strong style="color:var(--gold);">Kashaya (Astringent)</strong></td>
+          <td>Saturn &middot; Mercury</td>
+          <td>Tones tissues &amp; absorbs excess Kapha moisture</td>
+          <td>Favor chickpeas, lentils, pomegranate, green apples, and Triphala tea</td>
+        </tr>
+        <tr>
+          <td><strong style="color:var(--ruby-bright);">Madhura &amp; Lavana (Sweet/Salty)</strong></td>
+          <td>Venus &middot; Moon</td>
+          <td>Aggravates Kapha heaviness and water retention</td>
+          <td>Minimize heavy cream, aged cheese, refined sweets, iced dairy, and excess salt</td>
+        </tr>`
+            : primaryDoshaTier === "vata"
+              ? `
         <tr>
           <td><strong style="color:var(--emerald-bright);">Madhura (Sweet)</strong></td>
           <td>Jupiter &middot; Moon</td>
-          <td>Pacifies both Vata &amp; Pitta; builds Ojas</td>
-          <td>Favor naturally sweet foods: Basmati rice, sweet potatoes, almonds, milk</td>
+          <td>Nourishes dry Vata nerves &amp; builds deep Ojas</td>
+          <td>Favor warm basmati, oats, sweet potatoes, soaked almonds, and A2 ghee</td>
+        </tr>
+        <tr>
+          <td><strong style="color:var(--teal-bright);">Amla (Sour)</strong></td>
+          <td>Venus</td>
+          <td>Lubricates Vata peristalsis &amp; awakens appetite</td>
+          <td>Include warm lemon water, kokum, or mild tamarind in cooked dals</td>
+        </tr>
+        <tr>
+          <td><strong style="color:var(--gold);">Lavana (Salty)</strong></td>
+          <td>Moon &middot; Mars</td>
+          <td>Anchors cellular hydration &amp; calms Vata dryness</td>
+          <td>Use small amounts of mineral rock salt (Saindhava) in warm cooked meals</td>
+        </tr>
+        <tr>
+          <td><strong style="color:var(--ruby-bright);">Tikta &amp; Kashaya (Bitter/Dry)</strong></td>
+          <td>Saturn &middot; Rahu</td>
+          <td>Increases Vata dryness, gas, and erratic peristalsis</td>
+          <td>Minimize dry crackers, cold raw crucifers, popcorn, and excessive bitter teas</td>
+        </tr>`
+              : `
+        <tr>
+          <td><strong style="color:var(--emerald-bright);">Madhura (Sweet)</strong></td>
+          <td>Jupiter &middot; Moon</td>
+          <td>Pacifies Pitta heat${isVataDom ? " &amp; Vata dryness" : ""}; builds Ojas</td>
+          <td>Favor cooling sweet foods: Basmati rice, sweet potatoes, soaked almonds, milk</td>
         </tr>
         <tr>
           <td><strong style="color:var(--teal-bright);">Tikta (Bitter)</strong></td>
           <td>Mars &middot; Ketu</td>
           <td>Cleanses liver, cools blood heat, subdues Pitta</td>
-          <td>Include leafy greens, turmeric, neem tea, and bitter gourd in small doses</td>
+          <td>Include leafy greens, turmeric, cilantro, cucumber, and neem in moderation</td>
         </tr>
         <tr>
           <td><strong style="color:var(--gold);">Kashaya (Astringent)</strong></td>
           <td>Saturn &middot; Sun</td>
-          <td>Tones mucosal membranes, heals tissue ulcers</td>
-          <td>Favor pomegranate, green tea, lentils, and Triphala decoctions</td>
+          <td>Tones mucosal membranes &amp; calms gastric acidity</td>
+          <td>Favor pomegranate, green tea, moong lentils, and Triphala infusions</td>
         </tr>
         <tr>
           <td><strong style="color:var(--ruby-bright);">Amla &amp; Katu (Sour/Pungent)</strong></td>
           <td>Sun &middot; Mars &middot; Venus</td>
           <td>Aggravates internal Pitta fire; generates bile heat</td>
           <td>Strictly minimize deep-fried snacks, vinegar, raw chilies, and sour curds</td>
-        </tr>
+        </tr>`
+        }
       </tbody>
     </table>
   </div>
@@ -1104,7 +1267,7 @@ body {
       <div class="luxury-card" style="border-left:3px solid var(--teal-bright);">
         <div style="display:flex;justify-content:space-between;align-items:center;">
           <div class="kicker" style="color:var(--teal-bright);">1. RASA DHATU &middot; रस धातु (PLASMA, LYMPH &amp; CHYLE)</div>
-          <span class="tag-badge tag-amber">GOVERNOR: MOON &middot; DELICATE</span>
+          <span class="tag-badge ${dhatuRasa.badgeClass}">${dhatuRasa.tagText}</span>
         </div>
         <p class="body-text" style="font-size:10.8px;margin-top:2px;">
           Rasa provides cellular hydration and emotional poise (<em>Preenana</em>); with Moon in your ${ordinal(moonHouse)} house (${moonRashi}), sip warm fennel-infused water across ${activeDasha} stress days.
@@ -1115,7 +1278,7 @@ body {
       <div class="luxury-card" style="border-left:3px solid var(--ruby-bright);">
         <div style="display:flex;justify-content:space-between;align-items:center;">
           <div class="kicker" style="color:var(--ruby-bright);">2. RAKTA DHATU &middot; रक्त धातु (BLOOD, ERYTHROCYTES &amp; BILE)</div>
-          <span class="tag-badge tag-emerald">GOVERNORS: MARS / SUN &middot; BALANCED</span>
+          <span class="tag-badge ${dhatuRakta.badgeClass}">${dhatuRakta.tagText}</span>
         </div>
         <p class="body-text" style="font-size:10.8px;margin-top:2px;">
           Rakta governs arterial oxygenation and hepatic vitality (<em>Jeevana</em>); with Mars in ${marsPlanet?.sign || lagnaRashi} (${ordinal(marsHouse)} H) and Sun in ${sunPlanet?.sign || lagnaRashi} (${ordinal(sunPlanet?.house || 1)} H), watch internal ${pittaPct >= 34 ? "Pitta liver heat" : "metabolic tone"} using pomegranate juice and coriander infusions.
@@ -1126,7 +1289,7 @@ body {
       <div class="luxury-card" style="border-left:3px solid var(--amber);">
         <div style="display:flex;justify-content:space-between;align-items:center;">
           <div class="kicker" style="color:var(--amber);">3. MAMSA DHATU &middot; मांस धातु (MUSCLE TISSUE &amp; STRUCTURAL FASCIA)</div>
-          <span class="tag-badge tag-amber">GOVERNOR: MARS &middot; MODERATE TONE</span>
+          <span class="tag-badge ${dhatuMamsa.badgeClass}">${dhatuMamsa.tagText}</span>
         </div>
         <p class="body-text" style="font-size:10.8px;margin-top:2px;">
           Mamsa governs muscular fascia (<em>Lepana</em>) through Mars in your ${ordinal(marsHouse)} house (${marsPlanet?.sign || lagnaRashi}), pairing structured strength drills with a daily 10-minute sesame oil stretch for ${subjectName}.
@@ -1137,10 +1300,10 @@ body {
       <div class="luxury-card" style="border-left:3px solid var(--gold-bright);">
         <div style="display:flex;justify-content:space-between;align-items:center;">
           <div class="kicker" style="color:var(--gold-bright);">4. MEDA DHATU &middot; मेद धातु (ADIPOSE &amp; LIPID LUBRICATION)</div>
-          <span class="tag-badge tag-emerald">GOVERNOR: JUPITER &middot; BALANCED</span>
+          <span class="tag-badge ${dhatuMeda.badgeClass}">${dhatuMeda.tagText}</span>
         </div>
         <p class="body-text" style="font-size:10.8px;margin-top:2px;">
-          Meda supplies lubrication to joints and protects neural sheaths (<em>Snehana</em>). Governed by Jupiter in ${jupiterPlanet?.sign || 'its sign'} (D-1) and ${jupiterPlanet?.navamsha || 'Navamsha'} (D-9), your lipid metabolism is well-regulated and responsive. You naturally metabolize reserves efficiently. <em>Protocol: Maintain pure cold-pressed oils in your cooking routine.</em>
+          Meda supplies lubrication to joints and protects neural sheaths (<em>Snehana</em>). Governed by Jupiter in ${jupiterPlanet?.sign || 'its sign'} (House ${jupiterPlanet?.house || 1}, ${jupiterPlanet?.navamsha || 'Navamsha'} D-9), ${dhatuMeda.isStrained ? "prioritize light lipid digestion and daily walking to prevent adipose stagnation" : "your lipid metabolism stays responsive when supported by clean cold-pressed oils"}.
         </p>
       </div>
     </div>
@@ -1163,10 +1326,10 @@ body {
       <div class="luxury-card" style="border-left:3px solid var(--purple-bright);">
         <div style="display:flex;justify-content:space-between;align-items:center;">
           <div class="kicker" style="color:var(--purple-bright);">5. ASTHI DHATU &middot; अस्थि धातु (BONE, CARTILAGE &amp; TEETH)</div>
-          <span class="tag-badge tag-emerald">GOVERNORS: SATURN / SUN &middot; RESILIENT</span>
+          <span class="tag-badge ${dhatuAsthi.badgeClass}">${dhatuAsthi.tagText}</span>
         </div>
         <p class="body-text" style="font-size:10.8px;margin-top:2px;">
-          Asthi gives structural architecture to the frame (<em>Dharana</em>). Governed by Saturn in ${saturnPlanet?.sign || 'its sign'} (House ${saturnPlanet?.house || 1}) and the Sun (${sunPlanet?.sign || 'its sign'} House ${sunPlanet?.house || 1}), your skeletal density and teeth possess solid endurance. Ensure consistent dietary calcium and Vitamin D synthesis via morning sunlight to maintain lumbar flexibility and joint warmth.
+          Asthi gives structural architecture to the frame (<em>Dharana</em>). Governed by Saturn in ${saturnPlanet?.sign || 'its sign'} (House ${saturnPlanet?.house || 1}) and the Sun (${sunPlanet?.sign || 'its sign'} House ${sunPlanet?.house || 1}), ${dhatuAsthi.isStrained ? "guard bone density and lumbar flexibility with warm sesame oil massage and morning Vitamin D" : "skeletal endurance stays solid with regular morning sunlight and mineral-rich warm meals"}.
         </p>
       </div>
 
@@ -1174,10 +1337,10 @@ body {
       <div class="luxury-card" style="border-left:3px solid var(--emerald-bright);">
         <div style="display:flex;justify-content:space-between;align-items:center;">
           <div class="kicker" style="color:var(--emerald-bright);">6. MAJJA DHATU &middot; मज्जा धातु (BONE MARROW &amp; NERVOUS SYSTEM)</div>
-          <span class="tag-badge tag-emerald">GOVERNORS: MERCURY / MARS &middot; ROBUST</span>
+          <span class="tag-badge ${dhatuMajja.badgeClass}">${dhatuMajja.tagText}</span>
         </div>
         <p class="body-text" style="font-size:10.8px;margin-top:2px;">
-          Majja fills the bone cavities and constitutes the central and peripheral nervous system, neural firing, and intuition (<em>Poorana</em>). With Mercury in ${mercuryPlanet?.sign || 'its sign'} (House ${mercuryPlanet?.house || 1}), your neural processing speed is formidable, with high cognitive stamina for strategic analysis and abstract problem-solving. <em>Protocol: ${powerHerb} infusion to soothe neural synapses after intense problem-solving.</em>
+          Majja constitutes bone marrow and peripheral neural signaling (<em>Poorana</em>). With Mercury in ${mercuryPlanet?.sign || 'its sign'} (House ${mercuryPlanet?.house || 1}), ${dhatuMajja.isStrained ? "buffer cognitive overwork and screen strain intentionally" : "neural processing speed stays crisp when paired with rhythmic rest"}. <em>Protocol: ${powerHerb} infusion to soothe neural synapses.</em>
         </p>
       </div>
 
@@ -1185,7 +1348,7 @@ body {
       <div class="luxury-card" style="border-left:3px solid var(--gold-bright);">
         <div style="display:flex;justify-content:space-between;align-items:center;">
           <div class="kicker" style="color:var(--gold-bright);">7. SHUKRA DHATU &amp; OJAS &middot; शुक्र धातु एवं ओजस (VITAL REGENERATIVE ESSENCE)</div>
-          <span class="tag-badge tag-gold">GOVERNOR: VENUS &middot; RADIANT RESILIENCE</span>
+          <span class="tag-badge ${dhatuShukra.badgeClass}">${dhatuShukra.tagText}</span>
         </div>
         <p class="body-text" style="font-size:10.8px;margin-top:2px;">
           Shukra governs endocrine vitality, cellular regeneration, and reproductive stamina (<em>Garbhotpadana</em>). From the distillation of Shukra arises <strong>Ojas</strong> &mdash; the ultimate golden biological shield that prevents viral infections and premature cellular senescence. Your Ojas score of <strong>${ojasScore}/100</strong> (${ojasRating}) reflects your constitutional reserve.
@@ -1199,7 +1362,9 @@ body {
         ✦ CLASSICAL RASAYANA RECIPE FOR OJAS NOURISHMENT
       </div>
       <p class="body-text" style="font-size:10.8px;">
-        Warm A2 Cow Milk (boiled with 2 crushed green cardamoms, 1 pinch of nutmeg, 1 saffron strand, and 1 teaspoon of pure cow ghee). Consume at 9:30 PM before bed. In Charaka Samhita, this sacred preparation directly enters the Rasa and Shukra channels, calming nocturnal Vata and ensuring deep cellular repair.
+        ${primaryDoshaTier === "kapha"
+          ? `Warm Spiced Turmeric-Ginger Herbal Infusion (simmered water with 1/4 tsp dry ginger, 1 pinch turmeric, 2 crushed black peppercorns, and 1 crushed cardamom pod; zero heavy dairy or butterfat). Consume warm around 9:00 PM to keep Kapha channels light while nurturing clean Ojas circulation.`
+          : `Warm A2 Cow Milk (boiled with 2 crushed green cardamoms, 1 pinch of nutmeg, 1 saffron strand, and 1 teaspoon of pure cow ghee). Consume at 9:30 PM before bed. In Charaka Samhita, this sacred preparation directly enters the Rasa and Shukra channels, calming nocturnal ${dominantDosha} balance and ensuring deep cellular repair.`}
       </p>
     </div>
   </div>
@@ -1435,7 +1600,7 @@ body {
 <section class="page">
   ${headerRail("PILLAR III: ENTERIC GUT-BRAIN AXIS")}
   <div>
-    <h2 class="display-l" style="margin-bottom:6px;">Vata Nervous System Grounding &amp; Enteric-Gut Axis</h2>
+    <h2 class="display-l" style="margin-bottom:6px;">${dominantDosha} Nervous System Grounding &amp; Enteric-Gut Axis</h2>
     <p class="body-text" style="margin-bottom:10px;">
       Modern neuro-gastroenterology confirms what Maharishi Parashara declared millennia ago: the digestive tract contains a dedicated nervous system &mdash; the <strong>Enteric Nervous System (ENS)</strong> &mdash; housing over 500 million neurons and producing 90% of the body's serotonin. In your chart, this axis is calibrated to your ${lagnaRashi} Lagna.
     </p>
@@ -1476,13 +1641,19 @@ body {
       </div>
     </div>
 
-    <!-- Vata Food Guidelines -->
+    <!-- Dosha-Aligned Gut Guidelines -->
     <div class="luxury-card" style="border-top:2px solid var(--teal-bright);">
       <div class="card-title" style="color:var(--teal-bright);font-size:11px;margin-bottom:2px;">
-        ✦ VATA PACIFYING DIETARY ANCHORS
+        ✦ ${dominantDosha.toUpperCase()} ENTERIC DIETARY ANCHORS
       </div>
       <p class="body-text" style="font-size:10.5px;">
-        Favor: Warm khichdi with ghee, steamed seasonal squash, soaked almonds, dates, stewed apples with cloves. Avoid: Raw cabbage, broccoli, popcorn, cold carbonated energy drinks, and dry chips during hectic work phases.
+        ${
+          primaryDoshaTier === "kapha"
+            ? "Favor: Light spiced millet or barley khichdi, steamed greens with ginger, soaked apricots, baked apples with cinnamon. Avoid: Iced milkshakes, heavy aged cheese, deep-fried sweets, and daytime napping."
+            : primaryDoshaTier === "vata"
+              ? "Favor: Warm khichdi with A2 ghee, steamed seasonal squash, soaked almonds, dates, stewed apples with cloves. Avoid: Raw cabbage, popcorn, iced carbonated drinks, and dry crackers during hectic work phases."
+              : "Favor: Cooling basmati rice with coriander, steamed zucchini, sweet pears, pomegranate, fennel-cardamom infusions. Avoid: Excess red chilies, vinegar pickles, sour fermented curds, and skipped midday meals."
+        }
       </p>
     </div>
   </div>
@@ -1570,69 +1741,7 @@ body {
         </tr>
       </thead>
       <tbody>
-        <tr>
-          <td><strong style="color:var(--purple-bright);">Ketu</strong></td>
-          <td>7 Years</td>
-          <td>Pineal gland, nerve endings, viral sensitivity</td>
-          <td>Subconscious restlessness, mysterious allergies</td>
-          <td><span class="tag-badge tag-amber">Low-Mod &middot; ${medRiskPct(35, 1)}%</span></td>
-        </tr>
-        <tr>
-          <td><strong style="color:var(--gold-bright);">Venus (Shukra)</strong></td>
-          <td>20 Years</td>
-          <td>${lagnaLord === "Venus" ? "<strong>Lagna Lord!</strong> " : ""}Endocrine system, kidneys, reproductive vitality</td>
-          <td>Excellent Ojas; watch for rich dietary indulgence</td>
-          <td><span class="tag-badge tag-emerald">Low &middot; 20%</span></td>
-        </tr>
-        <tr>
-          <td><strong style="color:var(--ruby-bright);">Sun (Surya)</strong></td>
-          <td>6 Years</td>
-          <td>${lagnaLord === "Sun" ? "<strong>Lagna Lord!</strong> " : ""}Cardiac rhythm, spine, eyesight, cranial heat</td>
-          <td>Pitta flare-ups, seasonal fever, eye strain</td>
-          <td><span class="tag-badge tag-gold">Moderate &middot; ${medRiskPct(45, 2)}%</span></td>
-        </tr>
-        <tr>
-          <td><strong style="color:var(--teal-bright);">Moon (Chandra)</strong></td>
-          <td>10 Years</td>
-          <td>${lagnaLord === "Moon" ? "<strong>Lagna Lord!</strong> " : ""}Lymphatic drainage, sleep quality, mucous membranes</td>
-          <td>Emotional burnout, fluid retention, sleep latency</td>
-          <td><span class="tag-badge tag-amber">Moderate &middot; 50%</span></td>
-        </tr>
-        <tr>
-          <td><strong style="color:var(--ruby);">Mars (Mangala)</strong></td>
-          <td>7 Years</td>
-          <td>${lagnaLord === "Mars" ? "<strong>Lagna Lord!</strong> " : ""}Muscular tissue, blood pressure, bile, adrenal drive</td>
-          <td>High physical stamina; watch for sports/traffic sprains</td>
-          <td><span class="tag-badge tag-amber">Mod-High &middot; ${medRiskPct(55, 3)}%</span></td>
-        </tr>
-        <tr>
-          <td><strong style="color:var(--amber);">Rahu</strong></td>
-          <td>18 Years</td>
-          <td>Enteric gut-brain axis, neurological fatigue, teeth</td>
-          <td>Digital eye fatigue, erratic meal times, vocal strain</td>
-          <td><span class="tag-badge tag-gold">Moderate &middot; ${medRiskPct(48, 4)}%</span></td>
-        </tr>
-        <tr>
-          <td><strong style="color:var(--gold);">Jupiter (Guru)</strong></td>
-          <td>16 Years</td>
-          <td>${lagnaLord === "Jupiter" ? "<strong>Lagna Lord!</strong> " : ""}Liver metabolism, arterial lipid balance, cellular repair</td>
-          <td>Supreme restorative era; high cellular wisdom</td>
-          <td><span class="tag-badge tag-emerald">Low &middot; 18%</span></td>
-        </tr>
-        <tr>
-          <td><strong style="color:var(--teal);">Saturn (Shani)</strong></td>
-          <td>19 Years</td>
-          <td>${lagnaLord === "Saturn" ? "<strong>Lagna Lord!</strong> " : ""}Skeletal bones, teeth, knees, joints, longevity</td>
-          <td>Vata joint stiffness; requires warm abhyanga oil massage</td>
-          <td><span class="tag-badge tag-amber">Moderate &middot; ${medRiskPct(52, 5)}%</span></td>
-        </tr>
-        <tr>
-          <td><strong style="color:var(--emerald);">Mercury (Budha)</strong></td>
-          <td>17 Years</td>
-          <td>${lagnaLord === "Mercury" ? "<strong>Lagna Lord!</strong> " : ""}Nervous system, speech, respiratory ease</td>
-          <td>Intellectual vitality; rapid physical recovery with rest</td>
-          <td><span class="tag-badge tag-emerald">Low &middot; 15%</span></td>
-        </tr>
+        ${mdRiskRowsHtml}
       </tbody>
     </table>
 
@@ -1670,7 +1779,7 @@ body {
         Biological Agenda of Your ${activeDasha} Mahadasha (${chart.planets?.[activeDasha]?.sign || lagnaRashi} &middot; ${ordinal(chart.planets?.[activeDasha]?.house || 1)} House)
       </h3>
       <p class="body-text" style="font-size:11px;">
-        During your active <strong>${activeDasha}</strong> period (placed in ${chart.planets?.[activeDasha]?.sign || lagnaRashi}, ${ordinal(chart.planets?.[activeDasha]?.house || 1)} house), bodily demand centers on ${activeDasha === "Ketu" ? "nerve endings, pineal sleep cycles, and immune boundary clarity" : activeDasha === "Mars" ? "muscular drive, blood pressure regulation, and Pitta heat discharge" : activeDasha === "Saturn" ? "skeletal joints, posture, and steady metabolic pacing" : activeDasha === "Jupiter" ? "liver glycogen, lipid balance, and Ojas expansion" : "nervous transmission pathways, ocular muscles, and adrenal reserve"}.
+        During your active <strong>${activeDasha}</strong> period (placed in ${chart.planets?.[activeDasha]?.sign || lagnaRashi}, ${ordinal(chart.planets?.[activeDasha]?.house || 1)} house), bodily demand centers on ${ACTIVE_MD_AGENDA[activeDasha] || "nervous transmission pathways, ocular muscles, and adrenal reserve"}.
       </p>
     </div>
 
@@ -2132,11 +2241,11 @@ body {
     <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px;">
       <div class="luxury-card" style="border-left:3px solid var(--emerald-bright);">
         <div style="display:flex;justify-content:space-between;align-items:center;">
-          <div class="kicker" style="color:var(--emerald-bright);">1. BRAHMI &amp; SHANKHPUSHPI GHRITA (FOR NEURO-COGNITIVE CALM)</div>
+          <div class="kicker" style="color:var(--emerald-bright);">1. BRAHMI &amp; SHANKHPUSHPI (${primaryDoshaTier === "kapha" ? "LIGHT HERBAL BASE" : "MEDHYA GHRITA"})</div>
           <span class="tag-badge tag-emerald">MEDHYA RASAYANA</span>
         </div>
         <p class="body-text" style="font-size:10.8px;margin-top:2px;">
-          <em>Bacopa monnieri</em> and <em>Convolvulus pluricaulis</em> infused in pure cow ghee. This is the premier classical cognitive tonic for ${lagnaRashi} Lagna natives. It repairs synaptic fatigue, cools cranial heat, and enhances memory retention without causing physical drowsiness. <em>Dose: 1/2 teaspoon in warm milk at night.</em>
+          <em>Bacopa monnieri</em> and <em>Convolvulus pluricaulis</em> calibrated for ${lagnaRashi} physiology. ${primaryDoshaTier === "kapha" ? "Taken as light Brahmi–Trikatu churna with warm honey-water in the morning to sharpen clarity without adding heaviness." : "Infused in A2 cow ghee (1/2 tsp in warm milk or warm water at night) to soothe synaptic fatigue and enhance memory retention."}
         </p>
       </div>
 
@@ -2152,11 +2261,11 @@ body {
 
       <div class="luxury-card" style="border-left:3px solid var(--gold-bright);">
         <div style="display:flex;justify-content:space-between;align-items:center;">
-          <div class="kicker" style="color:var(--gold-bright);">3. SHATAVARI &amp; ASHWAGANDHA RASAYANA (FOR OJAS EXPANSION)</div>
+          <div class="kicker" style="color:var(--gold-bright);">3. ${powerHerb.toUpperCase()} RASAYANA (FOR OJAS EXPANSION)</div>
           <span class="tag-badge tag-gold">OJAS VARDHAK</span>
         </div>
         <p class="body-text" style="font-size:10.8px;margin-top:2px;">
-          Cooling <em>Asparagus racemosus</em> paired with adrenal-grounding <em>Withania somnifera</em> rebuilds ${lagnaRashi} Ojas (${ojasScore}/100) during ${activeDasha} strain (1/2 tsp in warm morning almond milk).
+          Targeted botanical pair (${powerHerb}) rebuilds ${lagnaRashi} Ojas (${ojasScore}/100) during ${activeDasha} strain without aggravating ${dominantDosha} balance.
         </p>
       </div>
     </div>
@@ -2174,22 +2283,61 @@ body {
           </tr>
         </thead>
         <tbody>
+          ${
+            primaryDoshaTier === "kapha"
+              ? `
           <tr>
-            <td>A2 Desi Cow Ghee, cold-pressed sesame &amp; olive oil</td>
-            <td>Refined seed oils (canola, soybean, corn), trans fats</td>
+            <td>Light cold-pressed mustard or flax oil (measured 1–2 tsp)</td>
+            <td>Heavy clarified butter, thick cream, deep-fried pastries</td>
           </tr>
           <tr>
-            <td>Warm basmati rice, quinoa, cooked rolled oats</td>
-            <td>Dry cold breakfast cereals, raw flour, dry crackers</td>
+            <td>Aged barley, millet (bajra/jowar), buckwheat, moong dal</td>
+            <td>Polished white flour pastries, heavy wheat, cold pasta</td>
           </tr>
           <tr>
-            <td>Sweet ripe fruits: Pears, sweet apples, soaked figs, raisins</td>
-            <td>Sour unripe citrus, sour plums, fermented pickles, vinegar</td>
+            <td>Light astringent fruits: Pomegranate, berries, green apples, pears</td>
+            <td>Bananas, heavy chilled avocados, sugary canned juices</td>
           </tr>
           <tr>
-            <td>Digestive spices: Cumin, coriander, fennel, cardamom, ginger</td>
-            <td>Excess red chili powder, habanero, raw garlic, raw mustard</td>
+            <td>Warming spices: Dry ginger, black pepper, turmeric, cinnamon</td>
+            <td>Excess refined sugar, table salt, iced cold beverages</td>
+          </tr>`
+              : primaryDoshaTier === "vata"
+                ? `
+          <tr>
+            <td>Warm A2 Desi Cow Ghee and cold-pressed sesame oil</td>
+            <td>Dry fat-free foods, refined seed oils, trans fats</td>
           </tr>
+          <tr>
+            <td>Well-cooked basmati rice, oats, moong khichdi, warm soups</td>
+            <td>Dry puffed cornflakes, popcorn, raw dry crackers</td>
+          </tr>
+          <tr>
+            <td>Stewed sweet fruits: Soaked dates, figs, stewed apples, ripe papaya</td>
+            <td>Cold frozen smoothies, unripe astringent apples, raw melons</td>
+          </tr>
+          <tr>
+            <td>Warming carminatives: Cumin, fresh ginger, ajwain, cardamom, nutmeg</td>
+            <td>Excess espresso shots, dry chili flakes, cold iced salads</td>
+          </tr>`
+                : `
+          <tr>
+            <td>A2 Desi Cow Ghee, coconut &amp; cold-pressed olive oil</td>
+            <td>Refined seed oils (canola, soybean, corn), deep-fried snacks</td>
+          </tr>
+          <tr>
+            <td>Cooling basmati rice, barley, quinoa, cooked rolled oats</td>
+            <td>Hot fermented breads, excessive salted chips, dry crackers</td>
+          </tr>
+          <tr>
+            <td>Sweet cooling fruits: Pears, sweet apples, pomegranate, soaked figs</td>
+            <td>Sour unripe citrus, fermented pickles, vinegar dressings</td>
+          </tr>
+          <tr>
+            <td>Cooling spices: Coriander, fennel, cardamom, mint, small fresh ginger</td>
+            <td>Excess red chili powder, habanero, raw garlic, sour mustard</td>
+          </tr>`
+          }
         </tbody>
       </table>
     </div>
@@ -2297,7 +2445,7 @@ body {
           </tr>
           <tr>
             <td><strong>12:30 &ndash; 01:30 PM</strong></td>
-            <td>Principal Midday Meal: Cooked grains, lentils, fresh veggies, 1 tsp A2 Ghee; 100 steps walk</td>
+            <td>${primaryDoshaTier === "kapha" ? "Principal Midday Meal: Warm barley/millet, spiced moong dal, steamed bitter greens (zero heavy dairy/ghee); 100 steps walk" : "Principal Midday Meal: Cooked grains, lentils, fresh veggies, 1 tsp A2 Ghee; 100 steps walk"}</td>
             <td>Sun Midday Agni Zenith</td>
           </tr>
           <tr>
@@ -2312,7 +2460,7 @@ body {
           </tr>
           <tr>
             <td><strong>09:30 &ndash; 10:30 PM</strong></td>
-            <td>Warm spiced milk with nutmeg/ghee; 2 drops ghee in navel; 432 Hz audio; sleep by 10:30 PM</td>
+            <td>${primaryDoshaTier === "kapha" ? "Warm spiced turmeric-ginger herbal infusion (zero heavy dairy or ghee); dry brush / light Abhyanga; 432 Hz audio; sleep by 10:30 PM" : "Warm spiced milk with nutmeg/ghee; 2 drops ghee in navel; 432 Hz audio; sleep by 10:30 PM"}</td>
             <td>Moon &middot; Saturn Delta Rest</td>
           </tr>
         </tbody>

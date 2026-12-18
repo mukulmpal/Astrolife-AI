@@ -194,19 +194,9 @@ export function generateGoldenMuhuratDossierHTML(
   const lord4Pd = chart.planets?.[lord4];
   const lord4House = lord4Pd?.house || 4;
 
-  // Native age & timezone-aware eclipse formatter
+  // Native age & timezone context
   const tzNum = typeof chart?.tz === "number" && Number.isFinite(chart.tz) ? chart.tz : 5.5;
   const tzLabel = Math.abs(tzNum - 5.5) < 0.01 ? "IST" : `UTC${tzNum >= 0 ? "+" : ""}${tzNum}`;
-  const fmtFromIstMin = (istMinutes: number) => {
-    const shifted = Math.round(istMinutes + (tzNum - 5.5) * 60);
-    const wrapped = ((shifted % 1440) + 1440) % 1440;
-    const h24 = Math.floor(wrapped / 60);
-    const mm = wrapped % 60;
-    const ap = h24 >= 12 ? "PM" : "AM";
-    const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
-    return `${h12.toString().padStart(2, "0")}:${mm.toString().padStart(2, "0")} ${ap}`;
-  };
-  const fmtIstWindow = (sMin: number, eMin: number) => `${fmtFromIstMin(sMin)} &ndash; ${fmtFromIstMin(eMin)} (${tzLabel})`;
   const nativeAge = typeof seekerAge === "number" ? seekerAge : (new Date().getFullYear() - (parseInt(String(birthDate).slice(0, 4), 10) || 1995));
   const isMatureNative = nativeAge >= 38;
 
@@ -249,7 +239,10 @@ export function generateGoldenMuhuratDossierHTML(
   const cleanLagnaIdx = lagnaIdxNum >= 0 ? lagnaIdxNum : 0;
   const nowMuhurat = new Date();
   const targetYear = nowMuhurat.getFullYear() + (nowMuhurat.getMonth() >= 10 ? 1 : 0);
-  const gocharMuh = buildDynamicGocharSnapshot(cleanLagnaIdx, tzNum, nowMuhurat);
+  const gocharRefDate = targetYear > nowMuhurat.getFullYear()
+    ? new Date(Date.UTC(targetYear, 3, 15, 6, 0, 0))
+    : nowMuhurat;
+  const gocharMuh = buildDynamicGocharSnapshot(cleanLagnaIdx, tzNum, gocharRefDate);
   const curJupSignMuh = gocharMuh.current.jupiter.sign;
   const curJupHouseMuh = gocharMuh.current.jupiter.house;
   const curJupDigMuh = gocharMuh.current.jupiter.dignityTag;
@@ -316,9 +309,14 @@ export function generateGoldenMuhuratDossierHTML(
   let deepavaliLabel = `Oct/Nov ${targetYear}`;
   let pitruStartLabel = `Sep ${targetYear}`;
   let pitruEndLabel = `Sep ${targetYear}`;
-  const dynamicEclipses: Array<{ name: string; dateLabel: string; window: string; protocol: string; isSolar: boolean }> = [];
+  const dynamicEclipses: Array<{ iso: string; name: string; dateLabel: string; window: string; protocol: string; isSolar: boolean }> = [];
+  const totalYearDays = (targetYear % 4 === 0 && targetYear % 100 !== 0) || targetYear % 400 === 0 ? 366 : 365;
 
-  for (let dayOfYear = 2; dayOfYear <= 364; dayOfYear += 3) {
+  let lockedAkshaya = false;
+  let lockedVijaya = false;
+  let lockedDeepavali = false;
+
+  for (let dayOfYear = 1; dayOfYear <= totalYearDays; dayOfYear += 1) {
     const dt = new Date(Date.UTC(targetYear, 0, dayOfYear, 6, 0, 0));
     const m = dt.getUTCMonth();
     const dNum = dt.getUTCDate();
@@ -332,14 +330,40 @@ export function generateGoldenMuhuratDossierHTML(
     const yogaName = String(p.yoga || "");
     const karanaName = String(p.karana || "");
 
+    const getSunSignOnDate = () => {
+      const plDay = computePlanets(getJD(iso, "12:00", tzNum));
+      const sunDeg = ((plDay.Sun % 360) + 360) % 360;
+      return SIGN_NAMES[Math.floor(sunDeg / 30)];
+    };
+
     if (m >= 3 && m <= 4 && p.paksha === "Shukla" && tithiName === "Tritiya") {
-      akshayaLabel = label;
+      const sSign = getSunSignOnDate();
+      if (sSign === "Aries") {
+        akshayaLabel = label;
+        lockedAkshaya = true;
+      } else if (!lockedAkshaya) {
+        akshayaLabel = label;
+        lockedAkshaya = true;
+      }
     }
     if (m >= 8 && m <= 9 && p.paksha === "Shukla" && tithiName === "Dashami") {
-      vijayadashamiLabel = label;
+      const sSign = getSunSignOnDate();
+      if (sSign === "Virgo") {
+        vijayadashamiLabel = label;
+        lockedVijaya = true;
+      } else if (!lockedVijaya && (sSign === "Libra" || dNum <= 25)) {
+        vijayadashamiLabel = label;
+        lockedVijaya = true;
+      }
     }
     if ((m === 9 || m === 10) && p.paksha === "Krishna" && (tithiName === "Amavasya" || tithiName === "Chaturdashi")) {
-      deepavaliLabel = label;
+      const sSign = getSunSignOnDate();
+      if (sSign === "Libra" && tithiName === "Amavasya") {
+        deepavaliLabel = label;
+        lockedDeepavali = true;
+      } else if (!lockedDeepavali && sSign === "Libra" && tithiName === "Chaturdashi") {
+        deepavaliLabel = label;
+      }
     }
 
     if (RIKTA_TITHIS.has(tithiName) || tithiName === "Amavasya") continue;
@@ -373,7 +397,7 @@ export function generateGoldenMuhuratDossierHTML(
   }
 
   // Scan Pitru Paksha (Ashwin/Bhadrapada Krishna fortnight in Sep/Oct) & Solar/Lunar nodal eclipse portals
-  for (let dayOfYear = 1; dayOfYear <= 365; dayOfYear += 1) {
+  for (let dayOfYear = 1; dayOfYear <= totalYearDays; dayOfYear += 1) {
     const dt = new Date(Date.UTC(targetYear, 0, dayOfYear, 6, 0, 0));
     const m = dt.getUTCMonth();
     const dNum = dt.getUTCDate();
@@ -403,12 +427,13 @@ export function generateGoldenMuhuratDossierHTML(
 
     if (sunNodeDist <= 16.5 && (isNewMoon || isFullMoon) && dynamicEclipses.length < 4) {
       const last = dynamicEclipses[dynamicEclipses.length - 1];
-      if (!last || Math.abs(new Date(iso).getTime() - new Date(last.dateLabel).getTime()) > 20 * 86400_000) {
+      if (!last || Math.abs(new Date(iso).getTime() - new Date(last.iso).getTime()) > 20 * 86400_000) {
         const isSolar = isNewMoon;
         dynamicEclipses.push({
+          iso,
           name: isSolar ? "Solar Eclipse Portal (Surya Grahan)" : "Lunar Eclipse Portal (Chandra Grahan)",
           dateLabel: label,
-          window: isSolar ? fmtIstWindow(13 * 60 + 30, 19 * 60 + 30) : fmtIstWindow(20 * 60, 23 * 60 + 30),
+          window: isSolar ? "Full-Day Sutak Window (~12h Prior)" : "Evening / Full-Day Sutak Window (~9h Prior)",
           protocol: isSolar
             ? "Solar Grahan Sutak: Pause commercial filings & algorithmic risk; prioritize Japa & quiet review."
             : "Lunar Grahan Sutak: Avoid irreversible legal contracts; maintain calm meditative clarity.",
@@ -420,10 +445,10 @@ export function generateGoldenMuhuratDossierHTML(
   const eclipseRows = dynamicEclipses.length >= 2
     ? dynamicEclipses
     : [
-        { name: "Solar Eclipse Window", dateLabel: `Q1 ${targetYear}`, window: fmtIstWindow(14 * 60 + 30, 20 * 60 + 30), protocol: "Pause commercial filings; spiritual quietude.", isSolar: true },
-        { name: "Lunar Eclipse Window", dateLabel: `Q1/Q2 ${targetYear}`, window: fmtIstWindow(20 * 60, 23 * 60 + 30), protocol: "Avoid major commitments during Grahan peak.", isSolar: false },
-        { name: "Solar Eclipse Window", dateLabel: `Q3 ${targetYear}`, window: fmtIstWindow(13 * 60, 19 * 60), protocol: "Digital detox; avoid asset disbursements.", isSolar: true },
-        { name: "Lunar Eclipse Window", dateLabel: `Q3/Q4 ${targetYear}`, window: fmtIstWindow(22 * 60, 25 * 60 + 30), protocol: "Observe Sutak pause; constructive routine only.", isSolar: false },
+        { name: "Solar Eclipse Window", dateLabel: `Q1 ${targetYear}`, window: "Full-Day Solar Grahan Sutak (~12h Prior)", protocol: "Pause commercial filings; spiritual quietude.", isSolar: true },
+        { name: "Lunar Eclipse Window", dateLabel: `Q1/Q2 ${targetYear}`, window: "Evening Lunar Grahan Sutak (~9h Prior)", protocol: "Avoid major commitments during Grahan peak.", isSolar: false },
+        { name: "Solar Eclipse Window", dateLabel: `Q3 ${targetYear}`, window: "Full-Day Solar Grahan Sutak (~12h Prior)", protocol: "Digital detox; avoid asset disbursements.", isSolar: true },
+        { name: "Lunar Eclipse Window", dateLabel: `Q3/Q4 ${targetYear}`, window: "Evening Lunar Grahan Sutak (~9h Prior)", protocol: "Observe Sutak pause; constructive routine only.", isSolar: false },
       ];
 
   const FAVORABLE_TARAS = new Set([2, 4, 6, 8, 9]);
@@ -465,15 +490,44 @@ export function generateGoldenMuhuratDossierHTML(
   const shravanaTara = calculateTaraBala(nakshatra, "Shravana");
   const swatiTara = calculateTaraBala(nakshatra, "Swati");
 
-  // Top 3 commercial launch windows dynamically filtered from rolling Panchang pool
-  const commercialLaunchRows = MASTER_YEAR_POOL
-    .map(d => {
+  // Top 3 upcoming commercial launch windows filtered from rolling Panchang pool (never locked to January)
+  const todayMuhIso = nowMuhurat.toISOString().slice(0, 10);
+  const upcomingRankedLaunch = MASTER_YEAR_POOL
+    .filter((d) => d.iso >= todayMuhIso)
+    .map((d) => {
       const tb = calculateTaraBala(nakshatra, d.nakshatra);
       const weekday = new Date(d.iso + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" });
       return { ...d, tb, weekday };
     })
-    .filter(d => FAVORABLE_TARAS.has(d.tb.taraNum))
-    .slice(0, 3)
+    .filter((d) => FAVORABLE_TARAS.has(d.tb.taraNum));
+  const launchCandidates = upcomingRankedLaunch.length >= 3
+    ? upcomingRankedLaunch
+    : MASTER_YEAR_POOL
+        .map((d) => {
+          const tb = calculateTaraBala(nakshatra, d.nakshatra);
+          const weekday = new Date(d.iso + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" });
+          return { ...d, tb, weekday };
+        })
+        .filter((d) => FAVORABLE_TARAS.has(d.tb.taraNum));
+  const sortedLaunch = launchCandidates
+    .slice()
+    .sort((a, b) => b.baseScore - a.baseScore || a.iso.localeCompare(b.iso));
+  const selectedLaunches: typeof sortedLaunch = [];
+  for (const cand of sortedLaunch) {
+    if (selectedLaunches.length >= 3) break;
+    const tooClose = selectedLaunches.some(
+      (picked) => Math.abs(new Date(cand.iso).getTime() - new Date(picked.iso).getTime()) < 14 * 86400_000
+    );
+    if (!tooClose) selectedLaunches.push(cand);
+  }
+  if (selectedLaunches.length < 3) {
+    for (const cand of sortedLaunch) {
+      if (selectedLaunches.length >= 3) break;
+      if (!selectedLaunches.some((p) => p.iso === cand.iso)) selectedLaunches.push(cand);
+    }
+  }
+  selectedLaunches.sort((a, b) => a.iso.localeCompare(b.iso));
+  const commercialLaunchRows = selectedLaunches
     .map(d => `<tr>
       <td><strong>${d.label}</strong> (${d.weekday})</td>
       <td>${d.tithi} &middot; ${d.nakshatra}</td>
@@ -1616,7 +1670,7 @@ export function generateGoldenMuhuratDossierHTML(
     </table>
 
     <div class="luxury-card" style="border-left:3px solid var(--ruby-bright);">
-      <div class="kicker" style="color:var(--ruby-bright);">STRICT PROHIBITION: NEVER TAKE VEHICLE DELIVERY ON SATURDAY TWILIGHT</div>
+      <div class="kicker" style="color:var(--ruby-bright);">${lagnesh === "Saturn" ? "STRICT PROHIBITION: AVOID TUESDAY MARS HORA &amp; RAHU KAAL" : lagnesh === "Mars" ? "STRICT PROHIBITION: AVOID SATURN HORA, GULIKA &amp; RAHU KAAL" : "STRICT PROHIBITION: NEVER TAKE VEHICLE DELIVERY ON SATURDAY TWILIGHT"}</div>
       <p class="body-text" style="font-size:10px;">
         ${lagnesh === "Saturn"
           ? `While Saturn rules steel and engines (and is your Lagnesh), avoid taking retail delivery of a personal luxury vehicle on a Tuesday or during Mars Hora / Rahu Kaal, as Mars-ruled kinetics expose the chassis to sharp collision risks. Prefer Friday (Venus Hora) or Saturday (your Lagnesh Hora) with Abhijit alignment.`
@@ -2141,8 +2195,8 @@ export function generateGoldenMuhuratDossierHTML(
         </tr>
         <tr>
           <td><strong>Luxury Vehicle Delivery</strong></td>
-          <td>Fri/Wed morning &middot; ${sampatStars[1]}</td>
-          <td>Saturday twilight &middot; Mars Hora</td>
+          <td>${lagnesh === "Saturn" ? "Fri / Sat (Lagnesh)" : lagnesh === "Mars" ? "Tue / Fri morning" : "Fri/Wed morning"} &middot; ${sampatStars[1]}</td>
+          <td>${lagnesh === "Saturn" ? "Tuesday &middot; Mars Hora &middot; Rahu Kaal" : lagnesh === "Mars" ? "Saturn Hora &middot; Gulika Kaal" : "Saturday twilight &middot; Saturn/Mars Hora"}</td>
           <td>Drive out facing North or East</td>
         </tr>
         <tr>

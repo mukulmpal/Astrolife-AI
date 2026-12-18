@@ -26,7 +26,7 @@ import type { ChartData } from "../../astro-engine/calculations";
 import { calculateSarvatobhadraGrid } from "../../astro-engine/sarvatobhadra-grid";
 import { calculateAshtakavarga } from "../../astro-engine/ashtakavarga";
 import type { PackageDossierOptions } from "../package-dossier-html-generator";
-import { buildDynamicGocharSnapshot, getActiveDashaState, getPlanetLon, getSeekerAge, resolveGender } from "../dossier-shared-helpers";
+import { buildDynamicGocharSnapshot, getActiveDashaState, getPlanetLon, getPlanetNavtaraSafe, getSeekerAge, resolveGender, resolveNakshatraIndexSafe } from "../dossier-shared-helpers";
 import {
   getSignLord,
   ordinal,
@@ -210,6 +210,12 @@ export function generateStockTradingDossierHTML(
   const h12Score = savHouses[11]?.score || 25;
   const netSurplus = h11Score - h12Score;
   const surplusSign = netSurplus >= 0 ? `+${netSurplus}` : `${netSurplus}`;
+  const surplusLabel = netSurplus >= 0 ? "Net Savings Surplus" : "Net Expense Deficit";
+  const binduSurplusLabel = netSurplus >= 0 ? "Net Bindu Surplus" : "Net Outflow Deficit";
+
+  const birthNakIdx = resolveNakshatraIndexSafe(moonNakshatra, moonP?.lon);
+  const adNavtara = getPlanetNavtaraSafe(chart, activeAntar, birthNakIdx);
+  const navtaraFrictionPenalty = adNavtara.isFriction ? (adNavtara.num === 7 ? 14 : 9) : 0;
 
   const lagnesh = SIGN_LORDS[lagnaRashi] || "Mars";
   const rahuP = chart.planets?.Rahu;
@@ -263,13 +269,33 @@ export function generateStockTradingDossierHTML(
 
   const secondSign = SIGN_NAMES[(lagnaNum + 1) % 12];
   const fifthSign = SIGN_NAMES[(lagnaNum + 4) % 12];
+  const eighthSign = SIGN_NAMES[(lagnaNum + 7) % 12];
   const ninthSign = SIGN_NAMES[(lagnaNum + 8) % 12];
   const eleventhSign = SIGN_NAMES[(lagnaNum + 10) % 12];
   const twelfthSign = SIGN_NAMES[(lagnaNum + 11) % 12];
   const secondLord = SIGN_LORDS[secondSign];
+  const eighthLord = SIGN_LORDS[eighthSign];
   const eleventhLord = SIGN_LORDS[eleventhSign];
   const ninthLord = SIGN_LORDS[ninthSign];
   const twelfthLord = SIGN_LORDS[twelfthSign];
+
+  const PLANET_DAY_MAP: Record<string, { day: string; sanskrit: string; role: string }> = {
+    Sun: { day: "Sunday", sanskrit: "Ravivar", role: "Executive planning, sovereign allocations, and weekly macro preparation." },
+    Moon: { day: "Monday", sanskrit: "Somavar", role: "Calm liquidity tracking and unhurried index rebalancing." },
+    Mars: { day: "Tuesday", sanskrit: "Mangalvar", role: "High-conviction execution under strict pre-defined stop-loss discipline." },
+    Mercury: { day: "Wednesday", sanskrit: "Budhvar", role: "Quantitative backtesting, options hedging clarity, and analytical execution." },
+    Jupiter: { day: "Thursday", sanskrit: "Guruvar", role: "Long-term strategic compounding, index allocations, and treasury growth." },
+    Venus: { day: "Friday", sanskrit: "Shukravar", role: "Booking liquid profits and sweeping realized gains into sovereign reserves." },
+    Saturn: { day: "Saturday", sanskrit: "Shanivar", role: "Post-market ledger audits, risk containment, and zero-leverage review." },
+  };
+  const dusthanaDaySet = new Set([eighthLord, twelfthLord]);
+  const favorableTradeDays = Array.from(new Set([lagnesh, "Venus", "Jupiter", "Mercury", "Moon"]))
+    .filter((planet) => planet === lagnesh || !dusthanaDaySet.has(planet))
+    .slice(0, 3)
+    .map((planet) => ({ planet, ...(PLANET_DAY_MAP[planet] || PLANET_DAY_MAP.Mercury) }));
+  const sweepDayLabel = favorableTradeDays.some((d) => d.planet === "Venus")
+    ? "Friday"
+    : (favorableTradeDays[0]?.day || "Weekly");
 
   const DOMAINS: Record<number, string> = {
     1: "Personal Stamina & Executive Willpower",
@@ -370,7 +396,7 @@ export function generateStockTradingDossierHTML(
     title: `Cashflow Retention (${h11Score} Gains vs ${h12Score} Outflow)`,
     plainWords: `Your 11th house of gains (${h11Score} Bindus) compared to your 12th house of expenses (${h12Score} Bindus) gives a ${surplusSign} net retention spread. ${netSurplus > 0 ? "Money that comes in tends to stick when parked in long-term assets." : "Automated savings sweeps are essential so gains do not leak into expenses."}`,
     watchOutFor: `Leaving ${eleventhSign} (${eleventhLord}) trading profits idle inside leveraged margin accounts.`,
-    nextMove: `Automate Friday profit sweeps out of your ${activeDasha}–${activeAntar} brokerage into sovereign reserves.`,
+    nextMove: `Automate ${sweepDayLabel} profit sweeps out of your ${activeDasha}–${activeAntar} brokerage into sovereign reserves.`,
     shastricProof: `SAV Total: ${akv.sarvaTotal} · H2: ${h2Score} · H11: ${h11Score} · H12: ${h12Score}`
   }, { customStyle: "margin-top:8px;margin-bottom:0;padding:8px 10px;" });
 
@@ -420,7 +446,20 @@ export function generateStockTradingDossierHTML(
   `;
 
   const tzLabel = Number(chart?.tz ?? 5.5) === 5.5 ? "IST" : `UTC${Number(chart?.tz ?? 0) >= 0 ? "+" : ""}${Number(chart?.tz ?? 0)}`;
-  const stScorePct = (base: number, idx: number) => Math.min(98, Math.max(64, base + (((lagnaNum * 3 + idx * 4) % 9) - 4)));
+  const realAxisScore = (houseNum: number, lordName: string, isDrawdownAxis = false) => {
+    const houseBindus = savHouses[houseNum - 1]?.score || 28;
+    const lp = chart.planets?.[lordName];
+    const lh = lp?.house || houseNum;
+    const isDusthanaPos = [6, 8, 12].includes(lh);
+    const isStrongPos = [1, 4, 5, 7, 9, 10, 11].includes(lh);
+    const retroAdj = lp?.retrograde ? -3 : 0;
+    if (isDrawdownAxis) {
+      const pressure = 62 + Math.max(-10, (houseBindus - 26) * 2) + (isDusthanaPos ? 8 : 0) + (netSurplus < 0 ? 6 : 0);
+      return Math.min(94, Math.max(48, Math.round(pressure)));
+    }
+    const raw = 74 + (houseBindus - 28) * 1.8 + (isStrongPos ? 6 : isDusthanaPos ? -10 : 0) + retroAdj - navtaraFrictionPenalty;
+    return Math.min(96, Math.max(44, Math.round(raw)));
+  };
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -699,7 +738,7 @@ body {
       </div>
       <div>
         <span class="kicker">SAV Bindu Total</span>
-        <div style="color:var(--ivory);font-weight:700;">${akv.sarvaTotal} Bindus (${surplusSign} Net Savings Surplus)</div>
+        <div style="color:var(--ivory);font-weight:700;">${akv.sarvaTotal} Bindus (${surplusSign} ${surplusLabel})</div>
       </div>
       <div>
         <span class="kicker">Active Operating Dasha</span>
@@ -761,7 +800,7 @@ body {
           <strong style="color:var(--sapphire-bright);">PILLAR II (Pages 7&ndash;10): True 81-Square Sarvatobhadra Chakra &amp; Vedha Hits</strong> &mdash; 28-Nakshatra cross-ray strikes (Sammukha, Vama, Dakshina, Kona) mapping market entry and exit precision.
         </div>
         <div style="background:var(--surface-elevated);padding:5px 8px;border-radius:4px;border-left:3px solid var(--gold);">
-          <strong style="color:var(--gold-bright);">PILLAR III (Pages 11&ndash;13): Sarvashtakavarga ${akv.sarvaTotal}-Bindu Heatmap &amp; Macro Cycles</strong> &mdash; House-by-house liquidity strength, net financial surplus (${surplusSign} bindus), and bullish vs bearish market cycles.
+          <strong style="color:var(--gold-bright);">PILLAR III (Pages 11&ndash;13): Sarvashtakavarga ${akv.sarvaTotal}-Bindu Heatmap &amp; Macro Cycles</strong> &mdash; House-by-house liquidity strength, ${netSurplus >= 0 ? "net financial surplus" : "net outflow deficit"} (${surplusSign} bindus), and bullish vs bearish market cycles.
         </div>
         <div style="background:var(--surface-elevated);padding:5px 8px;border-radius:4px;border-left:3px solid var(--ruby);">
           <strong style="color:var(--ruby-bright);">PILLAR IV (Pages 14&ndash;16): Trading Psychology &amp; Anti-Ruin Circuit Breakers</strong> &mdash; Eliminating FOMO and revenge trading, strict 2% risk rule, and the systematic quant imperative for ${lagnaRashi} Lagna.
@@ -924,7 +963,7 @@ body {
     <div class="luxury-card" style="background:var(--surface-elevated);">
       <div class="card-title" style="color:var(--gold-bright);font-size:11.5px;">✦ THE RAHU-KETU BALANCING MANDATE</div>
       <p class="body-text" style="font-size:11.2px;margin-top:2px;">
-        Protect your ${secondSign} treasury (${h2Score} Bindus) from ${ordinal(rahuHouse)}-house Rahu hype by sweeping Friday profits into a detached reserve account without margin leverage.
+        Protect your ${secondSign} treasury (${h2Score} Bindus) from ${ordinal(rahuHouse)}-house Rahu hype by sweeping ${sweepDayLabel} profits into a detached reserve account without margin leverage.
       </p>
     </div>
   </div>
@@ -951,36 +990,45 @@ body {
         </tr>
       </thead>
       <tbody>
+        ${(() => {
+          const s11 = realAxisScore(11, eleventhLord);
+          const s9 = realAxisScore(9, ninthLord);
+          const s2 = realAxisScore(2, secondLord);
+          const s5 = realAxisScore(5, fifthLord);
+          const s12 = realAxisScore(12, twelfthLord, true);
+          const axisBadge = (s: number) => s >= 80 ? `tag-emerald">Strong (${s}%)` : s >= 68 ? `tag-gold">Moderate (${s}%)` : `tag-ruby">Guarded (${s}%)`;
+          return `
         <tr>
           <td><strong>11th House Labha Axis</strong></td>
           <td>${eleventhLord} rules 11th (${eleventhSign}) · Placed in House ${chart.planets?.[eleventhLord]?.house || 11}</td>
           <td>Liquid cash inflow, enterprise earnings, network compounding</td>
-          <td><span class="tag-badge tag-emerald">Strong (${stScorePct(92, 1)}%)</span></td>
+          <td><span class="tag-badge ${axisBadge(s11)}</span></td>
         </tr>
         <tr>
           <td><strong>9th House Bhagya Raja Yoga</strong></td>
           <td>${ninthLord} rules 9th (${ninthSign}) · Placed in House ${chart.planets?.[ninthLord]?.house || 9}</td>
           <td>Long-term compounding, sovereign fortune, mentor guidance</td>
-          <td><span class="tag-badge tag-emerald">Supreme (${stScorePct(95, 2)}%)</span></td>
+          <td><span class="tag-badge ${axisBadge(s9)}</span></td>
         </tr>
         <tr>
           <td><strong>2nd House Treasury Vault</strong></td>
           <td>${secondLord} rules 2nd (${secondSign}) · Placed in House ${chart.planets?.[secondLord]?.house || 2}</td>
           <td>Capital accumulation, balance sheet fortification, liquidity reserve</td>
-          <td><span class="tag-badge tag-gold">Solid (${stScorePct(88, 3)}%)</span></td>
+          <td><span class="tag-badge ${axisBadge(s2)}</span></td>
         </tr>
         <tr>
           <td><strong>5th House Speculative Radar</strong></td>
           <td>${fifthLord} rules 5th (${fifthSign}) · Placed in House ${fifthLordP?.house || 5}</td>
           <td>Intellectual discernment, analytical hedging, risk control</td>
-          <td><span class="tag-badge ${fifthLordAfflicted ? 'tag-ruby' : 'tag-emerald'}">${fifthLordAfflicted ? `Caution (${stScorePct(75, 4)}%)` : `Disciplined (${stScorePct(90, 4)}%)`}</span></td>
+          <td><span class="tag-badge ${fifthLordAfflicted || s5 < 68 ? 'tag-ruby' : 'tag-emerald'}">${fifthLordAfflicted || s5 < 68 ? `Caution (${s5}%)` : `Disciplined (${s5}%)`}</span></td>
         </tr>
         <tr>
           <td><strong>12th House Vyaya / Drawdown Risk</strong></td>
           <td>${twelfthLord} rules 12th (${twelfthSign}) · Placed in House ${chart.planets?.[twelfthLord]?.house || 12}</td>
           <td>Capital protection alert: avoid forced leverage and revenge trading</td>
-          <td><span class="tag-badge tag-ruby">Caution (${stScorePct(80, 5)}%)</span></td>
-        </tr>
+          <td><span class="tag-badge tag-ruby">${s12 >= 75 ? `High Alert (${s12}%)` : `Caution (${s12}%)`}</span></td>
+        </tr>`;
+        })()}
       </tbody>
     </table>
 
@@ -1170,8 +1218,8 @@ body {
         <tr>
           <td><strong>${sanghatikaNak}</strong></td>
           <td>Sanghatika (Treasury)</td>
-          <td><span style="color:var(--gold-bright);font-weight:700;">Neutral Rays</span></td>
-          <td>Treasury stable · No liquidity leakage</td>
+          <td><span style="color:${vedhaStrikeCount(sanghatikaNak) > 0 ? "var(--ruby-bright)" : "var(--emerald-bright)"};font-weight:700;">${vedhaStrikeCount(sanghatikaNak) > 0 ? `${vedhaStrikeCount(sanghatikaNak)} Active Strike(s)` : "Un-afflicted"}</span></td>
+          <td>${vedhaStrikeCount(sanghatikaNak) > 0 ? "Tighten cash sweeps · Avoid credit extension" : "Treasury stable · No liquidity leakage"}</td>
         </tr>
         <tr>
           <td><strong>${vinaashaNak}</strong></td>
@@ -1187,7 +1235,7 @@ body {
       <div class="card-title" style="color:var(--gold-bright);font-size:11.5px;">✦ IMMEDIATE TRADING DIRECTIVES</div>
       <ul style="padding-left:16px;font-size:11.2px;color:var(--ivory-dim);margin-top:4px;line-height:1.5;">
         <li>Maintain systematic discipline; execute trades strictly based on pre-computed rules rather than emotional tick reactions.</li>
-        <li>Protect your ${h2Score}-bindu treasury (${secondSign}) by sweeping realized profits every Friday into non-brokerage liquid assets or physical gold.</li>
+        <li>Protect your ${h2Score}-bindu treasury (${secondSign}) by sweeping realized profits every ${sweepDayLabel} into non-brokerage liquid assets or physical gold.</li>
         <li>Enforce the 2% maximum portfolio risk per position and honor the Shodasha cognitive delay before all discretionary orders.</li>
       </ul>
     </div>
@@ -1220,10 +1268,10 @@ body {
       </tbody>
     </table>
 
-    <div class="luxury-card" style="background:var(--surface-elevated);border-left:3px solid var(--emerald-bright);">
-      <div class="kicker" style="color:var(--emerald-bright);">The Golden Net Surplus Formula:</div>
+    <div class="luxury-card" style="background:var(--surface-elevated);border-left:3px solid ${netSurplus >= 0 ? "var(--emerald-bright)" : "var(--gold-bright)"};">
+      <div class="kicker" style="color:${netSurplus >= 0 ? "var(--emerald-bright)" : "var(--gold-bright)"};">${netSurplus >= 0 ? "The Golden Net Surplus Formula:" : "Capital Retention &amp; Outflow Audit:"}</div>
       <p style="font-size:11.5px;color:var(--ivory-dim);margin-top:2px;">
-        11th House Bindus (${h11Score}) &minus; 12th House Bindus (${h12Score}) = <strong>${surplusSign} Net Bindu Surplus</strong>. Total: <strong>${akv.sarvaTotal} Bindus</strong> across all 12 houses. In classical Parashari economics, whenever the 11th house exceeds the 12th house, capital retention compounds positively year over year.
+        11th House Bindus (${h11Score}) &minus; 12th House Bindus (${h12Score}) = <strong>${surplusSign} ${binduSurplusLabel}</strong>. Total: <strong>${akv.sarvaTotal} Bindus</strong> across all 12 houses. ${netSurplus >= 0 ? "In classical Parashari economics, whenever the 11th house exceeds the 12th house, capital retention compounds positively year over year." : "Because 12th-house expenditure Bindus exceed 11th-house inflow Bindus, automatic profit sweeps and strict position caps are essential to protect net capital."}
       </p>
     </div>
     ${savHumanCard}
@@ -1555,15 +1603,20 @@ body {
       Prudent asset allocation is the only free lunch in financial markets. Here is your structured capital blueprint based on your 337-Bindu Ashtakavarga profile.
     </p>
 
-    <!-- Dynamic Risk-Tiered Asset Allocation Boxes (calibrated from 5th-House SAV & Net Surplus) -->
+    <!-- Dynamic Risk-Tiered Asset Allocation Boxes (calibrated from 5th-House SAV, Net Surplus & Navtara Friction) -->
     ${(() => {
-      const allocProfile =
-        h5Score >= 30 && netSurplus > 0
+      const allocProfile = adNavtara.isFriction
+        ? { corePct: 60, defensePct: 35, swingPct: 5, label: `NAVTARA SHIELD (${adNavtara.name.toUpperCase()} TARA)` }
+        : h5Score >= 30 && netSurplus > 0
           ? { corePct: 55, defensePct: 20, swingPct: 25, label: "GROWTH &amp; ALGORITHMIC EDGE" }
           : h5Score < 26 || fifthLordAfflicted
           ? { corePct: 55, defensePct: 35, swingPct: 10, label: "DEFENSIVE CAPITAL SHIELD" }
           : { corePct: 60, defensePct: 25, swingPct: 15, label: "BALANCED COMPOUNDING" };
       return `
+    ${adNavtara.isFriction ? `
+    <div style="margin-bottom:8px;font-size:10.8px;color:#FBBF24;background:rgba(245,158,11,0.1);border-left:2.5px solid #F59E0B;padding:5px 9px;border-radius:0 4px 4px 0;">
+      <strong>Navtara Dasha Friction Active:</strong> Current Antardasha lord <strong>${activeAntar}</strong> occupies <strong>${adNavtara.name} Tara (#${adNavtara.num})</strong> from natal ${moonNakshatra}. Active speculative swing sizing is automatically capped at <strong>5%</strong> to protect treasury stability.
+    </div>` : ""}
     <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px;">
       <div class="luxury-card" style="border-left:3px solid var(--emerald-bright);">
         <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -1626,9 +1679,7 @@ body {
           ✦ FAVORABLE TRADING DAYS
         </div>
         <div style="font-size:11px;color:var(--ivory-dim);margin-top:4px;line-height:1.45;">
-          <p><strong style="color:var(--gold-bright);">1. Lagnesh Day (${lagnesh}):</strong> Ruled by your Lagna Lord ${lagnesh}. Supreme day for portfolio research, backtesting, and systematic rebalancing.</p>
-          <p style="margin-top:4px;"><strong style="color:var(--gold-bright);">2. Friday (Shukravar):</strong> Ruled by Venus. Ideal for booking liquid profits and sweeping gains into reserves.</p>
-          <p style="margin-top:4px;"><strong style="color:var(--gold-bright);">3. Thursday (Guruvar):</strong> Ruled by Jupiter. Auspicious for long-term strategic investments and index allocations.</p>
+          ${favorableTradeDays.map((d, idx) => `<p${idx > 0 ? ' style="margin-top:4px;"' : ""}><strong style="color:var(--gold-bright);">${idx + 1}. ${d.day} (${d.sanskrit} · ${d.planet}${d.planet === lagnesh ? " Lagnesh" : ""}):</strong> ${d.role}</p>`).join("\n          ")}
         </div>
       </div>
 
@@ -1735,7 +1786,7 @@ body {
       <div class="card-title" style="color:var(--emerald-bright);font-size:11.5px;">
         1. BUDHA GAYATRI MANTRA (बुध गायत्री &mdash; FOR INTELLECTUAL ACCURACY)
       </div>
-      <div style="font-family:'Noto Sans Devanagari',sans-serif;font-weight:600;font-size:14px;color:var(--gold-bright);text-align:center;margin:4px 0;letter-spacing:0.04em;">
+      <div class="devanagari-safe" style="font-weight:600;font-size:14px;color:var(--gold-bright);text-align:center;margin:4px 0;">
         ॐ सौम्यरूपाय विद्महे वाणेशाय धीमहि। तन्नो सौम्यः प्रचोदयात्॥
       </div>
       <div style="font-size:9.5px;color:var(--ivory-dim);text-align:center;font-style:italic;">
@@ -1751,14 +1802,14 @@ body {
       <div class="card-title" style="color:var(--gold-bright);font-size:11.5px;">
         2. KUBERA ASHTA-LAKSHMI BEEJ MANTRA (कुबेर बीज मन्त्र)
       </div>
-      <div style="font-family:'Noto Sans Devanagari',sans-serif;font-weight:600;font-size:14px;color:var(--gold-bright);text-align:center;margin:4px 0;letter-spacing:0.04em;">
+      <div class="devanagari-safe" style="font-weight:600;font-size:14px;color:var(--gold-bright);text-align:center;margin:4px 0;">
         ॐ यक्षाय कुबेराय वैश्रवणाय धनधान्याधिपतये धनधान्यसमृद्धिं मे देहि दापय स्वाहा॥
       </div>
       <div style="font-size:9.5px;color:var(--ivory-dim);text-align:center;font-style:italic;">
         OM YAKSHAYA KUBERAYA VAISHRAVANAYA DHANA-DHANYADHIPATAYE DHANA-DHANYA-SAMRIDDHIM ME DEHI DAPAYA SVAHA ||
       </div>
       <p style="font-size:10.5px;color:var(--ivory-dim);margin-top:4px;">
-        <strong>Protocol (${eleventhSign} Labha ${eleventhLord}):</strong> Chant 11 times facing North Friday evenings to honor ${h11Score}-bindu capital retention.
+        <strong>Protocol (${eleventhSign} Labha ${eleventhLord}):</strong> Chant 11 times facing North ${sweepDayLabel} evenings to honor ${h11Score}-bindu capital retention.
       </p>
     </div>
 
@@ -1838,7 +1889,7 @@ body {
         </div>
         <div>
           <span class="kicker">SAV BINDU TOTAL</span>
-          <div style="color:var(--gold-bright);font-weight:700;">${akv.sarvaTotal} Bindus (${surplusSign} Net Surplus: H11 ${h11Score} vs H12 ${h12Score})</div>
+          <div style="color:var(--gold-bright);font-weight:700;">${akv.sarvaTotal} Bindus (${surplusSign} ${netSurplus >= 0 ? "Net Surplus" : "Net Deficit"}: H11 ${h11Score} vs H12 ${h12Score})</div>
         </div>
         <div>
           <span class="kicker">5TH HOUSE DISCRETION</span>
@@ -1858,7 +1909,7 @@ body {
         </div>
         <div>
           <span class="kicker">FAVORABLE TRADING DAYS</span>
-          <div style="color:var(--ivory);font-weight:600;">Thursday (Guru) &middot; Friday (Shukra)</div>
+          <div style="color:var(--ivory);font-weight:600;">${favorableTradeDays.slice(0, 2).map((d) => `${d.day} (${d.planet})`).join(" &middot; ")}</div>
         </div>
         <div>
           <span class="kicker">FAVORABLE SECTORS</span>
@@ -1885,7 +1936,7 @@ body {
           <strong style="color:var(--emerald-bright);">1. Max 2% Risk Stop:</strong> Never risk more than 2.0% of your total liquid portfolio on any single trade.
         </div>
         <div style="background:var(--surface);padding:8px;border-radius:4px;border-left:2px solid var(--sapphire);">
-          <strong style="color:var(--sapphire-bright);">2. Friday Profit Sweep:</strong> Move realized profits weekly into detached long-term debt or physical gold.
+          <strong style="color:var(--sapphire-bright);">2. ${sweepDayLabel} Profit Sweep:</strong> Move realized profits weekly into detached long-term debt or physical gold.
         </div>
         <div style="background:var(--surface);padding:8px;border-radius:4px;border-left:2px solid var(--gold);">
           <strong style="color:var(--gold-bright);">3. Zero Revenge Spiral:</strong> Shut down the trading terminal immediately after 2 red executions in a row.

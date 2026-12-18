@@ -35,6 +35,7 @@ import { generateJaiminiSoulDossierHTML } from "./generators/jaimini-soul-dossie
 import { generateAyurvedicMedicalDossierHTML } from "./generators/ayurvedic-medical-dossier-generator";
 import { generateGoldenMuhuratDossierHTML } from "./generators/golden-muhurat-dossier-generator";
 import { generateDestinyCurveDossierHTML } from "./generators/destiny-curve-dossier-generator";
+import { generateHindi3PageDossierHTML } from "./generators/hindi-3p-dossier-generator";
 import { getDynamicGemstonePrescription, getSignLord, withArticle } from "../astro/human-translator";
 import {
   SIGN_NAMES,
@@ -140,6 +141,9 @@ function generatePackageDossierHTMLCore(
   // ─────────────────────────────────────────────────────────────────────────
   // 1. EXACT REPORT ID ROUTING (Prevents title keywords from hijacking IDs)
   // ─────────────────────────────────────────────────────────────────────────
+  if (rawReportId === "hindi_3p_complete") {
+    return generateHindi3PageDossierHTML(chart, options);
+  }
   if (
     rawReportId === "pkg_union_family" ||
     rawReportId === "pkg_sacred_union" ||
