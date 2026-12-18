@@ -110,48 +110,63 @@ export async function downloadPackageDossierPDF(
   packageTitle: string,
   extraOptions?: { gender?: string }
 ): Promise<void> {
-  const resolvedGender =
-    extraOptions?.gender ?? (chart as ChartData & { gender?: string })?.gender;
-  const response = await fetch("/api/reports/generate-pdf", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      reportId: packageId,
-      reportTitle: packageTitle,
-      chart,
-      gender: resolvedGender,
-      customer: {
-        name: chart.name || "Sacred Seeker",
-        ...(resolvedGender ? { gender: resolvedGender } : {}),
-      },
-      isSample: false,
-      format: "html",
-    }),
-  });
-
-  if (!response.ok) {
-    const err = await response.json().catch(() => ({}));
-    throw new Error((err as { error?: string; detail?: string }).error || (err as { detail?: string }).detail || "Package dossier generation failed on server");
+  // Open window synchronously before await fetch so browsers don't block the popup
+  const printWin = window.open("about:blank", "_blank");
+  if (printWin) {
+    printWin.document.write(
+      `<!doctype html><html><body style="background:#0c0b09;color:#e5c985;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;"><div style="text-align:center;"><div style="font-size:20px;margin-bottom:8px;">✦ Preparing Masterwork Dossier...</div><div style="font-size:13px;color:#b8b0a0;">Rendering A4 Vedic pages</div></div></body></html>`
+    );
   }
 
-  const contentType = response.headers.get("content-type") || "";
-  if (contentType.includes("text/html")) {
-    const html = await response.text();
-    const printWin = window.open("", "_blank");
-    if (printWin) {
-      printWin.document.open();
-      printWin.document.write(html);
-      printWin.document.close();
-      setTimeout(() => {
-        try { printWin.print(); } catch {}
-      }, 600);
-    } else {
-      const htmlBlob = new Blob([html], { type: "text/html;charset=utf-8" });
-      const htmlUrl = URL.createObjectURL(htmlBlob);
-      window.open(htmlUrl, "_blank");
-      setTimeout(() => URL.revokeObjectURL(htmlUrl), 30_000);
+  let response: Response;
+  try {
+    const resolvedGender =
+      extraOptions?.gender ?? (chart as ChartData & { gender?: string })?.gender;
+    response = await fetch("/api/reports/generate-pdf", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        reportId: packageId,
+        reportTitle: packageTitle,
+        chart,
+        gender: resolvedGender,
+        customer: {
+          name: chart.name || "Sacred Seeker",
+          ...(resolvedGender ? { gender: resolvedGender } : {}),
+        },
+        isSample: false,
+        format: "html",
+      }),
+    });
+
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      throw new Error((err as { error?: string; detail?: string }).error || (err as { detail?: string }).detail || "Package dossier generation failed on server");
     }
-    return;
+
+    const contentType = response.headers.get("content-type") || "";
+    if (contentType.includes("text/html")) {
+      const html = await response.text();
+      if (printWin && !printWin.closed) {
+        printWin.document.open();
+        printWin.document.write(html);
+        printWin.document.close();
+        setTimeout(() => {
+          try { printWin.print(); } catch {}
+        }, 600);
+      } else {
+        const htmlBlob = new Blob([html], { type: "text/html;charset=utf-8" });
+        const htmlUrl = URL.createObjectURL(htmlBlob);
+        window.location.assign(htmlUrl);
+        setTimeout(() => URL.revokeObjectURL(htmlUrl), 30_000);
+      }
+      return;
+    }
+
+    if (printWin && !printWin.closed) printWin.close();
+  } catch (err) {
+    if (printWin && !printWin.closed) printWin.close();
+    throw err;
   }
 
   const blob = await response.blob();
@@ -252,10 +267,11 @@ export async function previewPackageDossierPDF(
     return;
   }
 
+  let response: Response;
   try {
     const resolvedGender =
       extraOptions?.gender ?? (chart as ChartData & { gender?: string })?.gender;
-    const response = await fetch("/api/reports/generate-pdf", {
+    response = await fetch("/api/reports/generate-pdf", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
